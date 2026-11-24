@@ -1,27 +1,156 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0A0B09">
-  <title>Privacidade | ELITE</title>
-  <style>
-    :root{color-scheme:dark;--bg:#0A0B09;--card:#161911;--text:#ECE8DA;--muted:#A4A697;--olive:#A3B565}
-    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.7 system-ui,sans-serif}
-    main{max-width:760px;margin:0 auto;padding:48px 22px 72px}a{color:var(--olive)}h1,h2{line-height:1.2}h1{font-size:clamp(36px,8vw,58px);text-transform:uppercase}h2{margin-top:34px}p,li{color:var(--muted)}.card{padding:24px;border:1px solid #ffffff20;border-radius:18px;background:var(--card)}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Política de privacidade | ELITE</title>
+<meta name="description" content="Quais dados o ELITE coleta, por quê, onde ficam, quem vê e como você exerce seus direitos pela LGPD.">
+<meta name="theme-color" content="#0A0B09">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="legal.css">
 </head>
-<body><main>
-  <a href="index.html">← Voltar ao ELITE</a>
-  <h1>Privacidade</h1>
-  <p>Última atualização: 21 de novembro de 2026</p>
-  <section class="card">
-    <h2>Dados neste site</h2>
-    <p>Esta página não solicita cadastro, e-mail ou localização. Para limitar a quatro os downloads iniciados pelo botão por dia, o site grava no Firestore do Firebase apenas a data no fuso de São Paulo e um contador agregado. Esse contador não identifica quem fez cada acesso e não é um mecanismo contra links diretos.</p>
-    <h2>Download do aplicativo</h2>
-    <p>O botão consulta a API pública do GitHub para localizar a versão mais recente. O arquivo APK é entregue pelo GitHub Releases, conforme os <a href="https://docs.github.com/pt/site-policy/github-terms/github-terms-of-service">termos do GitHub</a>. Ao abrir esses serviços, eles podem receber dados técnicos da conexão, como endereço IP e informações do navegador, segundo as políticas próprias.</p>
-    <h2>Contato</h2>
-    <p>Para dúvidas sobre privacidade, use os canais de contato informados no aplicativo ELITE.</p>
-  </section>
-</main></body>
+<body data-screen="legal-privacidade">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mark" viewBox="0 0 64 64"><path fill="#ECE8DA" d="M19.1 8H55.1L53.2 17H27.2L20.8 47H46.8L44.9 56H8.9Z"/><path fill="#D12B2B" d="M25.1 27H45.1L43.1 36H23.1Z"/></symbol></svg>
+<header class="top" data-component="LegalTopBar"><div class="w">
+ <div class="bar"><a class="logo st" href="index.html" aria-label="ELITE, página inicial"><svg aria-hidden="true"><use href="#mark"/></svg>ELITE</a>
+ <a class="back" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Voltar ao site</a></div>
+ <nav class="tabs" aria-label="Documentos legais"><a href="legal.html">Central legal</a><a href="termos.html">Termos de uso</a><a href="privacidade.html" aria-current="page">Privacidade</a><a href="cookies.html">Cookies e armazenamento</a><a href="uso-aceitavel.html">Uso aceitável</a><a href="licencas.html">Licenças e créditos</a></nav>
+</div></header>
+<main>
+<div class="head"><div class="w">
+ <h1 class="d" data-component="LegalTitle">Política de privacidade</h1>
+ <p class="lead">Quais dados o ELITE coleta, por quê, onde ficam, quem vê e como você exerce seus direitos pela LGPD.</p>
+ <div class="meta"><span>Vigência a partir de <b>23 de novembro de 2026</b></span><span>Versão <b>1.0</b></span><span><a href="legal.html#historico">Histórico de alterações</a></span></div>
+</div></div>
+<div class="w body">
+ <details class="toc" data-component="LegalToc"><summary>Nesta página<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><nav aria-label="Sumário"><ol><li><a href="#resumo">Resumo em uma tabela</a></li><li><a href="#controlador">Quem é o controlador</a></li><li><a href="#dados">Dados que tratamos</a></li><li><a href="#localizacao">Localização em detalhe</a></li><li><a href="#finalidades">Para que usamos e em que base legal</a></li><li><a href="#visivel">Quem vê o quê</a></li><li><a href="#operadores">Com quem compartilhamos</a></li><li><a href="#transferencia">Transferência internacional</a></li><li><a href="#retencao">Por quanto tempo guardamos</a></li><li><a href="#direitos">Seus direitos</a></li><li><a href="#seguranca">Segurança</a></li><li><a href="#menores">Crianças e adolescentes</a></li><li><a href="#mudancas">Mudanças nesta política</a></li></ol></nav></details>
+ <article class="doc">
+<section id="resumo"><h2><span class="n">1</span>Resumo em uma tabela</h2>
+
+<p>Esta política explica, em linguagem direta, quais dados o ELITE usa, para quê, onde ficam e quem pode vê-los, conforme a Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018).</p>
+<div class="tw"><table>
+<thead><tr><th>Dado</th><th>Para quê</th><th>Onde fica</th><th>Quem vê</th></tr></thead>
+<tbody>
+<tr><td>Nome, e-mail, foto e identificador da conta</td><td>Login e perfil</td><td>Firebase Authentication</td><td>Só você e nós. Outros veem apenas nome de exibição</td></tr>
+<tr><td>Estado (UF), pontuação, temporada, selo Premium</td><td>Rankings e ligas</td><td>Firestore (São Paulo)</td><td>Usuários autenticados</td></tr>
+<tr><td>Distância, tempo, ritmo e chegada nas missões</td><td>Competição</td><td>Firestore</td><td>Participantes da sala</td></tr>
+<tr><td>Últimos pontos de GPS da missão (até 10)</td><td>Validar a prova</td><td>Firestore, área privada</td><td>Só você e nós</td></tr>
+<tr><td>Rota completa, histórico, plano, anotações</td><td>Seu treino</td><td>Somente no seu aparelho</td><td>Só você</td></tr>
+<tr><td>Endereço IP e dados técnicos de conexão</td><td>Entregar mapas, site e APK</td><td>Servidores de terceiros</td><td>O terceiro, conforme a política dele</td></tr>
+</tbody></table></div>
+<p><strong>Não vendemos dados pessoais, não exibimos publicidade e não usamos analytics, rastreadores de marketing ou relatórios de falha de terceiros.</strong></p>
+
+</section>
+<section id="controlador"><h2><span class="n">2</span>Quem é o controlador</h2>
+
+<p>O controlador dos dados é <strong>ELITE</strong>. Para qualquer assunto de privacidade, inclusive exercer direitos, fale com o encarregado pelo tratamento de dados pelo e-mail <a href="mailto:elite@elitesch.web.app">elite@elitesch.web.app</a>.</p>
+
+</section>
+<section id="dados"><h2><span class="n">3</span>Dados que tratamos</h2>
+
+<h3>Que você fornece</h3>
+<ul><li><strong>Conta:</strong> nome de exibição, e-mail e foto (quando você entra com Google), ou e-mail e senha. A senha é tratada pelo Firebase Authentication e não é visível para nós.</li>
+<li><strong>Perfil:</strong> estado (UF), que você escolhe para o ranking regional.</li>
+<li><strong>Treino:</strong> objetivo, dias disponíveis, respostas dos questionários, feedback pós-treino e anotações. Ficam no aparelho.</li></ul>
+<h3>Gerados pelo uso</h3>
+<ul><li><strong>Localização e métricas de corrida:</strong> posição, distância, tempo, ritmo, parciais por quilômetro e rota.</li>
+<li><strong>Competição:</strong> entrada e saída de salas, progresso, chegada, resultado, pontos e conquistas.</li>
+<li><strong>Dados técnicos:</strong> versão do app, e a consulta de versão no GitHub.</li></ul>
+<h3>No site</h3>
+<p>O site é estático e não pede cadastro, e-mail nem localização. Veja a <a href="cookies.html">política de cookies e armazenamento</a>.</p>
+
+</section>
+<section id="localizacao"><h2><span class="n">4</span>Localização em detalhe</h2>
+
+<ul><li>O aplicativo pede permissão de <strong>localização precisa durante o uso</strong> e a usa enquanto você grava uma corrida. Para continuar com a tela apagada, roda um serviço em primeiro plano com notificação visível. <strong>Não pedimos localização em segundo plano</strong> quando o app está fechado.</li>
+<li>Leituras com precisão pior que 20 m, valores inválidos e localização simulada são descartados.</li>
+<li>A <strong>rota completa fica só no seu aparelho</strong>. Nas competições, o aplicativo envia a cada poucos segundos distância, tempo e ritmo, e uma janela com <strong>até 10 pontos recentes</strong> em área privada, que é sobrescrita continuamente e só você e o responsável pelo serviço podem ler.</li>
+<li>Você pode revogar a permissão nas configurações do Android. Sem ela, corridas e competições com GPS não funcionam.</li></ul>
+
+</section>
+<section id="finalidades"><h2><span class="n">5</span>Para que usamos e em que base legal</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Finalidade</th><th>Base legal (LGPD art. 7)</th></tr></thead>
+<tbody>
+<tr><td>Criar e manter sua conta, montar salas, medir e publicar resultados e rankings</td><td>Execução do contrato (inciso V)</td></tr>
+<tr><td>Usar a localização durante a corrida</td><td>Consentimento, dado pela permissão do Android (inciso I)</td></tr>
+<tr><td>Prevenir fraude e adulteração de resultados, manter a segurança</td><td>Legítimo interesse (inciso IX) e exercício regular de direitos (inciso VI)</td></tr>
+<tr><td>Enviar lembretes de treino e avisos de missão</td><td>Consentimento, dado pela permissão de notificações (inciso I)</td></tr>
+<tr><td>Cumprir obrigações legais e responder a autoridades</td><td>Obrigação legal (inciso II)</td></tr>
+</tbody></table></div>
+<p>Não tomamos decisões automatizadas com efeito jurídico sobre você. Pontuações e posições resultam de regras objetivas descritas nos <a href="termos.html#competicao">Termos</a>.</p>
+
+</section>
+<section id="visivel"><h2><span class="n">6</span>Quem vê o quê</h2>
+
+<ul><li><strong>Nas salas e rankings:</strong> nome de exibição, estado, pontuação, divisão e resultados. Visíveis a outros usuários autenticados.</li>
+<li><strong>Cards de compartilhamento:</strong> gerados no seu aparelho. Só saem se você compartilhar.</li>
+<li><strong>Só você:</strong> histórico, rotas, plano, anotações, backups.</li>
+<li><strong>Nós:</strong> dados da conta e da competição guardados no Firebase, apenas para operar e proteger o serviço.</li></ul>
+<div class="callout"><p><b>Escolha o nome que aparece.</b>Seu nome de exibição vem da conta Google ou do cadastro. Se não quiser aparecer com o nome completo, altere-o na sua conta antes de entrar em missões.</p></div>
+</section>
+<section id="operadores"><h2><span class="n">7</span>Com quem compartilhamos</h2>
+
+<p>Usamos operadores que tratam dados em nosso nome ou prestam serviços ao aplicativo:</p>
+<div class="tw"><table>
+<thead><tr><th>Serviço</th><th>Função</th><th>Dados</th></tr></thead>
+<tbody>
+<tr><td>Google Firebase (Authentication, Firestore, Hosting)</td><td>Login, banco da competição, site</td><td>Dados da conta e da competição; IP no acesso ao site</td></tr>
+<tr><td>GitHub (Releases e API)</td><td>Entrega do APK e aviso de versão</td><td>IP e dados técnicos da requisição</td></tr>
+<tr><td>OpenFreeMap (dados do OpenStreetMap)</td><td>Mapas e tiles</td><td>IP e a região do mapa pedida</td></tr>
+<tr><td>Mecanismo de voz do Android</td><td>Avisos falados na corrida</td><td>Texto da frase. Depende do seu aparelho</td></tr>
+</tbody></table></div>
+<p>Também podemos compartilhar dados quando a lei ou ordem de autoridade exigir, ou para proteger direitos e a segurança de pessoas. Em fusão ou transferência do projeto, a política continuará valendo para seus dados.</p>
+
+</section>
+<section id="transferencia"><h2><span class="n">8</span>Transferência internacional</h2>
+
+<p>O banco de dados da competição fica na região <strong>São Paulo (southamerica-east1)</strong>. Serviços como Firebase Authentication, GitHub e o mapa podem processar dados em outros países. Quando isso ocorre, contamos com as garantias contratuais e de segurança desses provedores, conforme os arts. 33 e seguintes da LGPD.</p>
+
+</section>
+<section id="retencao"><h2><span class="n">9</span>Por quanto tempo guardamos</h2>
+
+<ul><li><strong>Dados no aparelho:</strong> até você apagar, desinstalar ou usar "Apagar todos os meus dados".</li>
+<li><strong>Conta e perfil:</strong> enquanto a conta existir. Ao pedir exclusão, removemos a conta e o perfil.</li>
+<li><strong>Resultados de missões:</strong> mantidos pelo tempo da temporada e do histórico de ranking, e removidos ou desvinculados do seu nome ao excluir a conta, salvo o que a lei ou a defesa de direitos exigir guardar.</li>
+<li><strong>Janela de GPS da missão:</strong> sobrescrita a cada envio e removida com a sala ou a conta.</li></ul>
+<div class="callout warn"><p><b>Importante.</b>"Apagar todos os meus dados" no aplicativo remove os dados <strong>do aparelho</strong>. Dados já enviados à competição e a conta Firebase são removidos mediante pedido de exclusão pelo contato desta política até que a exclusão dentro do aplicativo esteja disponível.</p></div>
+</section>
+<section id="direitos"><h2><span class="n">10</span>Seus direitos</h2>
+
+<p>Pela LGPD (art. 18) você pode, a qualquer momento: confirmar que tratamos seus dados; acessá-los; corrigir dados incompletos ou desatualizados; pedir anonimização, bloqueio ou eliminação de dados desnecessários; pedir portabilidade; saber com quem compartilhamos; revogar consentimento; e se opor a tratamento feito com base em legítimo interesse.</p>
+<p><strong>Como exercer:</strong> escreva para <a href="mailto:elite@elitesch.web.app">elite@elitesch.web.app</a> a partir do e-mail da conta, informando o que deseja. Responderemos em até 15 dias. Pelo aplicativo, em Perfil, Privacidade e dados, você pode exportar, compartilhar, restaurar e excluir backups e apagar todos os dados locais.</p>
+<p>Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD) em gov.br/anpd.</p>
+
+</section>
+<section id="seguranca"><h2><span class="n">11</span>Segurança</h2>
+
+<p>Usamos conexões criptografadas (HTTPS/TLS), autenticação do Firebase, regras de acesso no banco que limitam quem lê e grava cada documento, e guardamos dados sensíveis de localização em área privada. Nenhum sistema é totalmente seguro. Se ocorrer incidente que possa gerar risco relevante, comunicaremos você e a ANPD conforme a lei.</p>
+
+</section>
+<section id="menores"><h2><span class="n">12</span>Crianças e adolescentes</h2>
+
+<p>O ELITE é indicado para maiores de 13 anos. Menores de 18 devem usar com ciência e consentimento de um responsável, que pode pedir acesso e exclusão dos dados. Não pedimos de forma deliberada dados de menores de 13 anos. Se identificarmos uma conta nessa faixa, ela será removida.</p>
+
+</section>
+<section id="mudancas"><h2><span class="n">13</span>Mudanças nesta política</h2>
+
+<p>Se mudarmos o que coletamos ou como usamos, atualizaremos esta página e a data de vigência, registraremos no <a href="legal.html#historico">histórico</a> e avisaremos no aplicativo quando a mudança for relevante.</p>
+
+</section>
+
+ </article>
+</div>
+</main>
+<footer data-component="LegalFooter"><div class="w">
+ <div><span class="st" style="color:var(--tx)">ELITE</span><p style="margin-top:8px;max-width:320px">Foco, missão dada, missão cumprida.</p><p style="margin-top:12px">© 2026 ELITE. Responsável: ELITE.</p></div>
+ <div class="cols">
+  <div><h4>Documentos</h4><ul><li><a href="legal.html">Central legal</a></li><li><a href="termos.html">Termos de uso</a></li><li><a href="privacidade.html">Privacidade</a></li><li><a href="cookies.html">Cookies e armazenamento</a></li><li><a href="uso-aceitavel.html">Uso aceitável</a></li><li><a href="licencas.html">Licenças e créditos</a></li></ul></div>
+  <div><h4>Aplicativo</h4><ul><li><a href="index.html#baixar">Baixar o APK</a></li><li><a href="index.html#faq">Dúvidas frequentes</a></li><li><a href="https://github.com/nefkity189/elite-android-releases/issues" rel="noopener">Relatar um problema</a></li></ul></div>
+  <div><h4>Contato</h4><ul><li><a href="mailto:elite@elitesch.web.app">elite@elitesch.web.app</a></li><li>Privacidade e dados: mesmo e-mail</li></ul></div>
+ </div>
+</div></footer>
+<script src="legal.js" defer></script>
+</body>
 </html>
