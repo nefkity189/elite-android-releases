@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.elite.sch.app.BuildConfig
 import com.elite.sch.app.R
 import com.elite.sch.app.ui.components.EliteDialog
+import com.elite.sch.app.ui.components.EliteWordmark
 import com.elite.sch.app.ui.theme.EliteSpacing
 import com.elite.sch.app.ui.theme.Background
 import com.elite.sch.app.ui.theme.Card as CardColor
@@ -235,20 +237,7 @@ fun PrivacyDataScreen(
                 modifier = Modifier.fillMaxWidth().padding(EliteSpacing.lg),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EliteSpacing.md)) {
-                    Image(
-                        painter = painterResource(R.drawable.ic_elite_mark),
-                        contentDescription = null,
-                        modifier = Modifier.size(44.dp)
-                    )
-                    Text(
-                        text = "ELITE",
-                        fontFamily = EliteLogoFont,
-                        fontSize = 26.sp,
-                        letterSpacing = 6.24.sp,
-                        color = TextColor
-                    )
-                }
+                EliteWordmark(modifier = Modifier.width(160.dp))
                 Spacer(modifier = Modifier.height(EliteSpacing.md))
                 Text(
                     text = "Sobre o Elite · Versão ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})\n100% nativo e local",

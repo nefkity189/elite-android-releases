@@ -986,6 +986,8 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
         getString(R.string.voice_free_run_start) -> R.raw.voice_corrida_livre
         getString(R.string.voice_step_run) -> R.raw.voice_agora_corra
         getString(R.string.voice_step_walk) -> R.raw.voice_agora_ande
+        getString(R.string.voice_start_run) -> R.raw.voice_agora_corra      // Início treino estruturado: "Agora, corra"
+        getString(R.string.voice_start_walk) -> R.raw.voice_agora_ande      // Início treino estruturado: "Agora, ande"
         getString(R.string.voice_ten_seconds_remaining) -> R.raw.voice_dez_segundos
         getString(R.string.voice_workout_completed) -> R.raw.voice_treino_concluido
         else -> null

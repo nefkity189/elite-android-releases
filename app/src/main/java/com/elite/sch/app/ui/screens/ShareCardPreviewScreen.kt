@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -51,6 +52,7 @@ import com.elite.sch.app.R
 import com.elite.sch.app.data.local.entities.RoutePointEntity
 import com.elite.sch.app.tracker.RouteNormalizer
 import com.elite.sch.app.tracker.RoutePointCoord
+import com.elite.sch.app.ui.components.EliteWordmark
 import com.elite.sch.app.ui.components.ShareCardData
 import com.elite.sch.app.ui.components.ShareCardGenerator
 import com.elite.sch.app.ui.components.WorkoutFormatters
@@ -180,20 +182,7 @@ private fun ShareCardPreview(data: ShareCardData) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp * scale)) {
-                    androidx.compose.foundation.Image(
-                        painter = painterResource(R.drawable.ic_elite_mark),
-                        contentDescription = null,
-                        modifier = Modifier.size(width = 26.dp * scale, height = 30.dp * scale)
-                    )
-                    Text(
-                        text = "ELITE",
-                        fontFamily = EliteLogoFont,
-                        fontSize = 18.sp * scale,
-                        letterSpacing = 4.32.sp * scale,
-                        color = TextColor
-                    )
-                }
+                EliteWordmark(modifier = Modifier.width(87.dp * scale))
                 Box(
                     modifier = Modifier
                         .background(OliveSoft, RoundedCornerShape(6.dp * scale))

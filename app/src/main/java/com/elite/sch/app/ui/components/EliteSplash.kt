@@ -16,7 +16,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
+import com.elite.sch.app.ui.theme.EliteBodyFont
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -40,6 +43,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale as drawScale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -71,7 +78,6 @@ val EliteStencilFont: FontFamily = FontFamily(Font(R.font.saira_stencil_one_regu
 private const val T_HOLD = 2800f      // fim da entrada; a saída começa aqui quando o app estiver pronto
 private const val T_END = 3100f       // fim da saída
 private val Bezier = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
-private const val SKEW = -0.21256f    // tan(-12 graus)
 private val FarTone = Color(0xFF6F735E)
 private val FarShoe = Color(0xFF8E1F1F)
 private const val BAR_W = 260         // largura da barra de carregamento em dp
@@ -108,8 +114,7 @@ fun EliteSplash(isReady: () -> Boolean = { true }, onFinished: () -> Unit) {
     }
     val tv = t.value
     val exit = seg(tv, T_HOLD, 300f, FastOutLinearInEasing)
-    val wm = seg(tv, 900f, 700f, Bezier)
-    val tg = seg(tv, 1350f, 500f, FastOutSlowInEasing)
+    val tg = seg(tv, 1450f, 500f, FastOutSlowInEasing)
     val glow = seg(tv, 0f, 900f, FastOutSlowInEasing)
     val breath = if (tv > 1200f) (sin(2.0 * PI * (tv - 1200f) / 3200f).toFloat() * 0.5f + 0.5f) else 0f
     val pct = loadPct(tv)
@@ -119,31 +124,17 @@ fun EliteSplash(isReady: () -> Boolean = { true }, onFinished: () -> Unit) {
             // brilho oliva atrás do logo (centro da tela)
             Canvas(Modifier.fillMaxSize()) {
                 val c = Offset(size.width / 2f, size.height / 2f)
-                val a = (glow * (1f + 0.5f * breath)).coerceAtMost(1.5f)
+                val a = glow * (0.7f + 0.3f * breath)   // v2: alpha 0,168 a 0,24 (era 0,18 a 0,27)
                 drawCircle(
-                    Brush.radialGradient(listOf(EliteBrand.Olive.copy(alpha = (0.18f * a).coerceAtMost(0.27f)), Color.Transparent), c, 240.dp.toPx()),
+                    Brush.radialGradient(listOf(EliteBrand.Olive.copy(alpha = 0.24f * a), Color.Transparent), c, 240.dp.toPx()),
                     radius = 240.dp.toPx(), center = c,
                 )
             }
-            // logo centralizado na tela
+            // logotipo v2 centralizado na tela: wordmark 304 x 76,8 dp + 20 dp + tagline com filetes
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                SplashMark(tv)
-                Spacer(Modifier.height(22.dp))
-                Text(
-                    "ELITE", modifier = Modifier.alpha(wm),
-                    style = TextStyle(
-                        fontFamily = EliteStencilFont, fontWeight = FontWeight.Bold, fontSize = 40.sp, lineHeight = 40.sp,
-                        letterSpacing = lerpF(0.6f, 0.24f, wm).em, color = EliteBrand.Bone,
-                    ),
-                )
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    "MISSÃO DADA É MISSÃO CUMPRIDA", modifier = Modifier.alpha(tg).padding(top = ((1f - tg) * 6f).dp),
-                    style = TextStyle(
-                        fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 9.sp,
-                        letterSpacing = 0.2.em, color = Color(0xFF8F9384),
-                    ),
-                )
+                SplashWordmark(tv)
+                Spacer(Modifier.height(20.dp))
+                SplashTagline(tg)
             }
             // barra de carregamento com o corredor em cima (0 a 100%)
             val fadeIn = seg(tv, 200f, 300f)
@@ -219,31 +210,60 @@ private fun SmallRunner(cycle: Float, modifier: Modifier = Modifier) {
     }
 }
 
+
+/** Logotipo v2 (grade 190 x 48), montado peça por peça. Tempos em ms: tabela Motion do HANDOFF (splash). */
 @Composable
-private fun SplashMark(tv: Float) {
-    val spine = seg(tv, 200f, 450f, Bezier)
-    val top = seg(tv, 350f, 400f, Bezier)
-    val bot = seg(tv, 450f, 400f, Bezier)
-    val redP = seg(tv, 750f, 450f)
-    val redScale = if (redP < 0.7f) 1.12f * FastOutSlowInEasing.transform(redP / 0.7f) else 1.12f - 0.12f * ((redP - 0.7f) / 0.3f)
-    val redColor = lerp(Color(0xFFFF7A6E), EliteBrand.Red, seg(tv, 750f, 600f))
-    Canvas(Modifier.size(104.dp)) {
-        val s = size.width / 64f
-        fun DrawScope.poly(pts: List<Pair<Float, Float>>, c: Color, alpha: Float = 1f) {
-            val path = Path()
-            pts.forEachIndexed { i, (x, y) ->
-                val px = (x + 6.8f + SKEW * y) * s; val py = y * s
-                if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
-            }
-            path.close(); drawPath(path, c, alpha)
+private fun SplashWordmark(tv: Float) {
+    val pSpine = seg(tv, 200f, 450f, Bezier)
+    val pTop = seg(tv, 350f, 400f, Bezier)
+    val pBottom = seg(tv, 450f, 400f, Bezier)
+    val pRed = seg(tv, 750f, 450f, FastOutSlowInEasing)   // cubic-bezier(.4,0,.2,1)
+    val pL = seg(tv, 900f, 450f, Bezier)
+    val pI = seg(tv, 1000f, 450f, Bezier)
+    val pT = seg(tv, 1100f, 450f, Bezier)
+    val pE2 = seg(tv, 1200f, 450f, Bezier)
+    Canvas(Modifier.width(304.dp).aspectRatio(EliteWordmarkGeometry.VIEW_W / EliteWordmarkGeometry.VIEW_H)) {
+        val s = size.width / EliteWordmarkGeometry.VIEW_W
+        with(EliteWordmarkGeometry) {
+            translate(top = -24.dp.toPx() * (1f - pSpine)) { drawPoly(E1_SPINE, EliteBrand.Bone, s, pSpine) }
+            translate(left = -18.dp.toPx() * (1f - pTop)) { drawPoly(E1_TOP, EliteBrand.Bone, s, pTop) }
+            translate(left = -18.dp.toPx() * (1f - pBottom)) { drawPoly(E1_BOTTOM, EliteBrand.Bone, s, pBottom) }
+            // barra vermelha: cresce da esquerda (borda esquerda da barra: x = 14,45 na grade; meio da altura: y = 23,5)
+            drawScale(pRed, 1f, pivot = Offset(14.45f * s, 23.5f * s)) { drawPoly(E1_RED, EliteBrand.Red, s) }
+            translate(left = -14.dp.toPx() * (1f - pL)) { drawPoly(L, EliteBrand.Bone, s, pL) }
+            translate(left = -14.dp.toPx() * (1f - pI)) { drawPoly(I, EliteBrand.Bone, s, pI) }
+            translate(left = -14.dp.toPx() * (1f - pT)) { drawPoly(T, EliteBrand.Bone, s, pT) }
+            translate(left = -14.dp.toPx() * (1f - pE2)) { drawPoly(E2, EliteBrand.Bone, s, pE2) }
         }
-        val yEnd = 8f + 48f * spine
-        poly(listOf(14f to 8f, 24.2f to 8f, 24.2f to yEnd, 14f to yEnd), EliteBrand.Bone)
-        val dx = -18f * (1f - top)
-        poly(listOf(23.6f + dx to 8f, 50f + dx to 8f, 50f + dx to 17f, 23.6f + dx to 17f), EliteBrand.Bone, top)
-        val dxb = -18f * (1f - bot)
-        poly(listOf(23.6f + dxb to 47f, 50f + dxb to 47f, 50f + dxb to 56f, 23.6f + dxb to 56f), EliteBrand.Bone, bot)
-        val rx = 23.6f + (44f - 23.6f) * redScale
-        poly(listOf(23.6f to 27f, rx to 27f, rx to 36f, 23.6f to 36f), redColor)
     }
 }
+
+/** Tagline com filetes oliva (45%) dos dois lados, 304 dp de largura. [p] = progresso 0..1 (inicia em 1450 ms, dura 500 ms). */
+@Composable
+private fun SplashTagline(p: Float) {
+    Row(Modifier.width(304.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.weight(1f).height(1.dp)
+                .graphicsLayer { scaleX = p; alpha = p; transformOrigin = TransformOrigin(1f, 0.5f) }
+                .background(EliteBrand.Olive.copy(alpha = 0.45f)),
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            "MISSÃO DADA É MISSÃO CUMPRIDA",
+            modifier = Modifier.graphicsLayer { alpha = p; translationY = (1f - p) * 6.dp.toPx() },
+            maxLines = 1, softWrap = false,
+            style = TextStyle(
+                fontFamily = EliteBodyFont, fontWeight = FontWeight.SemiBold, fontSize = 9.sp, lineHeight = 11.sp,
+                letterSpacing = 1.6.sp, color = Color(0xFF8F9384),
+            ),
+        )
+        Spacer(Modifier.width(10.dp))
+        Box(
+            Modifier.weight(1f).height(1.dp)
+                .graphicsLayer { scaleX = p; alpha = p; transformOrigin = TransformOrigin(0f, 0.5f) }
+                .background(EliteBrand.Olive.copy(alpha = 0.45f)),
+        )
+    }
+}
+
+                

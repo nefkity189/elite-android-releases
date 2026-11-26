@@ -92,6 +92,7 @@ import com.elite.sch.app.tracker.RoutePointCoord
 import com.elite.sch.app.ui.components.ActionButton
 import com.elite.sch.app.ui.components.EliteCard
 import com.elite.sch.app.ui.components.BrandGradientButton
+import com.elite.sch.app.ui.components.EliteWordmark
 import com.elite.sch.app.ui.components.MetricBlock
 import com.elite.sch.app.ui.components.ShareCardData
 import com.elite.sch.app.ui.components.ShareCardGenerator
@@ -582,14 +583,7 @@ fun WorkoutSummaryScreen(
                                 .border(1.dp, OliveDark, RoundedCornerShape(12.dp))
                         ) {
                             // Marca ELITE simplificada
-                            Text(
-                                text = "ELITE",
-                                fontFamily = EliteLogoFont,
-                                fontSize = 6.sp,
-                                letterSpacing = 1.4.sp,
-                                color = TextColor,
-                                modifier = Modifier.align(Alignment.TopStart)
-                            )
+                            EliteWordmark(modifier = Modifier.width(30.dp).align(Alignment.TopStart))
                             // Rota simplificada (Canvas)
                             if (normalizedRoute.size >= 2) {
                                 Canvas(

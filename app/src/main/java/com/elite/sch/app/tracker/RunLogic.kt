@@ -159,7 +159,7 @@ object StepScheduler {
                         }
                         VoiceCue.StartStep(message, step.type == StepType.RUN)
                     }
-                    timeRemaining <= 10L && stepDuration > 60L -> {
+                    timeRemaining <= 10L -> {
                         VoiceCue.TenSecondsRemaining
                     }
                     else -> null

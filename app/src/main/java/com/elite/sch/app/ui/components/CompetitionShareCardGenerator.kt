@@ -39,8 +39,7 @@ object CompetitionShareCardGenerator {
         val f = ShareCardFonts.load(context)
         c.drawColor(ink)
         mark(c, if (kind == 5) 610f else 560f, 300f, 700f, Color.argb(14, 163, 181, 101), true)
-        mark(c, 72f, 72f, 64f, bone, false)
-        text(c, "ELITE", 160f, 120f, 44f, bone, f.logo)
+        ShareCardWordmark.draw(c, 72f, 80f, 190f, bone, red)
         val label = when (kind) {
             0 -> "Corrida ${distance.label}"; 1 -> "Prova ${distance.label}"; 2 -> "Conquista"
             3 -> if (rankState.isNullOrBlank()) "Ranking global" else "Ranking $rankState"

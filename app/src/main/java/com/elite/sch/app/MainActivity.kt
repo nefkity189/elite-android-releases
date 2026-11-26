@@ -433,7 +433,7 @@ fun AppNavigation(
                 initialAnotacoes = log.anotacoes,
                 isDetailOnly = true,
                 finalizadoEm = log.finalizadoEm,
-                modalidadeLabel = when (state.selectedModality) {
+                modalidadeLabel = when (state.modality) {
                     com.elite.sch.app.data.local.DatabaseProvider.MODALIDADE_LIVRE -> "Livre"
                     com.elite.sch.app.data.local.DatabaseProvider.MODALIDADE_2_5K -> "Plano 2.5K"
                     com.elite.sch.app.data.local.DatabaseProvider.MODALIDADE_5K -> "Plano 5K"
@@ -529,7 +529,7 @@ fun AppNavigation(
     EliteQuickLauncherBottomSheet(
         isOpen = showQuickLauncher,
         todayWorkout = state.todayWorkout,
-        activeModality = state.selectedModality,
+        activeModality = state.modality,
         onDismiss = { showQuickLauncher = false },
         onStartFreeRun = { viewModel.startFreeRun { workout, useGps -> startRunServiceAndNavigate(context = context, viewModel = viewModel, workout = workout, useGps = useGps, voiceEnabled = state.voiceEnabled, vibrationEnabled = state.vibrationEnabled, avisoDistanciaAtivo = state.avisoDistanciaAtivo, avisoDistanciaMetros = state.avisoDistanciaMetros, modality = "livre") } },
         onStartTodayWorkout = { workout -> viewModel.openPreWorkoutCheckin(workout) },
@@ -623,7 +623,7 @@ fun AppNavigation(
                                     vibrationEnabled = state.vibrationEnabled,
                                     avisoDistanciaAtivo = state.avisoDistanciaAtivo,
                                     avisoDistanciaMetros = state.avisoDistanciaMetros,
-                                    modality = state.selectedModality
+                                    modality = state.modality
                                 )
                             },
                             onResumeActiveRun = { viewModel.navigateTo(AppScreen.ActiveRun) },
@@ -687,7 +687,7 @@ fun AppNavigation(
                                                     vibrationEnabled = state.vibrationEnabled,
                                                     avisoDistanciaAtivo = state.avisoDistanciaAtivo,
                                                     avisoDistanciaMetros = state.avisoDistanciaMetros,
-                                                    modality = state.selectedModality
+                                                    modality = state.modality
                                                 )
                                             } else {
                                                 startRunServiceAndNavigate(
@@ -699,7 +699,7 @@ fun AppNavigation(
                                                     vibrationEnabled = state.vibrationEnabled,
                                                     avisoDistanciaAtivo = state.avisoDistanciaAtivo,
                                                     avisoDistanciaMetros = state.avisoDistanciaMetros,
-                                                    modality = state.selectedModality
+                                                    modality = state.modality
                                                 )
                                             }
                                         } else {
@@ -712,7 +712,7 @@ fun AppNavigation(
                                                 vibrationEnabled = state.vibrationEnabled,
                                                 avisoDistanciaAtivo = state.avisoDistanciaAtivo,
                                                 avisoDistanciaMetros = state.avisoDistanciaMetros,
-                                                modality = state.selectedModality
+                                                modality = state.modality
                                             )
                                         }
                                     }
@@ -748,7 +748,7 @@ fun AppNavigation(
                                     viewModel.deleteCurrentPlan()
                                 }
                             },
-                            onCreatePlanClick = { viewModel.navigateTo(AppScreen.QuizQuestion1) },
+                            onCreatePlanClick = { viewModel.navigateTo(AppScreen.DaysSelection) },
                             isLoading = state.isLoading,
                             isEmpty = state.workouts.isEmpty(),
                             showBackButton = false

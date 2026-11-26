@@ -1,0 +1,4 @@
+[
+  {"name": "final", "wait": 2600},
+  {"name": "entrada", "eval": "__replay()", "frames": [0, 300, 600, 900, 1200, 1500, 2000]}
+]

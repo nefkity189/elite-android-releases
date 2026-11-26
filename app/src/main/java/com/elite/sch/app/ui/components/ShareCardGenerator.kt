@@ -248,14 +248,7 @@ object ShareCardGenerator {
             }
         )
 
-        drawEliteMark(canvas, 75f, 64f, 82f)
-        val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = ShareCardColors.TEXT.toInt()
-            textSize = 60f
-            typeface = fonts.logo
-            letterSpacing = 0.24f
-        }
-        canvas.drawText("ELITE", 170f, 125f, brandPaint)
+        ShareCardWordmark.draw(canvas, 75f, 72f, 260f, ShareCardColors.TEXT.toInt(), ShareCardColors.RED.toInt())
 
         val badge = RectF(825f, 82f, 1130f, 143f)
         canvas.drawRoundRect(
@@ -460,14 +453,7 @@ object ShareCardGenerator {
         val bannerLine = Paint().apply { color = ShareCardColors.OLIVE.toInt() }
         canvas.drawRect(0f, ShareCardLayout.GRADIENT_BANNER.bottom - 4f, width.toFloat(), ShareCardLayout.GRADIENT_BANNER.bottom, bannerLine)
 
-        // ELITE na linha de base 110 (Saira Stencil One, 26sp no spec, mas aqui em 56px para o card grande)
-        val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = ShareCardColors.TEXT.toInt()
-            textSize = 56f
-            typeface = fonts.logo
-            letterSpacing = 0.24f
-        }
-        canvas.drawText("ELITE", 80f, 110f, brandPaint)
+        ShareCardWordmark.draw(canvas, 80f, 72f, 152f, ShareCardColors.TEXT.toInt(), ShareCardColors.RED.toInt())
 
         // Data à direita, linha de base 110, 36 px - EliteTextSecondary
         val formattedDate = if (data.dateText.isNotBlank()) {

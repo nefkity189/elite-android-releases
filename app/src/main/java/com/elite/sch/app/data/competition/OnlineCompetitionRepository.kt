@@ -3,6 +3,7 @@ package com.elite.sch.app.data.competition
 import android.util.Log
 
 import com.elite.sch.app.ui.competition.CompetitionDistance
+import com.elite.sch.app.ui.competition.DEMO_LATE_JOIN_WINDOW_MS
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -63,7 +64,9 @@ data class OnlineMission(
     val timeZone: String,
     val maxPlayers: Int = Int.MAX_VALUE,
     val results: List<OnlineMissionResult> = emptyList(),
-    val fromCache: Boolean = false
+    val fromCache: Boolean = false,
+    /** ms restantes para entrada tardia (0 se já passou da janela de 5 min ou prova não começou) */
+    val lateJoinWindowMs: Long = 0L
 )
 
 data class OnlineMissionResult(
@@ -309,9 +312,11 @@ class OnlineCompetitionRepository(
             val mission = transaction.get(ref)
             val player = transaction.get(playerRef)
             if (!mission.exists()) {
-                    // Nova missão: usa horário do servidor para validar
-                    val startsAtMs = virtualMission.startsAt.toDate().time
-                    if (startsAtMs <= serverNow) error("Esta miss\u00e3o j\u00e1 come\u00e7ou.")
+                            // Nova missão: usa horário do servidor para validar
+                            val startsAtMs = virtualMission.startsAt.toDate().time
+                            val elapsed = serverNow - startsAtMs
+                            if (elapsed > DEMO_LATE_JOIN_WINDOW_MS) error("Janela de entrada encerrada — passaram-se mais de 5 min desde a largada.")
+                            if (elapsed >= 0L) error("Esta sala passou do horário sem nenhum corredor. Escolha outra.")
                 transaction.set(ref, mapOf(
                     "distanceKm" to virtualMission.distance.meters / 1000.0,
                     "startsAt" to virtualMission.startsAt,
@@ -321,7 +326,8 @@ class OnlineCompetitionRepository(
                     "timeZone" to competitionTimeZoneIdForState(userUf)
                 ))
                 transaction.set(playerRef, newPlayerData(user, userDoc))
-                return@runTransaction OnlineMission(ref.id, virtualMission.distance, virtualMission.startsAt, 1, userUf, competitionTimeZoneIdForState(userUf))
+                            val remaining = (DEMO_LATE_JOIN_WINDOW_MS - elapsed).coerceAtLeast(0L)
+                            return@runTransaction OnlineMission(ref.id, virtualMission.distance, virtualMission.startsAt, 1, userUf, competitionTimeZoneIdForState(userUf), lateJoinWindowMs = remaining)
             }
             check(mission.getString("state") == userUf) { "Esta sala pertence a outra UF." }
             val currentCount = (mission.getLong("playerCount") ?: 0L).toInt()
@@ -344,7 +350,7 @@ class OnlineCompetitionRepository(
                 // Novo jogador: valida horário usando servidor
             val maxPlayers = (mission.getLong("maxPlayers") ?: Int.MAX_VALUE.toLong()).toInt()
             val startsAt = mission.getTimestamp("startsAt") ?: error("A miss\u00e3o est\u00e1 sem hor\u00e1rio v\u00e1lido.")
-                if (startsAt.toDate().time <= serverNow) error("Esta missão já começou.")
+                if (serverNow - startsAt.toDate().time > DEMO_LATE_JOIN_WINDOW_MS) error("Janela de entrada tardia encerrada (5 min).")
                 if (currentCount >= maxPlayers) error("Esta miss\u00e3o atingiu o limite de participantes.")
                 transaction.update(ref, "playerCount", currentCount + 1)
                 transaction.set(playerRef, newPlayerData(user, userDoc))
@@ -429,8 +435,9 @@ class OnlineCompetitionRepository(
         val ref = missions.document(mission.id)
         val own = ref.collection("players").document(uid)
         val peerUid = mission.results.firstOrNull {
-            it.uid != uid && it.withdrawnAt == null && !it.pending && it.readyAt != null &&
-                ServerTimeSync.nowSync() - it.readyAt.toDate().time in 0L..45_000L
+                    it.uid != uid && it.withdrawnAt == null && it.finishedAt == null && !it.pending &&
+                        (it.startedAt != null ||
+                            (it.readyAt != null && ServerTimeSync.nowSync() - it.readyAt.toDate().time in 0L..45_000L))
         }?.uid
         firestore.runTransaction { tx ->
             val race = tx.get(ref)
@@ -442,6 +449,8 @@ class OnlineCompetitionRepository(
                 return@runTransaction
             }
             check(player.getTimestamp("finishedAt") == null) { "Prova ja concluida." }
+                        val startsAtMs = race.getTimestamp("startsAt")?.toDate()?.time ?: error("Missão sem horário de largada.")
+                        check(ServerTimeSync.nowSync() - startsAtMs <= DEMO_LATE_JOIN_WINDOW_MS) { "Janela de entrada tardia encerrada (5 min)." }
             check((race.getLong("playerCount") ?: 0L) >= 2L) { "Faltam participantes." }
             check(peerUid != null) { "Aguarde outro corredor presente." }
             val peer = tx.get(ref.collection("players").document(peerUid))

@@ -1,0 +1,32 @@
+--- a/app/src/main/java/com/elite/sch/app/ui/screens/ShareCardPreviewScreen.kt
++++ b/app/src/main/java/com/elite/sch/app/ui/screens/ShareCardPreviewScreen.kt
+@@ -1,5 +1,7 @@
+ package com.elite.sch.app.ui.screens
+ 
++import androidx.compose.foundation.layout.width
++import com.elite.sch.app.ui.components.EliteWordmark
+ import androidx.activity.compose.BackHandler
+ import androidx.compose.foundation.Canvas
+ import androidx.compose.foundation.background
+@@ -180,20 +182,7 @@
+                 verticalAlignment = Alignment.CenterVertically,
+                 horizontalArrangement = Arrangement.SpaceBetween
+             ) {
+-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp * scale)) {
+-                    androidx.compose.foundation.Image(
+-                        painter = painterResource(R.drawable.ic_elite_mark),
+-                        contentDescription = null,
+-                        modifier = Modifier.size(width = 26.dp * scale, height = 30.dp * scale)
+-                    )
+-                    Text(
+-                        text = "ELITE",
+-                        fontFamily = EliteLogoFont,
+-                        fontSize = 18.sp * scale,
+-                        letterSpacing = 4.32.sp * scale,
+-                        color = TextColor
+-                    )
+-                }
++                EliteWordmark(modifier = Modifier.width(87.dp * scale)) // logotipo v2: altura 22dp * scale
+                 Box(
+                     modifier = Modifier
+                         .background(OliveSoft, RoundedCornerShape(6.dp * scale))

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elite - splash v2 (logotipo novo + barra 0 a 100%)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:dark;
+  --ink:#0A0B09; --bone:#ECE8DA; --muted:#8F9384; --olive:#A3B565; --red:#D12B2B; --track:#1D2116;
+  --far:#6F735E; --far-shoe:#8E1F1F; --olive-glow:rgba(163,181,101,.24); --olive-clear:rgba(163,181,101,0); --olive-rule:rgba(163,181,101,.45);
+  --ui:"Inter",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--ink);font-family:var(--ui);color:var(--bone);display:flex;justify-content:center;padding:0}
+.f-bone{fill:var(--bone)} .f-red{fill:var(--red)}
+.s-bone{stroke:var(--bone);stroke-linecap:round} .s-red{stroke:var(--red);stroke-linecap:round} .s-far{stroke:var(--far);stroke-linecap:round} .s-farshoe{stroke:var(--far-shoe);stroke-linecap:round}
+[data-id="screen"]{flex:none;position:relative;width:393px;height:851px;overflow:hidden;background:var(--ink)}
+[data-id="splash.glow"]{position:absolute;top:0;right:0;bottom:0;left:0;background:radial-gradient(circle 240px at 50% 50%,var(--olive-glow),var(--olive-clear));animation:glow-in 900ms cubic-bezier(.4,0,.2,1) 0ms both,glow-breath 3200ms ease-in-out 1200ms infinite}
+[data-id="splash.logo"]{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+[data-id="splash.logo.tagline"]{margin-top:20px;width:304px;display:flex;align-items:center;gap:10px}
+[data-id="splash.logo.tagline.ruleleft"],[data-id="splash.logo.tagline.ruleright"]{flex:1;height:1px;background:var(--olive-rule)}
+[data-id="splash.logo.tagline.text"]{font:600 9px/11px var(--ui);letter-spacing:1.6px;color:var(--muted);white-space:nowrap}
+[data-id="splash.logo.wordmark"] [data-enter]{transform-box:fill-box}
+[data-id="splash.logo.wordmark.e1.spine"]{transform-origin:50% 0%;animation:mk-spine 450ms cubic-bezier(.2,.8,.2,1) 200ms both}
+[data-id="splash.logo.wordmark.e1.top"]{transform-origin:0% 50%;animation:mk-bar 400ms cubic-bezier(.2,.8,.2,1) 350ms both}
+[data-id="splash.logo.wordmark.e1.bottom"]{transform-origin:0% 50%;animation:mk-bar 400ms cubic-bezier(.2,.8,.2,1) 450ms both}
+[data-id="splash.logo.wordmark.e1.red"]{transform-origin:0% 50%;animation:mk-red 450ms cubic-bezier(.4,0,.2,1) 750ms both}
+[data-id="splash.logo.wordmark.l"]{animation:mk-letter 450ms cubic-bezier(.2,.8,.2,1) 900ms both}
+[data-id="splash.logo.wordmark.i"]{animation:mk-letter 450ms cubic-bezier(.2,.8,.2,1) 1000ms both}
+[data-id="splash.logo.wordmark.t"]{animation:mk-letter 450ms cubic-bezier(.2,.8,.2,1) 1100ms both}
+[data-id="splash.logo.wordmark.e2"]{animation:mk-letter 450ms cubic-bezier(.2,.8,.2,1) 1200ms both}
+[data-id="splash.logo.tagline.text"]{animation:mk-fade 500ms cubic-bezier(.4,0,.2,1) 1450ms both}
+[data-id="splash.logo.tagline.ruleleft"]{transform-origin:100% 50%;animation:mk-rule 500ms cubic-bezier(.4,0,.2,1) 1450ms both}
+[data-id="splash.logo.tagline.ruleright"]{transform-origin:0% 50%;animation:mk-rule 500ms cubic-bezier(.4,0,.2,1) 1450ms both}
+[data-id="splash.loader"]{position:absolute;left:66.5px;bottom:84px;width:260px;display:flex;flex-direction:column;align-items:center;animation:load-in 300ms linear 200ms both}
+[data-id="splash.loader.bar"]{position:relative;width:260px;height:40px}
+[data-id="splash.loader.track"]{position:absolute;left:0;bottom:0;width:260px;height:2px;background:var(--track)}
+[data-id="splash.loader.fill"]{position:absolute;left:0;bottom:0;width:260px;height:2px;background:var(--olive);animation:load-fill 2300ms linear 200ms both}
+[data-id="splash.loader.runner"]{position:absolute;left:0;bottom:0;animation:load-run 2300ms linear 200ms both}
+[data-id="splash.loader.pct"]{margin-top:14px;font:600 13px/16px var(--ui);letter-spacing:1.3px;color:var(--muted)}
+@keyframes glow-in{from{opacity:0}to{opacity:.7}}
+@keyframes glow-breath{0%,100%{opacity:.7}50%{opacity:1}}
+@keyframes mk-spine{from{opacity:0;transform:translateY(-24px)}to{opacity:1;transform:translateY(0)}}
+@keyframes mk-bar{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:translateX(0)}}
+@keyframes mk-red{from{opacity:1;transform:scaleX(0)}to{opacity:1;transform:scaleX(1)}}
+@keyframes mk-letter{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:translateX(0)}}
+@keyframes mk-fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@keyframes mk-rule{from{opacity:0;transform:scaleX(0)}to{opacity:1;transform:scaleX(1)}}
+@keyframes load-in{from{opacity:0}to{opacity:1}}
+@keyframes load-fill{0%{width:0px}22%{width:72.8px}50%{width:150.8px}78%{width:223.6px}100%{width:260px}}
+@keyframes load-run{0%{transform:translateX(-16px)}22%{transform:translateX(56.8px)}50%{transform:translateX(134.8px)}78%{transform:translateX(207.6px)}100%{transform:translateX(244px)}}
+@media (prefers-reduced-motion:reduce){[data-id="screen"] *{animation:none}[data-id="splash.glow"],[data-id="splash.loader"]{animation:none}}
+</style>
+</head>
+<body>
+<main data-id="screen" data-viewport="393x851">
+  <div data-id="splash.glow"></div>
+  <section data-id="splash.logo" data-compose="EliteSplash (bloco do logotipo)">
+    <svg data-id="splash.logo.wordmark" data-icon="custom:EliteWordmark" data-compose="EliteWordmark" viewBox="0 0 190 48" width="304" height="76.8"><g data-id="splash.logo.wordmark.e1.spine" data-enter><path class="f-bone" d="M10.2,0 L20.4,0 L10.2,48 L0,48 Z"/></g><g data-id="splash.logo.wordmark.e1.top" data-enter><path class="f-bone" d="M14.2,0 L46.2,0 L44.29,9 L12.29,9 Z"/></g><g data-id="splash.logo.wordmark.e1.bottom" data-enter><path class="f-bone" d="M5.91,39 L37.91,39 L36,48 L4,48 Z"/></g><g data-id="splash.logo.wordmark.e1.red" data-enter><path class="f-red" d="M16.36,19 L36.16,19 L34.25,28 L14.45,28 Z"/></g><g data-id="splash.logo.wordmark.l" data-enter><path class="f-bone" d="M54.2,0 L64.4,0 L56.11,39 L75.91,39 L74,48 L44,48 Z"/></g><g data-id="splash.logo.wordmark.i" data-enter><path class="f-bone" d="M92.2,0 L102.4,0 L92.2,48 L82,48 Z"/></g><g data-id="splash.logo.wordmark.t" data-enter><path class="f-bone" d="M108.4,0 L146.4,0 L144.49,9 L130.59,9 L122.3,48 L112.1,48 L120.39,9 L106.49,9 Z"/></g><g data-id="splash.logo.wordmark.e2" data-enter><path class="f-bone" d="M152.4,0 L188.4,0 L186.49,9 L160.69,9 L158.56,19 L178.36,19 L176.45,28 L156.65,28 L154.31,39 L180.11,39 L178.2,48 L142.2,48 Z"/></g></svg>
+    <div data-id="splash.logo.tagline">
+      <div data-id="splash.logo.tagline.ruleleft"></div>
+      <p data-id="splash.logo.tagline.text">MISSÃO DADA É MISSÃO CUMPRIDA</p>
+      <div data-id="splash.logo.tagline.ruleright"></div>
+    </div>
+  </section>
+  <section data-id="splash.loader" data-compose="EliteSplash (barra de carregamento, sem alteração)">
+    <div data-id="splash.loader.bar">
+      <div data-id="splash.loader.track"></div>
+      <div data-id="splash.loader.fill" data-bind="loadPct"></div>
+      <svg data-id="splash.loader.runner" data-icon="custom:SmallRunner" data-compose="SmallRunner" viewBox="40 10 101.25 135" width="30" height="40"><line class="s-far" x1="112.0" y1="38.0" x2="127.6" y2="53.6" stroke-width="9"/><line class="s-far" x1="127.6" y1="53.6" x2="142.2" y2="39.9" stroke-width="7.5"/><line class="s-far" x1="94.0" y1="72.0" x2="77.0" y2="99.1" stroke-width="13"/><line class="s-far" x1="77.0" y1="99.1" x2="47.1" y2="100.7" stroke-width="9.5"/><line class="s-farshoe" x1="47.1" y1="100.7" x2="45.7" y2="111.8" stroke-width="7"/><line class="s-bone" x1="94.0" y1="72.0" x2="103.0" y2="55.0" stroke-width="14"/><line class="s-bone" x1="103.0" y1="55.0" x2="112.0" y2="38.0" stroke-width="18"/><circle class="f-bone" cx="121" cy="23" r="10"/><line class="s-bone" x1="94.0" y1="72.0" x2="117.8" y2="93.4" stroke-width="14.5"/><line class="s-bone" x1="117.8" y1="93.4" x2="130.9" y2="120.4" stroke-width="10.5"/><line class="s-red" x1="130.9" y1="120.4" x2="141.7" y2="117.4" stroke-width="8"/><line class="s-bone" x1="112.0" y1="38.0" x2="97.9" y2="54.9" stroke-width="10"/><line class="s-bone" x1="97.9" y1="54.9" x2="105.4" y2="73.4" stroke-width="8.5"/></svg>
+    </div>
+    <p data-id="splash.loader.pct" data-bind="loadPct">0%</p>
+  </section>
+</main>
+<script>
+var REDUCE=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var THIGH=[-50,-10,35,-5],SHIN=[20,15,40,110];
+function rot(vx,vy,d){var r=d*Math.PI/180,c=Math.cos(r),s=Math.sin(r);return [vx*c-vy*s,vx*s+vy*c];}
+function kf4(p,v){var x=(p%1)*4,i=Math.floor(x)%4,f=x-Math.floor(x),e=f*f*(3-2*f);return v[i]+(v[(i+1)%4]-v[i])*e;}
+function swing(p,a,b){return a+(b-a)*(1-Math.cos(2*Math.PI*p))/2;}
+function runPose(p){
+  var svg=document.querySelector('[data-id="splash.loader.runner"]');if(!svg)return;
+  var L=svg.querySelectorAll('line'),C=svg.querySelector('circle');
+  var pA=p,pB=(p+.5)%1,dy=-3*(1-Math.cos(2*Math.PI*pA*2))/2;
+  var thA=kf4(pA,THIGH),shA=kf4(pA,SHIN),thB=kf4(pB,THIGH),shB=kf4(pB,SHIN);
+  var arA=swing(pA,40,-45),frA=swing(pA,-60,-90),arB=swing(pB,40,-45),frB=swing(pB,-60,-90);
+  var hip=[94,72],sho=[112,38],mid=[103,55];
+  function T(o){return [o[0],o[1]+dy];}
+  function add(a,b){return [a[0]+b[0],a[1]+b[1]];}
+  function set(i,a,b){var l=L[i];a=T(a);b=T(b);l.setAttribute('x1',a[0].toFixed(1));l.setAttribute('y1',a[1].toFixed(1));l.setAttribute('x2',b[0].toFixed(1));l.setAttribute('y2',b[1].toFixed(1));}
+  function arm(i,a,f){var el=add(sho,rot(0,22,a)),wr=add(el,rot(0,20,a+f));set(i,sho,el);set(i+1,el,wr);}
+  function leg(i,th,sh){var kn=add(hip,rot(0,32,th)),an=add(kn,rot(0,30,th+sh)),to=add(an,rot(11,2,th+sh));set(i,hip,kn);set(i+1,kn,an);set(i+2,an,to);}
+  arm(0,arB,frB);leg(2,thB,shB);set(5,hip,mid);set(6,mid,sho);
+  C.setAttribute('cy',(23+dy).toFixed(1));
+  leg(7,thA,shA);arm(10,arA,frA);
+}
+function loadPct(ms){
+  var x=Math.min(1,Math.max(0,ms/2300)),xs=[0,.22,.5,.78,1],ys=[0,28,58,86,100];
+  for(var i=1;i<xs.length;i++)if(x<=xs[i])return ys[i-1]+(ys[i]-ys[i-1])*(x-xs[i-1])/(xs[i]-xs[i-1]);
+  return 100;
+}
+(function tick(){
+  var f=document.querySelector('[data-id="splash.loader.fill"]'),p=document.querySelector('[data-id="splash.loader.pct"]');
+  var a=f&&f.getAnimations&&f.getAnimations().filter(function(x){return x.animationName==='load-fill'})[0];
+  if(a){var t=a.currentTime||0;var d=Math.max(0,t-200);p.textContent=Math.floor(loadPct(d))+'%';
+    if(!REDUCE)runPose((t%600)/600);}
+  requestAnimationFrame(tick);
+})();
+
+window.__replay=function(){
+  document.querySelectorAll('[data-enter],[data-id="splash.glow"],[data-id="splash.loader"],[data-id="splash.loader.fill"],[data-id="splash.loader.runner"]').forEach(function(el){
+    el.style.animation='none'; void el.getBoundingClientRect(); el.style.animation='';
+  });
+};
+</script>
+</body>
+</html>

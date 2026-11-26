@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logotipo Elite (E inclinada integrada à palavra). 190x48. Não tingir a barra vermelha; para versão mono use ColorFilter.tint. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="190dp"
+    android:height="48dp"
+    android:viewportWidth="190"
+    android:viewportHeight="48">
+    <path android:fillColor="#0A0B09" android:pathData="M10.2,0 L46.2,0 L44.29,9 L18.49,9 L12.11,39 L37.91,39 L36,48 L0,48 Z M54.2,0 L64.4,0 L56.11,39 L75.91,39 L74,48 L44,48 Z M92.2,0 L102.4,0 L92.2,48 L82,48 Z M108.4,0 L146.4,0 L144.49,9 L130.59,9 L122.3,48 L112.1,48 L120.39,9 L106.49,9 Z M152.4,0 L188.4,0 L186.49,9 L160.69,9 L158.56,19 L178.36,19 L176.45,28 L156.65,28 L154.31,39 L180.11,39 L178.2,48 L142.2,48 Z"/>
+    <path android:fillColor="#D12B2B" android:pathData="M16.36,19 L36.16,19 L34.25,28 L14.45,28 Z"/>
+</vector>

@@ -353,9 +353,10 @@ fun EliteSymbol(
 }
 
 /**
- * Logotipo Elite completo (símbolo + texto "ELITE" em Saira Stencil One).
- * SPEC seção 2: símbolo 46x46 + gap 12 + "ELITE" 26sp Saira Stencil One, caixa alta, ls 0.24em, cor osso.
- * Abaixo: 8sp Inter 600, ls 0.13em, cor muted: "MISSÃO DADA É MISSÃO CUMPRIDA"
+ * Logotipo Elite v2: a "E" inclinada é a primeira letra da palavra (wordmark vetorial 190 x 48) + tagline.
+ * Compatível com os chamadores antigos: [symbolSize] continua existindo; a largura do wordmark = symbolSize * 5
+ * (36dp -> 180dp, 52dp -> 260dp). Largura >= 260dp usa a tagline larga (9sp, filetes oliva); abaixo disso, 8sp sem filetes.
+ * Spec: logo/HANDOFF.md (v2). Símbolo sozinho (EliteSymbol) continua valendo para ícones pequenos.
  */
 @Composable
 fun EliteLogo(
@@ -363,36 +364,36 @@ fun EliteLogo(
     symbolSize: Dp = 46.dp,
     showTagline: Boolean = true
 ) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        EliteSymbol(modifier = Modifier.size(symbolSize), useBlade = false)
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = "ELITE",
-                fontFamily = EliteLogoFont,
-                fontWeight = FontWeight.Normal,
-                fontSize = 26.sp,
-                letterSpacing = 6.24.sp, // 0.24em
-                color = EliteTextColor
-            )
-            if (showTagline) {
-                Text(
-                    text = "MISSÃO DADA É MISSÃO CUMPRIDA",
-                    fontFamily = EliteBodyFont,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 8.sp,
-                    letterSpacing = 1.04.sp, // 0.13em
-                    color = TextMuted
-                )
-            }
+    val wordmarkWidth = symbolSize * 5
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        EliteWordmark(modifier = Modifier.width(wordmarkWidth))
+        if (showTagline) {
+            Spacer(modifier = Modifier.height(wordmarkWidth * 0.0658f)) // 20 / 304
+            EliteTagline(width = wordmarkWidth)
         }
+    }
+}
+
+@Composable
+private fun EliteTagline(width: Dp) {
+    val text = "MISSÃO DADA É MISSÃO CUMPRIDA"
+    if (width >= 260.dp) {
+        Row(modifier = Modifier.width(width), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f).height(1.dp).background(Olive.copy(alpha = 0.45f)))
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = text, fontFamily = EliteBodyFont, fontWeight = FontWeight.SemiBold,
+                fontSize = 9.sp, lineHeight = 11.sp, letterSpacing = 1.6.sp, color = TextMuted,
+                maxLines = 1, softWrap = false
+            )
+            Spacer(Modifier.width(10.dp))
+            Box(Modifier.weight(1f).height(1.dp).background(Olive.copy(alpha = 0.45f)))
+        }
+    } else {
+        Text(
+            text = text, fontFamily = EliteBodyFont, fontWeight = FontWeight.SemiBold,
+            fontSize = 8.sp, letterSpacing = 1.04.sp, color = TextMuted, maxLines = 1, softWrap = false
+        )
     }
 }
 

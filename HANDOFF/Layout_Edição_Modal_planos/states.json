@@ -1,0 +1,46 @@
+[
+ {
+  "name": "padrao",
+  "wait": 400
+ },
+ {
+  "name": "entrada",
+  "eval": "__replay()",
+  "frames": [
+   0,
+   100,
+   200,
+   300
+  ]
+ },
+ {
+  "name": "pular_pressionado",
+  "press": "[data-id='modal.actions.skip']",
+  "wait": 300
+ },
+ {
+  "name": "concluir_pressionado",
+  "press": "[data-id='modal.actions.complete']",
+  "wait": 300
+ },
+ {
+  "name": "fechar_pressionado",
+  "press": "[data-id='modal.actions.close']",
+  "wait": 300
+ },
+ {
+  "name": "concluido",
+  "eval": "__setState('concluido')",
+  "wait": 300
+ },
+ {
+  "name": "lista_longa",
+  "eval": "__setState('lista_longa')",
+  "wait": 300
+ },
+ {
+  "name": "com_resumo",
+  "eval": "__setState('com_resumo')",
+  "wait": 300
+ }
+]

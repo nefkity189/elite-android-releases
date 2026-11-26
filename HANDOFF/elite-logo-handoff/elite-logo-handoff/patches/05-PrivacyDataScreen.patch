@@ -1,0 +1,32 @@
+--- a/app/src/main/java/com/elite/sch/app/ui/screens/PrivacyDataScreen.kt
++++ b/app/src/main/java/com/elite/sch/app/ui/screens/PrivacyDataScreen.kt
+@@ -1,5 +1,7 @@
+ package com.elite.sch.app.ui.screens
+ 
++import androidx.compose.foundation.layout.width
++import com.elite.sch.app.ui.components.EliteWordmark
+ import androidx.activity.compose.BackHandler
+ import androidx.compose.foundation.BorderStroke
+ import androidx.compose.foundation.Image
+@@ -235,20 +237,7 @@
+                 modifier = Modifier.fillMaxWidth().padding(EliteSpacing.lg),
+                 horizontalAlignment = Alignment.CenterHorizontally
+             ) {
+-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EliteSpacing.md)) {
+-                    Image(
+-                        painter = painterResource(R.drawable.ic_elite_mark),
+-                        contentDescription = null,
+-                        modifier = Modifier.size(44.dp)
+-                    )
+-                    Text(
+-                        text = "ELITE",
+-                        fontFamily = EliteLogoFont,
+-                        fontSize = 26.sp,
+-                        letterSpacing = 6.24.sp,
+-                        color = TextColor
+-                    )
+-                }
++                EliteWordmark(modifier = Modifier.width(160.dp)) // logotipo v2: 160 x 40,4 dp
+                 Spacer(modifier = Modifier.height(EliteSpacing.md))
+                 Text(
+                     text = "Sobre o Elite · Versão ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})\n100% nativo e local",

@@ -758,8 +758,7 @@ class WorkspaceManager(
                 AppScreen.Today
             } else {
                 when (modality) {
-                    "plano_5k" -> AppScreen.QuizQuestion1
-                    "plano_2_5k", "plano_10k" -> AppScreen.DaysSelection
+                    "plano_5k", "plano_2_5k", "plano_10k" -> AppScreen.DaysSelection
                     else -> AppScreen.GoalSelection
                 }
             }

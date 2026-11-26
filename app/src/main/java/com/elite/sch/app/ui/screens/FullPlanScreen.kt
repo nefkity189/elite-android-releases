@@ -376,9 +376,10 @@ fun FullPlanScreen(
                         .height(3.dp)
                         .background(CardElevated)
                 ) {
+                    val safeProgress = scrollProgress.value.coerceAtLeast(0.001f)
                     Box(
                         modifier = Modifier
-                            .weight(scrollProgress.value)
+                            .weight(safeProgress)
                             .height(3.dp)
                             .background(TextColor)
                             .clip(RoundedCornerShape(1.5.dp))

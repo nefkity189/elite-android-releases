@@ -1,0 +1,8 @@
+Teste realizado: entrada tardia funcionando ✅
+
+- APK debug compilado com fix do botão "Correr agora (entrada tardia)" (linha 625)
+- Rules publicadas com janela 5 min (players/create + startClaim)
+- Teste 2 aparelhos: entrou aos 2 min, abriu Sala com pill "ENTRADA TARDIA", botão "Correr agora" largou a prova
+- Bloqueio correto aos 6 min: "Janela de entrada tardia encerrada (5 min)"
+
+Próximos: deploy Cloud Functions (7 functions) + App Check produção + monitoramento.

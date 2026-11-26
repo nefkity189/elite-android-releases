@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,11 +43,31 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.AnimationEndReason
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -87,6 +108,9 @@ import com.elite.sch.app.ui.components.competition.SectionHeading
 import com.elite.sch.app.ui.components.competition.StartCountdownOverlay
 import com.elite.sch.app.ui.competition.CompetitionDemoViewModel
 import com.elite.sch.app.ui.competition.CompetitionDistance
+import com.elite.sch.app.ui.competition.DEMO_LATE_JOIN_WINDOW_MS
+import com.elite.sch.app.ui.competition.canLateJoin
+import com.elite.sch.app.ui.competition.lateJoinRemainingMs
 import com.elite.sch.app.ui.competition.DemoMission
 import com.elite.sch.app.ui.competition.readyRunners
 import com.elite.sch.app.ui.competition.MissionStatus
@@ -96,6 +120,8 @@ import com.elite.sch.app.ui.theme.Card
 import com.elite.sch.app.ui.theme.CardElevated
 import com.elite.sch.app.ui.theme.EliteBodyFont
 import com.elite.sch.app.ui.theme.EliteDisplayFont
+import com.elite.sch.app.ui.theme.RunnaGlass
+import com.elite.sch.app.ui.theme.RunnaGlassBorder
 import com.elite.sch.app.ui.theme.Line
 import com.elite.sch.app.ui.theme.Olive
 import com.elite.sch.app.ui.theme.OliveDark
@@ -526,6 +552,9 @@ private fun CompetitionRoomScreen(mission: DemoMission, confirmed: Boolean, onBa
     val isStartTime = nowMs >= startTimeMs
     val showCountdown = confirmed && secondsToStart <= 3 && secondsToStart > 0
     val hasStarted = isStartTime
+    val elapsedSeconds = ((nowMs - startTimeMs) / 1000L).coerceAtLeast(0L)
+    val lateJoinRemainingSeconds = mission.lateJoinRemainingMs(nowMs) / 1000L
+    val isLateJoinActive = isStartTime && mission.canLateJoin(nowMs)
     
     var showAbandonDialog by remember { mutableStateOf(false) }
     
@@ -543,12 +572,14 @@ private fun CompetitionRoomScreen(mission: DemoMission, confirmed: Boolean, onBa
                         showCountdown -> "LARGADA EM ${secondsToStart}"
                         isStartTime && mission.participants >= 2 -> "GO!"
                         confirmed -> "CONFIRMADA"
+                        isLateJoinActive && !confirmed -> "ENTRADA TARDIA · ${formatElapsed(lateJoinRemainingSeconds)}"
                         else -> "FALTA 1 COMPETIDOR"
                     },
                     color = when {
                         showCountdown -> Red
                         isStartTime && mission.participants >= 2 -> Olive
                         confirmed -> Olive
+                        isLateJoinActive && !confirmed -> Color(0xFFE0A93A)
                         else -> Color(0xFFE0A93A)
                     },
                     active = true
@@ -557,6 +588,7 @@ private fun CompetitionRoomScreen(mission: DemoMission, confirmed: Boolean, onBa
             CompetitionText(
                 if (showCountdown) secondsToStart.toString() 
                 else if (isStartTime && mission.participants >= 2) "GO!" 
+                else if (isLateJoinActive && !confirmed) formatElapsed(elapsedSeconds)
                 else secondsToStart.let(::formatElapsed),
                             size = if (showCountdown || (isStartTime && mission.participants >= 2)) 72 else 68,
                 display = true,
@@ -609,12 +641,13 @@ private fun CompetitionRoomScreen(mission: DemoMission, confirmed: Boolean, onBa
             when {
                 showCountdown -> "Largando em ${secondsToStart}..."
                 isStartTime && confirmed -> "Entrar na prova"
+                isLateJoinActive && !confirmed -> "Correr agora (entrada tardia)"
                 confirmed -> "Aguardando horário da largada"
                 else -> "Aguardando o mínimo de competidores"
             },
-            if (isStartTime && confirmed) onRace else onConfirm,
+            if ((isStartTime && confirmed) || isLateJoinActive) onRace else onConfirm,
             Modifier.fillMaxWidth(),
-            enabled = isStartTime && confirmed,
+            enabled = (isStartTime && confirmed) || isLateJoinActive,
             tag = "btn_entrar_prova"
         )
         CompetitionAction(
@@ -729,6 +762,149 @@ private fun CompetitionInviteCard(mission: DemoMission, onShare: () -> Unit, mod
     }
 }
 
+/**
+ * Botão "Segure para desistir" com proteção contra toques acidentais.
+ * Requer segurar por 1,5s para confirmar o abandono da prova.
+ * Mesmo padrão usado nas corridas livres (2.5K, 5K, 10K, livre).
+ */
+@Composable
+private fun HoldToAbandonButton(
+    onAbandon: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var isHolding by remember { mutableStateOf(false) }
+    var showTapHint by remember { mutableStateOf(false) }
+    val progress = remember { Animatable(0f) }
+
+    LaunchedEffect(isHolding) {
+        if (isHolding) {
+            progress.snapTo(0f)
+            val result = progress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 1500, easing = LinearEasing)
+            )
+            if (result.endReason == AnimationEndReason.Finished && progress.value >= 1f) {
+                isHolding = false
+                onAbandon()
+            }
+        } else {
+            progress.snapTo(0f)
+        }
+    }
+
+    LaunchedEffect(showTapHint) {
+        if (showTapHint) {
+            kotlinx.coroutines.delay(2500)
+            showTapHint = false
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        if (showTapHint) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = RunnaGlass,
+                border = BorderStroke(1.dp, RunnaGlassBorder),
+                modifier = Modifier.padding(bottom = 6.dp)
+            ) {
+                CompetitionText(
+                    text = "Segure 1,5s para desistir",
+                    size = 12,
+                    color = Olive,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+        }
+
+        Surface(
+            shape = CircleShape,
+            color = Color.Transparent,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(68.dp)
+                .clip(CircleShape)
+                .background(Red)
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown()
+                        isHolding = true
+                        val upOrCancel = waitForUpOrCancellation()
+                        isHolding = false
+                        if (upOrCancel == null && progress.value < 1f) {
+                            showTapHint = true
+                        }
+                    }
+                }
+                .testTag("btn_abandon_hold")
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isHolding) {
+                    CircularProgressIndicator(
+                        progress = { progress.value },
+                        color = Color.White,
+                        strokeWidth = 3.dp,
+                        modifier = Modifier.size(46.dp)
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Stop,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    val completionScale = animateFloatAsState(
+                        targetValue = if (isHolding && progress.value >= 1f) 1.2f else 1f,
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+                        label = "completionScale"
+                    )
+                    AnimatedVisibility(
+                        visible = !isHolding,
+                        enter = fadeIn(animationSpec = tween(120, easing = LinearEasing)),
+                        exit = fadeOut(animationSpec = tween(120, easing = LinearEasing)),
+                    ) {
+                        CompetitionText(
+                            text = "Desistir",
+                            size = 16,
+                            bold = true,
+                            color = Color.White,
+                            modifier = Modifier
+                                .graphicsLayer { scaleX = completionScale.value; scaleY = completionScale.value }
+                        )
+                    }
+                    AnimatedVisibility(
+                        visible = isHolding,
+                        enter = fadeIn(animationSpec = tween(120, easing = LinearEasing)),
+                        exit = fadeOut(animationSpec = tween(120, easing = LinearEasing)),
+                    ) {
+                        CompetitionText(
+                            text = "Solte p/ cancelar",
+                            size = 16,
+                            bold = true,
+                            color = Color.White,
+                            modifier = Modifier
+                                .graphicsLayer { scaleX = completionScale.value; scaleY = completionScale.value }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun MissionRaceScreen(
     mission: DemoMission,
@@ -795,7 +971,7 @@ private fun MissionRaceScreen(
         }
         val syncError by com.elite.sch.app.data.competition.CompetitionSync.error.collectAsState()
         syncError?.let { CompetitionText(it, size = 12, color = Red) }
-        CompetitionAction("Desistir", onDesist, Modifier.fillMaxWidth(), secondary = true)
+        HoldToAbandonButton(onAbandon = onDesist)
     }
 }
 

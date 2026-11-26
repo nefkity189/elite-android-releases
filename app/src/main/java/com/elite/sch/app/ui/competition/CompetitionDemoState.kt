@@ -50,7 +50,27 @@ data class DemoMission(
 
 val DEMO_LATE_JOIN_WINDOW_MS = 5L * 60 * 1000 // 5 minutos
 
-fun DemoMission.canLateJoin(nowMs: Long = ServerTimeSync.nowSync()): Boolean = lateJoinWindowMs > 0L
+/** true se [nowMs] está entre a largada e 5 min depois dela (5:00.000 ainda vale; 5:00.001 não). */
+fun isInsideLateJoinWindow(startMs: Long, nowMs: Long): Boolean =
+    nowMs >= startMs && nowMs - startMs <= DEMO_LATE_JOIN_WINDOW_MS
+
+/** Milissegundos que ainda restam para entrar depois da largada. 0 = janela fechada ou prova ainda não largou. */
+fun DemoMission.lateJoinRemainingMs(nowMs: Long = ServerTimeSync.nowSync()): Long {
+    val start = startsAt?.toDate()?.time ?: return 0L
+    if (nowMs < start) return 0L
+    return (DEMO_LATE_JOIN_WINDOW_MS - (nowMs - start)).coerceAtLeast(0L)
+}
+
+/** Corredores que já largaram, ainda não terminaram e não desistiram. */
+fun DemoMission.racingRunners(): Int =
+    results.count { it.startedAt != null && it.finishedAt == null && it.withdrawnAt == null }
+
+/** Pode entrar agora? Só se a prova está EM ANDAMENTO e a janela de 5 min ainda está aberta. */
+fun DemoMission.canLateJoin(nowMs: Long = ServerTimeSync.nowSync()): Boolean {
+    val start = startsAt?.toDate()?.time ?: return false
+    return status == MissionStatus.LIVE && isInsideLateJoinWindow(start, nowMs)
+}
+
 fun DemoMission.elapsedMinutesSinceStart(nowMs: Long = ServerTimeSync.nowSync()): Long =
     ((nowMs - (startsAt?.toDate()?.time ?: 0L)) / 60_000L).coerceAtLeast(0L)
 
@@ -257,7 +277,7 @@ class CompetitionDemoViewModel : ViewModel() {
                     val remainingMin = ((DEMO_LATE_JOIN_WINDOW_MS - elapsedMs) / 1000L / 60L).coerceAtLeast(0L)
                     if (remainingMin > 0) "Janela encerrada — resta ${remainingMin}min para entrar." else "Janela de entrada encerrada (5 min)."
                 }
-                check(mission.readyRunners(serverNow) >= 2) { "Aguarde dois corredores presentes." }
+                check(mission.readyRunners(serverNow) >= 2 || mission.racingRunners() >= 1) { "Aguarde dois corredores presentes." }
                 val permission = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION)
                 check(permission == android.content.pm.PackageManager.PERMISSION_GRANTED) { "Autorize a localizacao precisa antes de correr." }
                 val manager = context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
@@ -309,7 +329,10 @@ class CompetitionDemoViewModel : ViewModel() {
                 repository.joinMission(candidate)
             }.onSuccess { joined ->
                 if (auth.currentUser?.uid != requestUid) return@onSuccess
-                val updated = joined.toDemoMission()
+                val joinedDemo = joined.toDemoMission()
+                // O retorno do join não traz os corredores; se o card clicado estava EM ANDAMENTO, mantém LIVE
+                // (senão a tela cai em "Missão não iniciada" em vez da Sala).
+                val updated = if (mission.status == MissionStatus.LIVE) joinedDemo.copy(status = MissionStatus.LIVE, results = mission.results) else joinedDemo
                 val serverNow = com.elite.sch.app.data.competition.ServerTimeSync.nowSync()
                 _state.update { it.copy(selectedMission = updated, confirmed = updated.readyRunners(serverNow) >= 2) }
                 observeDistance(updated.distance)

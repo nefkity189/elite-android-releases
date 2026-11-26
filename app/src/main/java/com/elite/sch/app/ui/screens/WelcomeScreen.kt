@@ -136,46 +136,7 @@ fun WelcomeScreen(
                     else fadeIn(tween(300)) + slideInVertically(tween(300)) { slideOffsetPx }
                 ) {
                     Column {
-                        // Logo Elite vertical: símbolo 72x82 + gap 10 + "ELITE" 38sp + tagline 9sp
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            // Símbolo Elite mark (osso) 72x82
-                            androidx.compose.ui.res.painterResource(id = R.drawable.ic_elite_mark)
-                                .let { painter ->
-                                    androidx.compose.foundation.Image(
-                                        painter = painter,
-                                        contentDescription = null,
-                                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                                        modifier = Modifier.width(72.dp).height(82.dp)
-                                    )
-                                }
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = "ELITE",
-                                    fontFamily = EliteLogoFont,
-                                    fontWeight = FontWeight.Normal,
-                                    fontSize = 38.sp,
-                                    lineHeight = 38.sp,
-                                    letterSpacing = 9.12.sp, // 0.24em
-                                    color = TextColor
-                                )
-                                Text(
-                                    text = "MISSÃO DADA É MISSÃO CUMPRIDA",
-                                    fontFamily = EliteBodyFont,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 9.sp,
-                                    letterSpacing = 1.8.sp, // 0.13em * 14 ≈ 1.8 (proportional to 14sp base)
-                                    color = TextMuted,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
+                        EliteLogo(modifier = Modifier.fillMaxWidth(), symbolSize = 52.dp)
                         Spacer(modifier = Modifier.height(18.dp)) // gap after logo
 
                         // Título t1: "Bem-vindo ao Elite" - Barlow Condensed 30/32, 700, uppercase, ls 0.03em
