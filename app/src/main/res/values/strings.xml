@@ -11,6 +11,9 @@
     <string name="voice_ten_seconds_remaining">Faltam 10 segundos</string>
     <string name="voice_workout_completed">Treino concluído</string>
     <string name="voice_free_run_start">Iniciando corrida livre</string>
+    <string name="voice_online_race_start">Iniciando prova online</string>
+    <string name="voice_race_finish">Fim de prova</string>
+    <string name="voice_you_are_first">Você foi o primeiro</string>
     <string name="notification_status_starting">Iniciando corrida…</string>
     <string name="notification_status_running">Em andamento</string>
     <string name="notification_status_paused">Pausado</string>

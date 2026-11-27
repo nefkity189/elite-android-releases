@@ -26,6 +26,8 @@ import android.speech.tts.UtteranceProgressListener
 import androidx.core.app.NotificationCompat
 import com.elite.sch.app.MainActivity
 import com.elite.sch.app.R
+import com.elite.sch.app.data.competition.OnlineCompetitionRepository
+import com.elite.sch.app.data.competition.OnlineMissionResult
 import com.elite.sch.app.data.local.AppDatabase
 import com.elite.sch.app.data.local.BaseAppDatabase
 import com.elite.sch.app.data.local.DatabaseProvider
@@ -54,6 +56,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlin.math.roundToInt
+import android.util.Log
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
@@ -117,6 +122,15 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
         private var lastGpsMovementTime: Long = 0L
         private var inactivityMonitorJob: Job? = null
                 private val INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000L // 10 minutos
+
+        // TTS Ranking para competição online
+        private var competitionMissionId: String? = null
+        private var competitionTargetMeters: Int = 0
+        private var lastAnnounced500mIndex: Int = 0
+        private var lastAnnouncedFinisherRank: Int = 0
+        private var myFinishedAnnounced: Boolean = false
+        private var myFinalRank: Int = 0
+        private var playersListenerJob: Job? = null
 
     // Configurações de avisos por distância
     private var avisoDistanciaAtivo: Boolean = true
@@ -237,24 +251,10 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun configureEliteCoachVoice(engine: TextToSpeech, locale: Locale) {
-        val portugueseVoices = engine.voices.orEmpty()
-            .filter { it.locale.language.equals(locale.language, ignoreCase = true) }
-        val brazilianVoices = portugueseVoices.filter {
-            it.locale.country.equals(locale.country, ignoreCase = true)
-        }
-        val preferredVoices = brazilianVoices.ifEmpty { portugueseVoices }
-        val maleVoice = preferredVoices.firstOrNull { voice ->
-            Regex("(^|[^a-z])male([^a-z]|$)").containsMatchIn(voice.name.lowercase(Locale.ROOT))
-        }
-
-        if (maleVoice != null) {
-            engine.voice = maleVoice
-        }
-
-        // Dynamic distance/time announcements use the device TTS. Natural male
-        // coach voice at standard speed with a slightly deeper pitch.
+        // Mantém a voz padrão escolhida pelo usuário no sistema; restaura apenas
+        // velocidade e tom originais (sem ajustes de "treinador").
         engine.setSpeechRate(1.0f)
-        engine.setPitch(0.80f)
+        engine.setPitch(1.0f)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -287,6 +287,11 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                 val avisoDistanciaAtivo = intent.getBooleanExtra(EXTRA_AVISO_DISTANCIA_ATIVO, true)
                 val avisoDistanciaMetros = intent.getIntExtra(EXTRA_AVISO_DISTANCIA_METROS, 1000)
                 val modality = intent.getStringExtra(EXTRA_MODALITY) ?: "plano_5k"
+                competitionTargetMeters = intent.getIntExtra("COMPETITION_TARGET_METERS", 0)
+                        // Fallback: alvo persistido pelo fluxo de inscrição
+                        if (competitionStart && competitionTargetMeters <= 0) {
+                            competitionTargetMeters = com.elite.sch.app.data.competition.CompetitionSync.activeTargetMeters()
+                        }
                 startRun(wId, title, stepsJson, useGps, voiceEnabled, vibrationEnabled, avisoDistanciaAtivo, avisoDistanciaMetros, modality)
             }
             ACTION_PAUSE -> pauseRun()
@@ -381,6 +386,7 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
             startRealtime = entity.elapsedRealtimeBase
             totalPausedMillis = entity.pausedElapsedMillis
             totalDistanceMeters = entity.totalDistanceMeters
+                        competitionTargetMeters = entity.competitionTargetMeters
             // Competition state is persisted separately from Room because the
             // server-bound session must survive a foreground-service restart.
             competitionStart = com.elite.sch.app.data.competition.CompetitionSync.activeMission() != null
@@ -569,6 +575,12 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                             isCompetitionRace = true
                             lastGpsMovementTime = SystemClock.elapsedRealtime()
                             startInactivityMonitor()
+                            
+                                                    // Inicia listener de jogadores para TTS de ranking
+                                                    val missionId = com.elite.sch.app.data.competition.CompetitionSync.activeMission()
+                                                    if (missionId != null) {
+                                                        startCompetitionPlayersListener(missionId, competitionTargetMeters)
+                                                    }
                         }
 
         // Primeiro aviso de voz (início)
@@ -581,7 +593,9 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
             speakAndVibrate(initialCue, vibrate = true, isRun = firstStep.type == StepType.RUN)
             lastStepIndexAnnounced = 0
         } else {
-            speakAndVibrate(getString(R.string.voice_free_run_start), vibrate = true, isRun = false)
+            val startCue = if (competitionStart) getString(R.string.voice_online_race_start)
+                else getString(R.string.voice_free_run_start)
+            speakAndVibrate(startCue, vibrate = true, isRun = false)
         }
             delay(450L)
             _runState.value = _runState.value.copy(startCountdown = null)
@@ -907,7 +921,8 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                     isPaused = isPaused,
                     totalDistanceMeters = totalDistanceMeters,
                     lastUpdatedMillis = System.currentTimeMillis(),
-                    modality = currentModality
+                        modality = currentModality,
+                        competitionTargetMeters = competitionTargetMeters
                 )
             )
         }
@@ -984,6 +999,9 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
 
     private fun voiceCommandResource(text: String): Int? = when (text) {
         getString(R.string.voice_free_run_start) -> R.raw.voice_corrida_livre
+        getString(R.string.voice_online_race_start) -> R.raw.voice_prova_online
+            getString(R.string.voice_race_finish) -> R.raw.fim_prova
+            getString(R.string.voice_you_are_first) -> R.raw.primeiro_colocado
         getString(R.string.voice_step_run) -> R.raw.voice_agora_corra
         getString(R.string.voice_step_walk) -> R.raw.voice_agora_ande
         getString(R.string.voice_start_run) -> R.raw.voice_agora_corra      // Início treino estruturado: "Agora, corra"
@@ -992,6 +1010,173 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
         getString(R.string.voice_workout_completed) -> R.raw.voice_treino_concluido
         else -> null
     }
+
+        /** Formata distância para TTS: < 1000m = "850 metros", >= 1000m = "2 quilômetros e 300 metros" */
+        private fun formatDistanceForTts(meters: Double): String {
+            val m = meters.roundToInt()
+            if (m < 1000) return "$m metros"
+            val km = m / 1000
+            val remaining = m % 1000
+            return if (remaining == 0) {
+                "$km quilômetro${if (km > 1) "s" else ""}"
+            } else {
+                "$km quilômetro${if (km > 1) "s" else ""} e $remaining metros"
+            }
+        }
+
+        /** Número ordinal em português: 1 -> "primeiro", 2 -> "segundo", etc. */
+        private fun ordinalPtBr(n: Int): String = when (n) {
+            1 -> "primeiro"
+            2 -> "segundo"
+            3 -> "terceiro"
+            4 -> "quarto"
+            5 -> "quinto"
+            6 -> "sexto"
+            7 -> "sétimo"
+            8 -> "oitavo"
+            9 -> "nono"
+            10 -> "décimo"
+            11 -> "décimo primeiro"
+            12 -> "décimo segundo"
+            13 -> "décimo terceiro"
+            14 -> "décimo quarto"
+            15 -> "décimo quinto"
+            16 -> "décimo sexto"
+            17 -> "décimo sétimo"
+            18 -> "décimo oitavo"
+            19 -> "décimo nono"
+            20 -> "vigésimo"
+            else -> "${n}º"
+        }
+
+        /** Inicia listener de jogadores para TTS de ranking em competição */
+        private fun startCompetitionPlayersListener(missionId: String, targetMeters: Int) {
+            competitionMissionId = missionId
+            competitionTargetMeters = targetMeters
+            lastAnnounced500mIndex = 0
+            lastAnnouncedFinisherRank = 0
+            myFinishedAnnounced = false
+            myFinalRank = 0
+
+            playersListenerJob?.cancel()
+            playersListenerJob = serviceScope.launch {
+                val repo = OnlineCompetitionRepository()
+                repo.observeMissionPlayers(missionId)
+                    .catch { error ->
+                        Log.e("RunTrackingService", "Erro ao observar jogadores: ${error.message}")
+                    }
+                    .collect { players ->
+                        if (!isActive || !competitionStart) return@collect
+                        processCompetitionRanking(players)
+                    }
+            }
+        }
+
+        /** Processa ranking e anuncia marcos de 500m e finalizações */
+        private fun processCompetitionRanking(players: List<OnlineMissionResult>) {
+            val myUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: return
+            val myPlayer = players.firstOrNull { it.uid == myUid } ?: return
+
+            // Se eu já terminei e já anunciei, não faço mais nada
+            if (myFinishedAnnounced) return
+
+            // Meu progresso atual
+            val myProgressKm = myPlayer.progressKm
+            val myProgressMeters = (myProgressKm * 1000).roundToInt()
+            val myFinished = myPlayer.finishedAt != null
+
+            // Filtrar apenas corredores ativos (não terminaram, não desistiram)
+            val activeRunners = players.filter { it.finishedAt == null && it.withdrawnAt == null }
+                .sortedByDescending { it.progressKm }
+
+            // Meu rank atual entre ativos
+            val myRank = activeRunners.indexOfFirst { it.uid == myUid } + 1
+            if (myRank <= 0) return
+
+            // Líder atual (1º colocado ainda correndo)
+            val currentLeader = activeRunners.firstOrNull()
+            val leaderProgressKm = currentLeader?.progressKm ?: 0.0
+            val leaderProgressMeters = (leaderProgressKm * 1000).roundToInt()
+
+            // Distância do líder para mim (se eu não for o líder)
+            val distanceToLeader = if (myRank == 1) 0 else (leaderProgressMeters - myProgressMeters).coerceAtLeast(0)
+
+            // 1. Marcos de 500m
+            val current500mIndex = (myProgressMeters / 500).toInt()
+            if (current500mIndex > lastAnnounced500mIndex && current500mIndex > 0) {
+                lastAnnounced500mIndex = current500mIndex
+                val distanceText = formatDistanceForTts(current500mIndex * 500.0)
+                val rankText = if (myRank == 1) "primeiro colocado" else "${ordinalPtBr(myRank)} lugar"
+                val leaderText = if (myRank == 1) "" else " O ${ordinalPtBr(1)} colocado está a ${formatDistanceForTts(distanceToLeader.toDouble())} de você."
+                speakAndVibrate("$distanceText. Você está em $rankText.$leaderText", vibrate = true)
+            }
+
+            // 2. Finalizações dos líderes (cascata)
+            // Encontrar o próximo finalizador que ainda não foi anunciado
+            val finishedRunners = players.filter { it.finishedAt != null }
+                .sortedBy { it.finishedAt?.toDate()?.time ?: Long.MAX_VALUE }
+
+            for (finished in finishedRunners) {
+                // Rank do finalizador no momento da finalização (aproximado pelo progresso final)
+                val finisherRank = players.filter { it.progressKm > finished.progressKm && it.finishedAt == null }.size + 1
+                val nextRank = finisherRank + 1
+
+                if (finisherRank > lastAnnouncedFinisherRank) {
+                    lastAnnouncedFinisherRank = finisherRank
+
+                    // Próximo líder (quem está em nextRank entre os ativos)
+                    val nextLeader = activeRunners.getOrNull(nextRank - 1)
+                    val nextLeaderProgressMeters = ((nextLeader?.progressKm ?: 0.0) * 1000).roundToInt()
+                    val distanceToNextLeader = if (myRank <= finisherRank) 0 else (nextLeaderProgressMeters - myProgressMeters).coerceAtLeast(0)
+
+                    // Meu rank ATUAL (pode ter subido)
+                    val currentMyRank = activeRunners.indexOfFirst { it.uid == myUid } + 1
+                    val myRankText = if (currentMyRank == 1) "primeiro" else ordinalPtBr(currentMyRank)
+
+                    if (activeRunners.size == 1) {
+                        // Só restou eu
+                        speakAndVibrate("O ${ordinalPtBr(finisherRank)}º colocado finalizou a prova. Resta apenas você. Chegue no final!", vibrate = true)
+                    } else if (currentMyRank == activeRunners.size && activeRunners.size <= 2) {
+                        // Eu + no máximo 1 ativo: sou o último corredor restante
+                        speakAndVibrate("O ${ordinalPtBr(finisherRank)}º colocado finalizou a prova. Você agora é o ${myRankText} e é o último. Só resta chegar no final.", vibrate = true)
+                    } else {
+                        // Caso geral
+                        val nextLeaderText = if (nextLeader != null) {
+                            " O ${ordinalPtBr(nextRank)}º colocado está a ${formatDistanceForTts(distanceToNextLeader.toDouble())} de você."
+                        } else ""
+                        speakAndVibrate("O ${ordinalPtBr(finisherRank)}º colocado finalizou a prova.$nextLeaderText Você está em ${myRankText}º lugar.", vibrate = true)
+                    }
+                }
+            }
+
+            // 3. Minha chegada
+            if (myFinished && !myFinishedAnnounced) {
+                myFinishedAnnounced = true
+                // Colocação final = quantos finalizaram antes de mim + 1
+                val myFinishTime = myPlayer.finishedAt?.toDate()?.time ?: Long.MAX_VALUE
+                myFinalRank = players.count { p ->
+                    p.finishedAt != null && (p.finishedAt?.toDate()?.time ?: Long.MAX_VALUE) < myFinishTime
+                } + 1
+
+                if (myFinalRank == 1) {
+                    // 1º lugar: apenas primeiro_colocado.wav
+                    speakAndVibrate(getString(R.string.voice_you_are_first), vibrate = true)
+                } else {
+                    // 2º em diante: apenas fim_prova.wav
+                    speakAndVibrate(getString(R.string.voice_race_finish), vibrate = true)
+                }
+                // Para o listener
+                playersListenerJob?.cancel()
+            }
+        }
+
+        /** Para o listener de competição */
+        private fun stopCompetitionPlayersListener() {
+            playersListenerJob?.cancel()
+            playersListenerJob = null
+            competitionMissionId = null
+            competitionTargetMeters = 0
+        }
 
     private fun playVoiceCommand(audioResource: Int) {
         commandPlayer?.release()

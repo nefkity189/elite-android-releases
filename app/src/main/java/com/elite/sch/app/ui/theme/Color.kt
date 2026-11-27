@@ -115,6 +115,9 @@ val RunnaRedDot           = Red
 // Settings / Profile screen additions (from SPEC perfil)
 val TealSoft     = OliveSoft
 val RedLine      = Red.copy(alpha = 0.35f)
+val RedText      = Color(0xFFF0837E) // texto vermelho legível sobre Card (contraste 7:1; #D12B2B puro ficaria em 3,5:1)
+val RedFill      = Red.copy(alpha = 0.30f)
+val OnRedSoft    = Color(0x2EFFF4F0) // rgba(255,244,240,.18) — fundo do ícone no estado confirmado
 val TrackOffBorder = LineStrong
 
 // Superfícies específicas

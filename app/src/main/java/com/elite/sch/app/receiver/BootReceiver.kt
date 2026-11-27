@@ -13,6 +13,8 @@ import kotlinx.coroutines.launch
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+            // Reagenda o alarme de largada e o serviço de presença se havia uma sala ativa.
+            com.elite.sch.app.data.competition.RoomPresenceCoordinator.restore(context.applicationContext)
             val pendingResult = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
                 try {

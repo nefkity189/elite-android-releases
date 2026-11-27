@@ -228,6 +228,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val system = installSplashScreen()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) {
+            com.elite.sch.app.data.competition.RoomPresenceCoordinator.handleIntent(intent)
+        }
         system.setOnExitAnimationListener { it.remove() }
         enableEdgeToEdge()
         voiceCommander = VoiceCommander(applicationContext)
@@ -267,6 +270,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        com.elite.sch.app.data.competition.RoomPresenceCoordinator.handleIntent(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Reagenda o alarme de largada e garante o serviço de presença se houver sala ativa.
+        com.elite.sch.app.data.competition.RoomPresenceCoordinator.restore(applicationContext)
     }
 
     override fun onDestroy() {
@@ -352,6 +367,14 @@ fun AppNavigation(
         val account = (accountState as? AuthState.SignedIn)?.account
         if (accountState is AuthState.SignedOut || (account != null && account.uf !in com.elite.sch.app.account.BRAZIL_UFS)) {
             showCompetition = false
+        }
+    }
+    // Toque na notificação "Largada em 1 minuto": abre a competição; a tela da sala consome o pedido.
+    val roomRequest by com.elite.sch.app.data.competition.RoomPresenceCoordinator.openRoomRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(roomRequest, accountState) {
+        val account = (accountState as? AuthState.SignedIn)?.account
+        if (roomRequest != null && account != null && account.uf in com.elite.sch.app.account.BRAZIL_UFS) {
+            showCompetition = true
         }
     }
     var selectedDetailLog by remember { mutableStateOf<Pair<WorkoutLogEntity, WorkoutEntity?>?>(null) }

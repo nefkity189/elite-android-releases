@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -57,6 +58,8 @@ import com.elite.sch.app.ui.theme.EliteOnAction
 import com.elite.sch.app.ui.theme.EliteOnPrimary
 import com.elite.sch.app.ui.theme.EliteShape
 import com.elite.sch.app.ui.theme.EliteTextPrimary
+import com.elite.sch.app.ui.theme.Olive
+import com.elite.sch.app.ui.theme.OnOlive
 import com.elite.sch.app.ui.theme.EliteTextSecondary
 import com.elite.sch.app.ui.theme.EliteTrack
 import com.elite.sch.app.ui.theme.EliteTurquoise
@@ -69,8 +72,9 @@ import com.elite.sch.app.ui.theme.rememberReducedMotion
 enum class EliteButtonVariant { Primary, Action, Secondary, Text, Destructive }
 
 /**
- * Botão único do Elite. Altura mínima de 52 dp, estado de carregamento,
+ * Botão único do Elite. Altura 54 dp, estado de carregamento,
  * ícones opcionais, feedback de pressionado (escurece 8%) sem mudar o layout.
+ * Match prototype: 54dp height, 27dp radius (pill), press scale 0.97
  */
 @Composable
 fun EliteButton(
@@ -97,28 +101,26 @@ fun EliteButton(
 
     val contentColor: Color = when {
         !enabled -> EliteTextSecondary
-        variant == EliteButtonVariant.Primary -> EliteTextPrimary
-        variant == EliteButtonVariant.Action -> EliteOnAction
-        variant == EliteButtonVariant.Secondary -> EliteTurquoise
-        variant == EliteButtonVariant.Text -> EliteTurquoise
+        variant == EliteButtonVariant.Primary -> OnOlive
+        variant == EliteButtonVariant.Secondary -> Olive
+        variant == EliteButtonVariant.Text -> Olive
         else -> EliteAlert
     }
     val background: Brush? = when {
         !enabled -> Brush.horizontalGradient(listOf(EliteTrack, EliteTrack))
-        variant == EliteButtonVariant.Primary -> BrandButtonGradient
-        variant == EliteButtonVariant.Action -> ActionGradient
+        variant == EliteButtonVariant.Primary -> SolidColor(Olive)
         else -> null
     }
     val border: BorderStroke? = when {
         !enabled -> null
-        variant == EliteButtonVariant.Secondary -> BorderStroke(2.dp, EliteTurquoise)
+        variant == EliteButtonVariant.Secondary -> BorderStroke(2.dp, Olive)
         variant == EliteButtonVariant.Destructive -> BorderStroke(1.dp, EliteAlert)
         else -> null
     }
 
     Box(
         modifier = modifier
-            .defaultMinSize(minHeight = 52.dp)
+            .height(54.dp)
             .clip(EliteShape.pill)
             .then(if (background != null) Modifier.background(background) else Modifier)
             .then(if (border != null) Modifier.border(border, EliteShape.pill) else Modifier)
@@ -136,7 +138,7 @@ fun EliteButton(
                     onClick()
                 }
             )
-            .padding(horizontal = EliteSpacing.xxl, vertical = EliteSpacing.lg),
+            .padding(horizontal = 24.dp, vertical = 0.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(

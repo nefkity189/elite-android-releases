@@ -45,37 +45,53 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import com.elite.sch.app.model.StepType
-import com.elite.sch.app.model.WorkoutStep
+import com.elite.sch.app.ui.screens.plan.StepDisplay
+import com.elite.sch.app.ui.screens.plan.StepGroup
+import com.elite.sch.app.ui.screens.plan.SingleStep
 import com.elite.sch.app.ui.theme.EliteBackground
 import com.elite.sch.app.ui.theme.EliteCardBottom
 import com.elite.sch.app.ui.theme.EliteMotion
 import com.elite.sch.app.ui.theme.EliteNumberStyles
-import com.elite.sch.app.ui.theme.ElitePrimaryContainer
-import com.elite.sch.app.ui.theme.EliteOnPrimaryContainer
-import com.elite.sch.app.ui.theme.EliteSecondaryContainer
-import com.elite.sch.app.ui.theme.EliteOnSecondaryContainer
 import com.elite.sch.app.ui.theme.EliteShape
 import com.elite.sch.app.ui.theme.EliteSpacing
-import com.elite.sch.app.ui.theme.EliteSurfaceVariant
-import com.elite.sch.app.ui.theme.EliteOnSurfaceVariant
-import com.elite.sch.app.ui.theme.EliteTertiaryContainer
-import com.elite.sch.app.ui.theme.EliteOnTertiaryContainer
 import com.elite.sch.app.ui.theme.EliteSurface
 import com.elite.sch.app.ui.theme.EliteOnSurface
+import com.elite.sch.app.ui.theme.EliteOnSurfaceVariant
 import com.elite.sch.app.ui.theme.ElitePrimary
 import com.elite.sch.app.ui.theme.EliteOnPrimary
+import com.elite.sch.app.ui.theme.ElitePrimaryContainer
+import com.elite.sch.app.ui.theme.EliteSurfaceVariant
+import com.elite.sch.app.ui.theme.EliteSecondaryContainer
+import com.elite.sch.app.ui.theme.EliteOnSecondaryContainer
+import com.elite.sch.app.ui.theme.EliteTertiaryContainer
+import com.elite.sch.app.ui.theme.EliteOnTertiaryContainer
 import com.elite.sch.app.ui.theme.animateFloatAsStateWithReduceMotion
 import com.elite.sch.app.ui.theme.rememberReducedMotion
 import com.elite.sch.app.ui.theme.EliteCard
+import com.elite.sch.app.ui.theme.Brass
+import com.elite.sch.app.ui.theme.Olive
+import com.elite.sch.app.ui.theme.OliveSoft
+import com.elite.sch.app.ui.theme.OnOlive
+import com.elite.sch.app.ui.theme.TextMuted
+import com.elite.sch.app.ui.theme.StepRest
+import com.elite.sch.app.ui.theme.CardElevated
+import com.elite.sch.app.ui.theme.LineStrong
+import com.elite.sch.app.ui.theme.Card
+import com.elite.sch.app.ui.theme.Text
+import com.elite.sch.app.ui.theme.EliteTextPrimary
 
 @Composable
 fun LoadingState(
@@ -208,7 +224,7 @@ fun EliteSkeleton(
                         color = EliteSurfaceVariant.copy(alpha = 0.5f),
                         shape = shape
                     )
-                    .graphicsLayer { this.alpha = shimmerAlpha }
+                    .graphicsLayer { alpha = shimmerAlpha }
             )
         }
     }
@@ -237,85 +253,206 @@ fun EliteShimmerBox(
                 color = EliteSurfaceVariant.copy(alpha = 0.5f),
                 shape = shape
             )
-            .graphicsLayer { this.alpha = shimmerAlpha }
+            .graphicsLayer { alpha = shimmerAlpha }
     )
 }
 
+// Data class para configuração de estilo do StepItemView
+private data class StepItemStyle(
+    val icon: ImageVector,
+    val iconBgColor: Color,
+    val iconTint: Color,
+    val badgeBgColor: Color,
+    val badgeTextColor: Color,
+    val hasBorder: Boolean
+)
+
 @Composable
 fun StepItemView(
-    step: WorkoutStep,
+    display: StepDisplay,
     stepIndex: Int,
     modifier: Modifier = Modifier
 ) {
-    val (icon, badgeColor, badgeTextColor) = when (step.type) {
-        StepType.WARMUP -> Triple(
-            Icons.Default.DirectionsWalk,
-            EliteSecondaryContainer,
-            EliteOnSecondaryContainer
-        )
-        StepType.RUN -> Triple(
-            Icons.Default.DirectionsRun,
-            ElitePrimaryContainer,
-            EliteOnPrimaryContainer
-        )
-        StepType.WALK -> Triple(
-            Icons.Default.DirectionsWalk,
-            EliteSurfaceVariant,
-            EliteOnSurfaceVariant
-        )
-        StepType.COOLDOWN -> Triple(
-            Icons.Default.SelfImprovement,
-            EliteTertiaryContainer,
-            EliteOnTertiaryContainer
-        )
+    val style = when (display) {
+        is SingleStep -> when (display.step.type) {
+            StepType.WARMUP -> StepItemStyle(
+                icon = Icons.Default.DirectionsWalk,
+                iconBgColor = Brass.copy(alpha = 0.14f),
+                iconTint = Brass,
+                badgeBgColor = Brass.copy(alpha = 0.14f),
+                badgeTextColor = Brass,
+                hasBorder = false
+            )
+            StepType.COOLDOWN -> StepItemStyle(
+                icon = Icons.Default.SelfImprovement,
+                iconBgColor = Brass.copy(alpha = 0.14f),
+                iconTint = Brass,
+                badgeBgColor = Brass.copy(alpha = 0.14f),
+                badgeTextColor = Brass,
+                hasBorder = false
+            )
+            StepType.RUN -> StepItemStyle(
+                icon = Icons.Default.DirectionsRun,
+                iconBgColor = OliveSoft,
+                iconTint = Olive,
+                badgeBgColor = OliveSoft,
+                badgeTextColor = Olive,
+                hasBorder = false)
+            StepType.WALK -> StepItemStyle(
+                icon = Icons.Default.DirectionsWalk,
+                iconBgColor = CardElevated,  // Match prototype: card background with border
+                iconTint = TextMuted,
+                badgeBgColor = CardElevated,
+                badgeTextColor = TextMuted,
+                hasBorder = true)
+            else -> StepItemStyle(
+                icon = Icons.Default.FitnessCenter,
+                iconBgColor = CardElevated,
+                iconTint = TextMuted,
+                badgeBgColor = CardElevated,
+                badgeTextColor = TextMuted,
+                hasBorder = true)
+        }
+        is StepGroup -> StepItemStyle(
+            icon = Icons.Default.DirectionsRun,
+            iconBgColor = OliveSoft,
+            iconTint = Olive,
+            badgeBgColor = OliveSoft,
+            badgeTextColor = Olive,
+            hasBorder = false)
     }
-
-    EliteCard(
-        shape = EliteShape.md,
+    
+    // Use CardElevated background with LineStrong border (matching prototype .step style)
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .testTag("step_item_$stepIndex")
+                .padding(12.dp) // external spacing between items in the list
+            .background(CardElevated)
+            .border(BorderStroke(1.dp, LineStrong), RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(16.dp))
+                .padding(horizontal = 12.dp, vertical = 12.dp) // internal padding inside the card (matches spec: 12dp from edges)
+            .testTag("step_item_$stepIndex"),
+        contentAlignment = Alignment.Center
     ) {
         Row(
-            modifier = Modifier
-                .padding(EliteSpacing.md)
-                .fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Icon container - 44dp circle
             Box(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .background(badgeColor),
+                    .background(style.iconBgColor)
+                    .then(if (style.hasBorder) Modifier.border(1.dp, LineStrong, CircleShape) else Modifier),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = icon,
+                    imageVector = style.icon,
                     contentDescription = null,
-                    tint = badgeTextColor,
+                    tint = style.iconTint,
                     modifier = Modifier.size(22.dp)
                 )
             }
-            Spacer(modifier = Modifier.width(EliteSpacing.md))
+            
+            // Text content
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = step.instruction,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = EliteOnSurface
-                )
+                when (display) {
+                    is SingleStep -> {
+                        Text(
+                            text = display.title,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight(600),
+                            lineHeight = 20.sp,
+                                                    color = EliteTextPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        display.subtitle?.let {
+                            Text(
+                                text = it,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight(400),
+                                lineHeight = 18.sp,
+                                color = TextMuted,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                        }
+                    }
+                    is StepGroup -> {
+                        Text(
+                            text = "${display.repetitions} séries",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight(600),
+                            lineHeight = 20.sp,
+                                                    color = EliteTextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(top = 2.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(Olive)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = display.runLine,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight(400),
+                                lineHeight = 18.sp,
+                                color = TextMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(top = 2.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(StepRest)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = display.walkLine,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight(400),
+                                lineHeight = 18.sp,
+                                color = TextMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
             }
-            Spacer(modifier = Modifier.width(EliteSpacing.xs))
-            Surface(
-                shape = EliteShape.xs,
-                color = badgeColor
+            
+            Spacer(modifier = Modifier.width(8.dp))
+            
+            // Badge - 11sp, 700 weight, letter-spacing 0.13, padding 2px 8px, radius 8dp
+            Box(
+                modifier = Modifier
+                    .background(style.badgeBgColor, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
             ) {
                 Text(
-                    text = step.durationFormatted,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = badgeTextColor,
-                    modifier = Modifier.padding(horizontal = EliteSpacing.sm, vertical = EliteSpacing.xxs)
+                    text = display.badge,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight(700),
+                    lineHeight = 16.sp,
+                    letterSpacing = 0.13.sp,
+                    color = style.badgeTextColor
                 )
             }
         }

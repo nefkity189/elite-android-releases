@@ -76,7 +76,7 @@ fun DemoMission.elapsedMinutesSinceStart(nowMs: Long = ServerTimeSync.nowSync())
 
 fun DemoMission.readyRunners(nowMs: Long = com.elite.sch.app.data.competition.ServerTimeSync.nowSync()): Int = results.count {
     val ready = it.readyAt?.toDate()?.time
-    ready != null && nowMs - ready in 0L..45_000L && it.finishedAt == null && it.withdrawnAt == null && !it.pending
+    ready != null && nowMs - ready in 0L..com.elite.sch.app.data.competition.PRESENCE_WINDOW_MS && it.finishedAt == null && it.withdrawnAt == null
 }
 
 data class CompetitionDemoState(
@@ -262,6 +262,26 @@ class CompetitionDemoViewModel : ViewModel() {
         if (changed) observeDistance(mission.distance)
     }
 
+    /**
+     * Abre a sala de uma missão já inscrita (toque na notificação ou volta após o sistema encerrar o app).
+     * Devolve false se a missão não aparecer em até 20 s.
+     */
+    suspend fun openRoomById(missionId: String): Boolean {
+        val room = com.elite.sch.app.data.competition.RoomPresencePrefs.load(com.elite.sch.app.data.competition.CompetitionSync.context)
+            ?.takeIf { it.missionId == missionId } ?: return false
+        val distance = CompetitionDistance.entries.firstOrNull { it.meters == room.distanceMeters } ?: return false
+        if (_state.value.distance != distance || _state.value.onlineMissions.none { it.id == missionId }) {
+            _state.update { it.copy(distance = distance) }
+            observeDistance(distance)
+        }
+        val found = kotlinx.coroutines.withTimeoutOrNull(20_000L) {
+            _state.first { current -> current.onlineMissions.any { it.id == missionId } }
+                .onlineMissions.first { it.id == missionId }
+        } ?: return false
+        chooseMission(found)
+        return true
+    }
+
     fun reportError(message: String) { _state.update { it.copy(onlineSyncError = message) } }
 
     suspend fun startRace(context: android.content.Context, mission: DemoMission): Boolean = startMutex.withLock {
@@ -284,6 +304,7 @@ class CompetitionDemoViewModel : ViewModel() {
                 check(androidx.core.location.LocationManagerCompat.isLocationEnabled(manager)) { "Ative a localizacao do celular." }
                 check(!RunTrackingService.runState.value.isRunning) { "Encerre o treino atual antes de iniciar esta prova." }
                 repository.claimStart(mission, com.elite.sch.app.data.competition.CompetitionSync.deviceSessionId())
+                com.elite.sch.app.data.competition.RoomPresenceCoordinator.onRoomLeft(context)
                 val workoutId = System.currentTimeMillis()
                 val intent = android.content.Intent(context, RunTrackingService::class.java).apply {
                     action = RunTrackingService.ACTION_START
@@ -291,6 +312,7 @@ class CompetitionDemoViewModel : ViewModel() {
                     putExtra(RunTrackingService.EXTRA_WORKOUT_TITLE, "Missao " + mission.distance.label)
                     putExtra(RunTrackingService.EXTRA_MODALITY, "livre")
                     putExtra("COMPETITION_START", true)
+                                    putExtra("COMPETITION_TARGET_METERS", mission.distance.meters)
                     putExtra(RunTrackingService.EXTRA_USE_GPS, true)
                 }
                 androidx.core.content.ContextCompat.startForegroundService(context, intent)
@@ -334,6 +356,7 @@ class CompetitionDemoViewModel : ViewModel() {
                 // (senão a tela cai em "Missão não iniciada" em vez da Sala).
                 val updated = if (mission.status == MissionStatus.LIVE) joinedDemo.copy(status = MissionStatus.LIVE, results = mission.results) else joinedDemo
                 val serverNow = com.elite.sch.app.data.competition.ServerTimeSync.nowSync()
+                com.elite.sch.app.data.competition.RoomPresenceCoordinator.onRoomEntered(com.elite.sch.app.data.competition.CompetitionSync.context, updated)
                 _state.update { it.copy(selectedMission = updated, confirmed = updated.readyRunners(serverNow) >= 2) }
                 observeDistance(updated.distance)
                 onDone(updated)
@@ -369,6 +392,7 @@ class CompetitionDemoViewModel : ViewModel() {
         viewModelScope.launch {
             runCatching { repository.leaveMission(mission.id) }
                 .onSuccess {
+                    com.elite.sch.app.data.competition.RoomPresenceCoordinator.onRoomLeft(com.elite.sch.app.data.competition.CompetitionSync.context)
                     _state.update { it.copy(confirmed = false, selectedMission = it.selectedMission.copy(participants = (it.selectedMission.participants - 1).coerceAtLeast(0))) }
                     onDone()
                 }
@@ -394,6 +418,7 @@ class CompetitionDemoViewModel : ViewModel() {
                 runCatching { repository.leaveMission(mission.id) }
                     .onSuccess {
                         stopOnlineProgressSync()
+                        com.elite.sch.app.data.competition.RoomPresenceCoordinator.onRoomLeft(com.elite.sch.app.data.competition.CompetitionSync.context)
                         val context = com.elite.sch.app.data.competition.CompetitionSync.context
                         context.startService(android.content.Intent(context, RunTrackingService::class.java).apply {
                             action = RunTrackingService.ACTION_STOP

@@ -28,7 +28,7 @@ import com.elite.sch.app.data.local.entities.WorkoutLogEntity
         CheckinEntity::class,
         AutoAdjustmentEntity::class
     ],
-    version = 12,
+    version = 13,
     exportSchema = true
 )
 abstract class Plan2_5kDatabase : BaseAppDatabase() {

@@ -66,6 +66,21 @@
                 android:value="Running workout session tracking and state persistence" />
         </service>
 
+        <service
+            android:name=".service.RoomPresenceService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Room presence heartbeat before a competition race start" />
+        </service>
+
+        <receiver
+            android:name=".receiver.LargadaAlarmReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
         <receiver
             android:name=".receiver.BootReceiver"
             android:enabled="true"

@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
@@ -47,24 +48,21 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.AnimationEndReason
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationEndReason
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.delay
@@ -80,16 +78,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineScope
+import java.util.Locale
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 import com.elite.sch.app.ui.components.CompetitionShareCardGenerator
 import com.elite.sch.app.ui.components.ShareCardGenerator
 import com.elite.sch.app.ui.components.EliteSymbol
@@ -120,21 +134,30 @@ import com.elite.sch.app.ui.theme.Card
 import com.elite.sch.app.ui.theme.CardElevated
 import com.elite.sch.app.ui.theme.EliteBodyFont
 import com.elite.sch.app.ui.theme.EliteDisplayFont
-import com.elite.sch.app.ui.theme.RunnaGlass
-import com.elite.sch.app.ui.theme.RunnaGlassBorder
 import com.elite.sch.app.ui.theme.Line
 import com.elite.sch.app.ui.theme.Olive
 import com.elite.sch.app.ui.theme.OliveDark
 import com.elite.sch.app.ui.theme.OliveSoft
 import com.elite.sch.app.ui.theme.Red
+import com.elite.sch.app.ui.theme.RedFill
+import com.elite.sch.app.ui.theme.RedLine
+import com.elite.sch.app.ui.theme.RedSoft
+import com.elite.sch.app.ui.theme.RedText
+import com.elite.sch.app.ui.theme.OnRed
+import com.elite.sch.app.ui.theme.OnRedSoft
 import com.elite.sch.app.ui.theme.Text as EliteText
 import com.elite.sch.app.ui.theme.TextMuted
+import com.elite.sch.app.ui.theme.rememberReducedMotion
 import com.elite.sch.app.service.RunState
 import com.elite.sch.app.service.RunTrackingService
+import com.elite.sch.app.service.RoomPresenceService
+import com.elite.sch.app.data.competition.PRESENCE_HEARTBEAT_MS
+import com.elite.sch.app.data.competition.PRESENCE_WINDOW_MS
+import com.elite.sch.app.data.competition.RoomPresenceCoordinator
+import com.elite.sch.app.data.competition.RoomPresencePrefs
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.roundToLong
 
 private enum class CompetitionPage { HUB, ROOM, NOT_STARTED, RACE, RESULT, RANKING, SEASON, ACHIEVEMENTS, SHARE, NOTICES, SPECTATE }
@@ -157,26 +180,101 @@ fun CompetitionFlowScreen(runState: RunState, onClose: () -> Unit) {
     // The phone clock is not an authoritative server clock.
     LaunchedEffect(page, state.selectedMission.id) {
         if (page != CompetitionPage.ROOM || state.selectedMission.id.isBlank()) return@LaunchedEffect
+        var entered = false
         while (true) {
-            try {
-                model.updateRoomPresence(state.selectedMission)
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                android.util.Log.w("OnlineCompetition", "Não foi possível confirmar presença", failure)
+            var registered = false
+            // Com o serviço de presença ativo, é ele quem grava (evita gravação dobrada).
+            if (RoomPresenceService.running) {
+                registered = true
+            } else {
+                try {
+                    model.updateRoomPresence(model.state.value.selectedMission)
+                    registered = true
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    android.util.Log.w("OnlineCompetition", "Não foi possível confirmar presença", failure)
+                }
             }
-            kotlinx.coroutines.delay(15_000L)
+            // Gravar a presença prova que a inscrição existe: agenda o alarme e sobe o serviço de presença.
+            if (registered && !entered) {
+                entered = true
+                RoomPresenceCoordinator.onRoomEntered(context, model.state.value.selectedMission)
+            }
+            kotlinx.coroutines.delay(PRESENCE_HEARTBEAT_MS)
+        }
+    }
+    // Ao voltar para o app (tirou do bolso, saiu de outro app), grava a presença na hora, sem esperar o próximo ciclo.
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, page) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME &&
+                page == CompetitionPage.ROOM &&
+                model.state.value.selectedMission.id.isNotBlank()
+            ) {
+                scope.launch {
+                    try { model.updateRoomPresence(model.state.value.selectedMission) }
+                    catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                    catch (failure: Exception) { android.util.Log.w("OnlineCompetition", "Presença ao voltar ao app falhou", failure) }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    // Toque na notificação de largada: abre a sala da missão.
+    val roomRequest by RoomPresenceCoordinator.openRoomRequest.collectAsState()
+    LaunchedEffect(roomRequest) {
+        val id = roomRequest ?: return@LaunchedEffect
+        if (model.openRoomById(id)) go(CompetitionPage.ROOM)
+        RoomPresenceCoordinator.openRoomRequest.value = null
+    }
+    // Se o sistema encerrou o app e a tela voltou na sala sem missão carregada, restaura a sala (ou volta ao início).
+    LaunchedEffect(page, state.selectedMission.id) {
+        if (page == CompetitionPage.ROOM && state.selectedMission.id.isBlank()) {
+            val room = RoomPresencePrefs.load(context)
+            if (room == null || !model.openRoomById(room.missionId)) go(CompetitionPage.HUB)
         }
     }
     LaunchedEffect(page, state.selectedMission.id) {
         if (page != CompetitionPage.ROOM) return@LaunchedEffect
+        var syncKickMs = 0L
+        var lastLoggedSecond = Long.MIN_VALUE
         while (true) {
             val mission = model.state.value.selectedMission
             val start = mission.startsAt?.toDate()?.time
             val fresh = com.elite.sch.app.data.competition.ServerTimeSync.isFresh
             val now = com.elite.sch.app.data.competition.ServerTimeSync.nowSync()
             val remaining = (start ?: Long.MAX_VALUE) - now
-            if (fresh && start != null && mission.readyRunners(now) >= 2 && countdownMission != mission.id) {
+            // Relógio: a amostra do servidor vale 240 s. Se venceu perto da largada, o contador
+            // não pode simplesmente sumir; ressincroniza em segundo plano (no máx. a cada 5 s)
+            // e segue usando a estimativa (monotônica) enquanto isso. startRace() ressincroniza
+            // de qualquer forma antes de largar.
+            val clockReady = now > 0L
+            if (!fresh && start != null && remaining < 90_000L) {
+                val mono = android.os.SystemClock.elapsedRealtime()
+                if (mono - syncKickMs > 5_000L) {
+                    syncKickMs = mono
+                    launch {
+                        try { com.elite.sch.app.data.competition.ServerTimeSync.sync() }
+                        catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                        catch (e: Exception) { android.util.Log.w("OnlineCompetition", "Ressincronização antes da largada falhou", e) }
+                    }
+                }
+            }
+            // Diagnóstico (logcat, tag "CountdownDebug"): 1 linha por segundo perto da largada.
+            if (start != null && remaining in -2_000L..6_000L) {
+                val sec = remaining / 1000L
+                if (sec != lastLoggedSecond) {
+                    lastLoggedSecond = sec
+                    android.util.Log.d(
+                        "CountdownDebug",
+                        "restam=${remaining}ms fresh=$fresh relogio=$clockReady prontos=${mission.readyRunners(now)} " +
+                            "inscritos=${mission.participants} jaLargou=${countdownMission == mission.id} pagina=$page"
+                    )
+                }
+            }
+            if (clockReady && start != null && mission.readyRunners(now) >= 2 && countdownMission != mission.id) {
                 if (remaining in 1L..3_000L) {
                     val second = ((remaining + 999L) / 1000L).toInt()
                     countdown = second
@@ -596,6 +694,27 @@ private fun CompetitionRoomScreen(mission: DemoMission, confirmed: Boolean, onBa
                 modifier = Modifier.fillMaxWidth(),
                 color = if (showCountdown) Red else if (isStartTime && mission.participants >= 2) Olive else EliteText
             )
+            if (secondsToStart > 60L && mission.id.isNotBlank()) {
+                val alarmContext = LocalContext.current
+                val alarmArmed = remember(mission.id, nowMs / 5_000L) {
+                    RoomPresencePrefs.load(alarmContext)?.let { it.missionId == mission.id && !it.alarmPlayed } == true
+                }
+                if (alarmArmed) {
+                    val notificationsOn = androidx.core.app.NotificationManagerCompat.from(alarmContext).areNotificationsEnabled()
+                    Row(
+                        Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(Icons.Default.NotificationsActive, null, tint = if (notificationsOn) Olive else Color(0xFFE0A93A), modifier = Modifier.size(16.dp))
+                        CompetitionText(
+                            if (notificationsOn) "Alarme 1 min antes da largada: ativo" else "Alarme ativo. Permita notificações para ver o aviso na tela",
+                            size = 13,
+                            color = TextMuted
+                        )
+                    }
+                }
+            }
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 LobbyMetric("DISTÂNCIA", mission.distance.label)
                 LobbyMetric("HORÁRIO", mission.time)
@@ -611,7 +730,7 @@ private fun CompetitionRoomScreen(mission: DemoMission, confirmed: Boolean, onBa
                 mission.results.forEach { player ->
                     val isCurrent = player.uid == com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
                     val readyAt = player.readyAt?.toDate()?.time
-                    val isPresent = readyAt != null && nowMs - readyAt in 0L..45_000L && player.withdrawnAt == null && !player.pending
+                    val isPresent = readyAt != null && nowMs - readyAt in 0L..PRESENCE_WINDOW_MS && player.withdrawnAt == null
                     LobbyRunner(if (isCurrent) "EU" else player.name.take(2).uppercase(), if (isCurrent) "Você" else player.name, if (isPresent) "Presente" else "Inscrito · aguardando presença", isPresent)
                 }
             }
@@ -767,139 +886,208 @@ private fun CompetitionInviteCard(mission: DemoMission, onShare: () -> Unit, mod
  * Requer segurar por 1,5s para confirmar o abandono da prova.
  * Mesmo padrão usado nas corridas livres (2.5K, 5K, 10K, livre).
  */
+private enum class Phase { Idle, Holding, ReleasedEarly, Confirmed }
+
 @Composable
 private fun HoldToAbandonButton(
     onAbandon: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var isHolding by remember { mutableStateOf(false) }
-    var showTapHint by remember { mutableStateOf(false) }
+    var phase by remember { mutableStateOf(Phase.Idle) }
     val progress = remember { Animatable(0f) }
+    val scale = remember { Animatable(1f) }
+    var fired by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    val reducedMotion = rememberReducedMotion()
+    val scope = rememberCoroutineScope()
+    val ptBr = remember { Locale.forLanguageTag("pt-BR") }
+    val pressEasing = remember { androidx.compose.animation.core.CubicBezierEasing(0.4f, 0f, 0.2f, 1f) }
 
-    LaunchedEffect(isHolding) {
-        if (isHolding) {
-            progress.snapTo(0f)
-            val result = progress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = 1500, easing = LinearEasing)
-            )
-            if (result.endReason == AnimationEndReason.Finished && progress.value >= 1f) {
-                isHolding = false
-                onAbandon()
-            }
-        } else {
-            progress.snapTo(0f)
+    // Contagem regressiva da pastilha (nunca ler progress.value direto na composição)
+    val chipText by remember {
+        derivedStateOf {
+            val remaining = (1f - progress.value) * 1.5f
+            val rounded = (remaining * 10).roundToInt() / 10f
+            String.format(ptBr, "%.1f s", rounded)
         }
     }
 
-    LaunchedEffect(showTapHint) {
-        if (showTapHint) {
-            kotlinx.coroutines.delay(2500)
-            showTapHint = false
-        }
+    val confirmed = phase == Phase.Confirmed
+    val captionText = when (phase) {
+        Phase.Idle -> "Segure para confirmar"
+        Phase.Holding -> "Solte para cancelar"
+        Phase.ReleasedEarly -> "Segure até completar"
+        Phase.Confirmed -> "Registrando desistência"
+    }
+    val captionColor = when (phase) {
+        Phase.Idle -> TextMuted
+        Phase.Holding -> EliteText
+        Phase.ReleasedEarly -> RedText
+        Phase.Confirmed -> OnRed
+    }
+    val borderColor = if (phase == Phase.Idle || phase == Phase.ReleasedEarly) RedLine else Red
+    val bgColor by androidx.compose.animation.animateColorAsState(
+        targetValue = if (confirmed) Red else Card,
+        animationSpec = tween(if (reducedMotion) 0 else 120, easing = LinearEasing),
+        label = "abandonBg"
+    )
+
+    // Dispara o abandono uma única vez (gesto e acessibilidade usam o mesmo caminho)
+    fun confirmOnce() {
+        if (fired) return
+        fired = true
+        phase = Phase.Confirmed
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        onAbandon()
     }
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        if (showTapHint) {
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = RunnaGlass,
-                border = BorderStroke(1.dp, RunnaGlassBorder),
-                modifier = Modifier.padding(bottom = 6.dp)
-            ) {
-                CompetitionText(
-                    text = "Segure 1,5s para desistir",
-                    size = 12,
-                    color = Olive,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                )
+            // escala primeiro, para atingir fundo e borda (não só o conteúdo)
+            .graphicsLayer {
+                val sc = if (reducedMotion) 1f else scale.value
+                scaleX = sc
+                scaleY = sc
             }
-        }
+            // altura MÍNIMA, sem nenhum filho com fillMaxSize/fillMaxHeight: senão o botão
+            // consome toda a altura que sobra na Column e esmaga o placar (weight(1f)).
+            .heightIn(min = 64.dp)
+            .clip(CircleShape)
+            .background(bgColor)
+            .drawBehind {
+                // lê progress só na fase de desenho (sem recompor a cada frame)
+                val p = progress.value
+                if (p > 0f && p < 1f) {
+                    val w = size.width * p
+                    drawRect(color = RedFill, topLeft = Offset.Zero, size = Size(w, size.height))
+                    drawLine(
+                        color = Red,
+                        start = Offset(w, 0f),
+                        end = Offset(w, size.height),
+                        strokeWidth = 2.dp.toPx()
+                    )
+                }
+            }
+            .border(1.dp, borderColor, CircleShape)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown()
+                    if (phase == Phase.Confirmed) return@awaitEachGesture // travado após confirmar
 
-        Surface(
-            shape = CircleShape,
-            color = Color.Transparent,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(68.dp)
-                .clip(CircleShape)
-                .background(Red)
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        awaitFirstDown()
-                        isHolding = true
-                        val upOrCancel = waitForUpOrCancellation()
-                        isHolding = false
-                        if (upOrCancel == null && progress.value < 1f) {
-                            showTapHint = true
+                    phase = Phase.Holding
+                    fired = false
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+
+                    if (!reducedMotion) {
+                        scope.launch { scale.animateTo(0.98f, tween(100, easing = pressEasing)) }
+                    }
+
+                    scope.launch {
+                        progress.snapTo(0f)
+                        val result = progress.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(durationMillis = 1500, easing = LinearEasing)
+                        )
+                        if (result.endReason == AnimationEndReason.Finished && phase == Phase.Holding) {
+                            confirmOnce()
                         }
                     }
+
+                    val upOrCancel = waitForUpOrCancellation()
+
+                    if (phase == Phase.Holding) {
+                        if (upOrCancel == null || progress.value < 1f) {
+                            phase = Phase.ReleasedEarly
+                            scope.launch {
+                                progress.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = if (reducedMotion) tween(0) else tween(200, easing = pressEasing)
+                                )
+                            }
+                            scope.launch {
+                                delay(1800)
+                                if (phase == Phase.ReleasedEarly) phase = Phase.Idle
+                            }
+                        }
+                    }
+
+                    if (!reducedMotion) {
+                        scope.launch { scale.animateTo(1f, tween(100, easing = pressEasing)) }
+                    }
                 }
-                .testTag("btn_abandon_hold")
+            }
+            .testTag("btn_abandon_hold")
+            .semantics {
+                role = Role.Button
+                contentDescription = "Abandonar missão. Segure por 1,5 segundos para confirmar."
+                stateDescription = captionText
+                onLongClick(label = "Abandonar missão") {
+                    // TalkBack já exige toque-e-segura: confirma direto, uma única vez
+                    if (phase != Phase.Confirmed) confirmOnce()
+                    true
+                }
+            }
+            .padding(start = 12.dp, end = 14.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(if (confirmed) OnRedSoft else RedSoft),
                 contentAlignment = Alignment.Center
             ) {
-                if (isHolding) {
-                    CircularProgressIndicator(
-                        progress = { progress.value },
-                        color = Color.White,
-                        strokeWidth = 3.dp,
-                        modifier = Modifier.size(46.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                    contentDescription = null,
+                    tint = if (confirmed) OnRed else RedText,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Stop,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    val completionScale = animateFloatAsState(
-                        targetValue = if (isHolding && progress.value >= 1f) 1.2f else 1f,
-                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
-                        label = "completionScale"
-                    )
-                    AnimatedVisibility(
-                        visible = !isHolding,
-                        enter = fadeIn(animationSpec = tween(120, easing = LinearEasing)),
-                        exit = fadeOut(animationSpec = tween(120, easing = LinearEasing)),
-                    ) {
-                        CompetitionText(
-                            text = "Desistir",
-                            size = 16,
-                            bold = true,
-                            color = Color.White,
-                            modifier = Modifier
-                                .graphicsLayer { scaleX = completionScale.value; scaleY = completionScale.value }
-                        )
-                    }
-                    AnimatedVisibility(
-                        visible = isHolding,
-                        enter = fadeIn(animationSpec = tween(120, easing = LinearEasing)),
-                        exit = fadeOut(animationSpec = tween(120, easing = LinearEasing)),
-                    ) {
-                        CompetitionText(
-                            text = "Solte p/ cancelar",
-                            size = 16,
-                            bold = true,
-                            color = Color.White,
-                            modifier = Modifier
-                                .graphicsLayer { scaleX = completionScale.value; scaleY = completionScale.value }
-                        )
-                    }
-                }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center
+            ) {
+                CompetitionText(
+                    text = if (confirmed) "Abandonando…" else "Abandonar missão",
+                    size = 15,
+                    bold = true,
+                    color = if (confirmed) OnRed else EliteText,
+                    maxLines = 1
+                )
+                CompetitionText(
+                    text = captionText,
+                    size = 12,
+                    color = captionColor,
+                    maxLines = 1,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+
+            // Pastilha: o padding vem DEPOIS de clip/background/border (antes ela encolhia)
+            Box(
+                modifier = Modifier
+                    .height(28.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (confirmed) OnRedSoft else RedSoft)
+                    .then(if (confirmed) Modifier else Modifier.border(1.dp, RedLine, RoundedCornerShape(14.dp)))
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                CompetitionText(
+                    text = if (confirmed) "0,0 s" else chipText,
+                    size = 12,
+                    bold = true,
+                    color = if (confirmed) OnRed else RedText,
+                    maxLines = 1
+                )
             }
         }
     }
@@ -1202,10 +1390,14 @@ private fun MissionSpectatorScreen(mission: DemoMission, onBack: () -> Unit) {
                                         size = 11, color = TextMuted
                                     )
                                 }
-                                if (r.paceSecPerKm != null && r.timeSec > 0) {
-                                    val paceMin = r.timeSec / (r.progressKm / 1000.0).toLong()
+                                // paceSecPerKm já vem em segundos por km (gravado pelo progresso da prova).
+                                // Antes: timeSec / (progressKm / 1000).toLong(). progressKm já está em km, então
+                                // a divisão dava 0 e o app morria com ArithmeticException (divisão por zero).
+                                val paceSec = r.paceSecPerKm
+                                if (paceSec != null && paceSec.isFinite() && paceSec in 60.0..3_600.0) {
+                                    val total = paceSec.toInt()
                                     CompetitionText(
-                                        " %s /km".format(String.format(Locale.US, "%d:%02d", paceMin / 60, paceMin % 60)),
+                                        String.format(Locale.US, " %d:%02d /km", total / 60, total % 60),
                                         size = 12, color = TextMuted
                                     )
                                 }

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 12,
-    "identityHash": "30efaec87cc83bb95ab1c85c4cc687f8",
+    "identityHash": "5308738aff8802849df0bb017b808e63",
     "entities": [
       {
         "tableName": "runner_profile",
@@ -552,7 +552,7 @@
       },
       {
         "tableName": "active_run",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`workoutId` INTEGER NOT NULL, `startTimeMillis` INTEGER NOT NULL, `elapsedRealtimeBase` INTEGER NOT NULL, `pausedElapsedMillis` INTEGER NOT NULL, `isPaused` INTEGER NOT NULL, `totalDistanceMeters` REAL NOT NULL, `lastUpdatedMillis` INTEGER NOT NULL, `modality` TEXT NOT NULL, PRIMARY KEY(`workoutId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`workoutId` INTEGER NOT NULL, `startTimeMillis` INTEGER NOT NULL, `elapsedRealtimeBase` INTEGER NOT NULL, `pausedElapsedMillis` INTEGER NOT NULL, `isPaused` INTEGER NOT NULL, `totalDistanceMeters` REAL NOT NULL, `lastUpdatedMillis` INTEGER NOT NULL, `modality` TEXT NOT NULL, `competitionTargetMeters` INTEGER NOT NULL, PRIMARY KEY(`workoutId`))",
         "fields": [
           {
             "fieldPath": "workoutId",
@@ -600,6 +600,12 @@
             "fieldPath": "modality",
             "columnName": "modality",
             "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "competitionTargetMeters",
+            "columnName": "competitionTargetMeters",
+            "affinity": "INTEGER",
             "notNull": true
           }
         ],
@@ -828,7 +834,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '30efaec87cc83bb95ab1c85c4cc687f8')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5308738aff8802849df0bb017b808e63')"
     ]
   }
 }

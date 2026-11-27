@@ -159,11 +159,13 @@ class OnlineCompetitionRepository(
                     name = name,
                     timeSec = player.getLong("timeSec") ?: 0L,
                     finishedAt = player.getTimestamp("finishedAt"),
-                    readyAt = player.getTimestamp("readyAt"),
+                    // PREVIOUS: enquanto o heartbeat (serverTimestamp) está pendente, mantém o último valor
+                    // confirmado em vez de null; senão o jogador "sai" da sala a cada batimento.
+                    readyAt = player.getTimestamp("readyAt", com.google.firebase.firestore.DocumentSnapshot.ServerTimestampBehavior.PREVIOUS),
                     startedAt = player.getTimestamp("startedAt"),
                     progressKm = player.getDouble("progressKm") ?: 0.0,
                     paceSecPerKm = player.getDouble("paceSecPerKm"),
-                    updatedAt = player.getTimestamp("lastUpdatedAt"),
+                    updatedAt = player.getTimestamp("lastUpdatedAt", com.google.firebase.firestore.DocumentSnapshot.ServerTimestampBehavior.PREVIOUS),
                     withdrawnAt = player.getTimestamp("withdrawnAt"),
                     pending = player.metadata.hasPendingWrites()
                 )
@@ -437,7 +439,7 @@ class OnlineCompetitionRepository(
         val peerUid = mission.results.firstOrNull {
                     it.uid != uid && it.withdrawnAt == null && it.finishedAt == null && !it.pending &&
                         (it.startedAt != null ||
-                            (it.readyAt != null && ServerTimeSync.nowSync() - it.readyAt.toDate().time in 0L..45_000L))
+                            (it.readyAt != null && ServerTimeSync.nowSync() - it.readyAt.toDate().time in 0L..PRESENCE_WINDOW_MS))
         }?.uid
         firestore.runTransaction { tx ->
             val race = tx.get(ref)
@@ -485,6 +487,37 @@ class OnlineCompetitionRepository(
         gpsAccuracyMeters?.takeIf { it.isFinite() && it >= 0f }?.let { values["gpsAccuracyMeters"] = it.toDouble() }
         missions.document(missionId).collection("players").document(uid).update(values).awaitResult()
     }
+
+        /** Observa jogadores de uma missão em tempo real para TTS de ranking. */
+        fun observeMissionPlayers(missionId: String): Flow<List<OnlineMissionResult>> = callbackFlow {
+            val registration = missions.document(missionId).collection("players")
+                .orderBy("progressKm", Query.Direction.DESCENDING)
+                .addSnapshotListener(MetadataChanges.EXCLUDE) { snapshot, error ->
+                    if (error != null) {
+                        close(error)
+                        return@addSnapshotListener
+                    }
+                    val players = (snapshot?.documents ?: emptyList()).mapNotNull { player ->
+                        val name = player.getString("name")?.trim().orEmpty()
+                        if (name.isBlank()) null else OnlineMissionResult(
+                            uid = player.id,
+                            name = name,
+                            timeSec = player.getLong("timeSec") ?: 0L,
+                            finishedAt = player.getTimestamp("finishedAt"),
+                            readyAt = player.getTimestamp("readyAt", com.google.firebase.firestore.DocumentSnapshot.ServerTimestampBehavior.PREVIOUS),
+                            startedAt = player.getTimestamp("startedAt"),
+                            progressKm = player.getDouble("progressKm") ?: 0.0,
+                            paceSecPerKm = player.getDouble("paceSecPerKm"),
+                            updatedAt = player.getTimestamp("lastUpdatedAt", com.google.firebase.firestore.DocumentSnapshot.ServerTimestampBehavior.PREVIOUS),
+                            withdrawnAt = player.getTimestamp("withdrawnAt"),
+                            pending = player.metadata.hasPendingWrites()
+                        )
+                    }.sortedWith(compareBy<OnlineMissionResult> { it.finishedAt == null }
+                        .thenBy { it.finishedAt ?: Timestamp(253402300799L, 999999999) }.thenBy { it.uid }) ?: emptyList()
+                    trySend(players)
+                }
+            awaitClose { registration.remove() }
+        }
 
     companion object {
         private val idFormatter = DateTimeFormatter.ofPattern("yyyyMMdd_HHmm")
