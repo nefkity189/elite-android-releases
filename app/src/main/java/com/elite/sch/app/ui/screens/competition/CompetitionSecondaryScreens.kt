@@ -1,5 +1,7 @@
 package com.elite.sch.app.ui.screens.competition
 
+import com.elite.sch.app.data.competition.pointsFor
+
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -80,6 +83,17 @@ import com.elite.sch.app.ui.components.competition.CompetitionPill
 import com.elite.sch.app.ui.components.competition.CompetitionShareIcon
 import com.elite.sch.app.ui.components.competition.CompetitionText
 import com.elite.sch.app.ui.components.competition.CompetitionTopBar
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.coerceIn
+import com.elite.sch.app.ui.components.competition.LeagueEmblem
+import com.elite.sch.app.ui.components.competition.LeagueTier
+import com.elite.sch.app.ui.components.competition.LeagueTiers
 import com.elite.sch.app.ui.components.competition.LeagueBadge
 import com.elite.sch.app.ui.components.competition.RankingPersonRow
 import com.elite.sch.app.ui.components.competition.SectionHeading
@@ -109,7 +123,7 @@ fun RankingScreen(
     onSeason: () -> Unit,
     onShare: () -> Unit,
     onScope: (Boolean) -> Unit,
-    onDistance: (CompetitionDistance?) -> Unit,
+    onDistance: (CompetitionDistance) -> Unit,
     onHistory: (Boolean) -> Unit
 ) {
     var selectedProfile by rememberSaveable { mutableStateOf<String?>(null) }
@@ -134,7 +148,7 @@ fun RankingScreen(
             val position = ranking.indexOfFirst { it.uid == currentUser.uid }.takeIf { it >= 0 }?.plus(1)
             val globalPosition = position.takeIf { !state.rankingScope }
             val statePosition = position.takeIf { state.rankingScope && currentUser.state.isNotBlank() }
-            PlayerRankCard(currentUser, globalPosition, statePosition, onClick = { selectedProfile = currentUser.name })
+            PlayerRankCard(currentUser.copy(elo = currentUser.pointsFor(state.rankingDistance)), globalPosition, statePosition, onClick = { selectedProfile = currentUser.name })
         } else {
             CompetitionCard(Modifier.fillMaxWidth()) {
                 CompetitionText(if (currentUid == null) "Entre na sua conta para ver seu perfil" else if (state.userProfileLoaded) "Perfil ainda nao encontrado no servidor" else "Carregando perfil do servidor", size = 16, bold = true)
@@ -142,7 +156,12 @@ fun RankingScreen(
             }
         }
         ScopeTabs(state.rankingScope, "Global", "Meu estado") { onScope(it) }
-        CompetitionText("Temporada atual · classificação geral", size = 13, color = TextMuted)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            CompetitionDistance.entries.forEach { distance ->
+                CompetitionPill(distance.label, Modifier.weight(1f), active = state.rankingDistance == distance) { onDistance(distance) }
+            }
+        }
+        CompetitionText("Temporada atual · ${state.rankingDistance.label}", size = 13, color = TextMuted)
         val displayedRanking = ranking.mapIndexed { index, user ->
             RankedRunner(
                 position = index + 1,
@@ -182,12 +201,7 @@ fun RankingScreen(
     }
 }
 
-private fun leagueFor(elo: Int): String = when {
-    elo >= 1600 -> "Elite"
-    elo >= 1200 -> "Ouro"
-    elo >= 800 -> "Prata"
-    else -> "Bronze"
-}
+private fun leagueFor(elo: Int): String = LeagueTiers.forElo(elo).label
 
 @Composable
 private fun PlayerRankCard(user: OnlineRankedUser, globalPosition: Int?, statePosition: Int?, onClick: () -> Unit) {
@@ -198,7 +212,7 @@ private fun PlayerRankCard(user: OnlineRankedUser, globalPosition: Int?, statePo
             Column(Modifier.weight(1f)) {
                 CompetitionText(user.name, size = 15, bold = true)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (user.elo > 0) { LeagueBadge(leagueFor(user.elo)); Spacer(Modifier.width(5.dp)) }
+                    if (user.elo > 0) { LeagueBadge(leagueFor(user.elo), size = 28); Spacer(Modifier.width(5.dp)) }
                     CompetitionText("${user.elo} pts", size = 11, color = TextMuted)
                 }
             }
@@ -211,8 +225,7 @@ private fun PlayerRankCard(user: OnlineRankedUser, globalPosition: Int?, statePo
                 CompetitionText(statePosition?.let { "#$it" } ?: "—", size = 25, display = true, bold = true)
             }
         }
-        val floor = (user.elo / 400) * 400
-        val progress = ((user.elo - floor).coerceAtLeast(0) / 400f).coerceIn(0f, 1f)
+        val progress = LeagueTiers.progress(user.elo)
         ProgressTrack(progress, Brass)
         CompetitionText(if (user.elo <= 0) "Ainda sem classificação: nenhum ponto registrado." else if (globalPosition == null && statePosition == null) "Seu perfil está fora das 30 posições exibidas." else "Elo sincronizado do servidor", size = 12, color = TextMuted)
     }
@@ -263,26 +276,110 @@ private fun ScopeTabs(selected: Boolean, left: String, right: String, onClick: (
 }
 
 @Composable
-fun SeasonScreen(user: OnlineRankedUser?, onBack: () -> Unit, onShare: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+fun SeasonScreen(user: OnlineRankedUser?, onBack: () -> Unit, onShare: () -> Unit, globalPosition: Int? = null) {
+    val elo = user?.elo ?: 0
+    val current = if (elo > 0) LeagueTiers.forElo(elo) else null
+    val tall = LocalConfiguration.current.screenHeightDp >= 760
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         CompetitionTopBar("Temporada online", onBack, trailing = { CompetitionShareIcon(onShare) })
-        CompetitionCard(Modifier.fillMaxWidth()) {
-            SectionHeading("Seu desempenho")
-            if (user == null) {
-                CompetitionText("Perfil ainda não disponível no servidor.", color = TextMuted)
-            } else {
-                CompetitionText(user.name, size = 20, bold = true)
-                CompetitionText(user.elo.toString() + " pontos", size = 28, display = true, bold = true, color = Brass)
-                CompetitionText(if (user.elo > 0) "Liga " + leagueFor(user.elo) else "Ainda sem classificação", color = TextMuted)
+        Spacer(Modifier.height(10.dp))
+        // único elemento elástico da tela (weight 1f); o brasão encolhe se faltar altura
+        LeagueHeroCard(user, current, elo, Modifier.weight(1f))
+        Spacer(Modifier.height(10.dp))
+        CompetitionText("TODAS AS LIGAS", size = 11, bold = true, color = TextMuted, letterSpacing = 1.2f)
+        Spacer(Modifier.height(8.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LeagueTiers.all.chunked(3).forEach { rowTiers ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    rowTiers.forEach { tier -> LeagueTile(tier, tier == current, Modifier.weight(1f)) }
+                }
             }
+        }
+        if (tall && user != null && current != null && globalPosition != null) {
+            Spacer(Modifier.height(10.dp))
+            SeasonRankRow(user, current, globalPosition)
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun LeagueHeroCard(user: OnlineRankedUser?, tier: LeagueTier?, elo: Int, modifier: Modifier) {
+    if (user == null || tier == null) {
+        CompetitionCard(modifier.fillMaxWidth()) {
+            SectionHeading("Seu desempenho")
+            CompetitionText(
+                if (user == null) "Perfil ainda não disponível no servidor." else "Ainda sem classificação: nenhum ponto registrado.",
+                color = TextMuted
+            )
             CompetitionText("Os dados são carregados do seu perfil no Firebase.", size = 12, color = TextMuted)
         }
-        CompetitionCard(Modifier.fillMaxWidth()) {
-            SectionHeading("Temporada")
-            CompetitionText("A classificação considera os pontos registrados na temporada atual.", color = TextMuted)
+        return
+    }
+    val next = LeagueTiers.next(tier)
+    val shape = RoundedCornerShape(20.dp)
+    BoxWithConstraints(modifier.fillMaxWidth().heightIn(min = 320.dp).clip(shape).background(Card).border(1.dp, tier.base, shape).padding(14.dp)) {
+        // ~150dp de textos/barra abaixo do brasão; o brasão ocupa o resto (100..200dp)
+        val emblem = (maxHeight - 150.dp).coerceIn(100.dp, 200.dp)
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            CompetitionText("SUA LIGA", size = 11, bold = true, color = TextMuted, letterSpacing = 1.2f)
+            LeagueEmblem(tier, size = emblem.value.toInt(), compact = false)
+            CompetitionText(tier.label.uppercase(), size = 46, display = true, bold = true, color = tier.hi, letterSpacing = 3f)
+            CompetitionText(formatPoints(elo) + " pts", size = 26, display = true, bold = true, color = tier.base)
+            Spacer(Modifier.height(12.dp))
+            ProgressTrack(LeagueTiers.progress(elo), tier.base)
+            Spacer(Modifier.height(8.dp))
+            CompetitionText(
+                if (next == null) "Liga máxima" else "${next.min - elo} pts para ${next.label}",
+                size = 12, color = TextMuted
+            )
         }
     }
 }
+
+@Composable
+private fun LeagueTile(tier: LeagueTier, isCurrent: Boolean, modifier: Modifier = Modifier) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val press by animateFloatAsState(if (pressed) .95f else 1f, tween(120), label = "league-tile-press")
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier.height(134.dp).graphicsLayer { scaleX = press; scaleY = press }
+            .clip(shape).background(Card).border(1.dp, if (isCurrent) Brass else Line, shape)
+            .clickable(interactionSource = source, indication = null) { }
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        LeagueEmblem(tier, size = 66, compact = false)
+        CompetitionText(tier.label.uppercase(), size = 20, display = true, bold = true, color = tier.hi, letterSpacing = 1f)
+        CompetitionText(LeagueTiers.rangeLabel(tier), size = 11, color = TextMuted, maxLines = 1)
+        if (isCurrent) {
+            Box(Modifier.padding(top = 3.dp).clip(RoundedCornerShape(8.dp)).background(Brass).padding(horizontal = 7.dp, vertical = 1.dp)) {
+                CompetitionText("VOCÊ", size = 10, bold = true, color = Color(0xFF0E100B), letterSpacing = .8f)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeasonRankRow(user: OnlineRankedUser, tier: LeagueTier, position: Int) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier.fillMaxWidth().height(56.dp).clip(shape).background(Card).border(1.dp, Line, shape).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        LeagueEmblem(tier, size = 28)
+        Column(Modifier.weight(1f)) {
+            CompetitionText(user.name, size = 14, bold = true, maxLines = 1)
+            CompetitionText("${tier.label} · ${formatPoints(user.elo)} pts", size = 11, color = TextMuted, maxLines = 1)
+        }
+        CompetitionText("#$position", size = 24, display = true, bold = true)
+    }
+}
+
+private fun formatPoints(value: Int): String =
+    java.text.NumberFormat.getIntegerInstance(java.util.Locale("pt", "BR")).format(value)
+
 @Composable
 private fun ProgressTrack(fraction: Float, color: Color) {
     Box(Modifier.fillMaxWidth().height(9.dp).clip(CircleShape).background(CardElevated)) {
