@@ -15,10 +15,10 @@ android {
 
   defaultConfig {
     applicationId = "com.elite.sch.app"
-    minSdk = 24
+    minSdk = 26
     targetSdk = 37
-    versionCode = 35
-    versionName = "1.0.36"
+    versionCode = 55
+        versionName = "1.0.56"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -80,6 +80,7 @@ android {
     }
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
+  sourceSets.getByName("androidTest").assets.setSrcDirs(listOf("$projectDir/schemas"))
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
@@ -110,6 +111,7 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 dependencies {
+  implementation("androidx.health.connect:connect-client:1.1.0")
   implementation(platform(libs.androidx.compose.bom))
   implementation(platform(libs.firebase.bom))
   // implementation(libs.accompanist.permissions)
