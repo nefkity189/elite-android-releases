@@ -82,9 +82,11 @@ object HeartRateSensor {
                 val hasStandardService = serviceId in services
                 val hasHryFineService = UUID.fromString(HryFineProtocol.SERVICE) in services
                 val hasFitProService = UUID.fromString(FitProProtocol.SERVICE) in services
-                val nameMatchesTF2 = name.replace(" ", "").replace("-", "").startsWith("TF2", ignoreCase = true)
+                val nameLower = name.lowercase()
+                val nameMatchesTF2 = nameLower.contains("tf2") || nameLower.contains("fit") || nameLower.contains("band") || nameLower.contains("smart") || nameLower.contains("watch")
 
-                                if (!hasStandardService && !hasHryFineService && !hasFitProService && !nameMatchesTF2) return
+                // Aceita qualquer dispositivo com serviço compatível OU nome relevante OU RSSI forte (-80dBm)
+                if (!hasStandardService && !hasHryFineService && !hasFitProService && !nameMatchesTF2 && result.rssi < -85) return
 
                 if (BuildConfig.DEBUG) {
                                     Log.d("HryFine", "Scan: name=$name, address=${device.address}, services=$services, hasStandard=$hasStandardService, hasHryFine=$hasHryFineService, nameMatchesTF2=$nameMatchesTF2")
