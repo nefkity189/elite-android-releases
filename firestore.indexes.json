@@ -1,5 +1,11 @@
 {
   "indexes": [
+    {"collectionGroup":"users","queryScope":"COLLECTION","fields":[{"fieldPath":"seasonId","order":"ASCENDING"},{"fieldPath":"elo25","order":"DESCENDING"}]},
+    {"collectionGroup":"users","queryScope":"COLLECTION","fields":[{"fieldPath":"seasonId","order":"ASCENDING"},{"fieldPath":"elo5","order":"DESCENDING"}]},
+    {"collectionGroup":"users","queryScope":"COLLECTION","fields":[{"fieldPath":"seasonId","order":"ASCENDING"},{"fieldPath":"elo10","order":"DESCENDING"}]},
+    {"collectionGroup":"users","queryScope":"COLLECTION","fields":[{"fieldPath":"seasonId","order":"ASCENDING"},{"fieldPath":"state","order":"ASCENDING"},{"fieldPath":"elo25","order":"DESCENDING"}]},
+    {"collectionGroup":"users","queryScope":"COLLECTION","fields":[{"fieldPath":"seasonId","order":"ASCENDING"},{"fieldPath":"state","order":"ASCENDING"},{"fieldPath":"elo5","order":"DESCENDING"}]},
+    {"collectionGroup":"users","queryScope":"COLLECTION","fields":[{"fieldPath":"seasonId","order":"ASCENDING"},{"fieldPath":"state","order":"ASCENDING"},{"fieldPath":"elo10","order":"DESCENDING"}]},
     {
       "collectionGroup": "users",
       "queryScope": "COLLECTION",

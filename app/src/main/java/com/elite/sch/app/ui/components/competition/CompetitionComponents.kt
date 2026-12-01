@@ -87,11 +87,6 @@ private val PremiumGlow = Color(0x59C9A24B)
 private val PremiumSheen = Color(0x38FFF4D6)
 private val BrassSoft = Color(0x29C9A24B)
 private val Dim = Color(0xFF5E6255)
-private val Bronze = Color(0xFFB07A4A)
-private val Silver = Color(0xFFB4BAB8)
-private val Platinum = Color(0xFF86BDB3)
-private val Diamond = Color(0xFF7FB4DE)
-private val EliteLeague = Color(0xFFE7E2D0)
 
 @Composable
 fun CompetitionText(
@@ -218,45 +213,17 @@ fun CompetitionAvatar(initials: String, modifier: Modifier = Modifier, highlight
 
 @Composable
 fun LeagueBadge(league: String, division: Int = 2, modifier: Modifier = Modifier, size: Int = 22) {
-    val leagueColor = when (league.lowercase()) {
-        "bronze" -> Bronze
-        "prata" -> Silver
-        "ouro" -> Brass
-        "platina" -> Platinum
-        "diamante" -> Diamond
-        else -> EliteLeague
-    }
-    androidx.compose.foundation.Canvas(modifier.size(size.dp)) {
-        val w = this.size.width
-        val h = this.size.height
-        val shield = Path().apply {
-            moveTo(w * .5f, h * .08f); lineTo(w * .9f, h * .22f); lineTo(w * .88f, h * .55f)
-            cubicTo(w * .84f, h * .77f, w * .65f, h * .9f, w * .5f, h * .96f)
-            cubicTo(w * .34f, h * .9f, w * .15f, h * .77f, w * .12f, h * .55f)
-            lineTo(w * .1f, h * .22f); close()
-        }
-        drawPath(shield, leagueColor)
-        if (league.lowercase() != "elite") {
-            val marks = when (division) { 1 -> 3; 2 -> 2; else -> 1 }
-            repeat(marks) { i ->
-                val y = h * (.39f + i * .17f)
-                val chevron = Path().apply {
-                    moveTo(w * .29f, y); lineTo(w * .5f, y + h * .12f); lineTo(w * .71f, y)
-                }
-                drawPath(chevron, Background, style = Stroke(width = w * .095f, cap = StrokeCap.Round))
-            }
-        } else {
-            drawLine(Background, androidx.compose.ui.geometry.Offset(w * .35f, h * .39f), androidx.compose.ui.geometry.Offset(w * .57f, h * .39f), w * .11f)
-            drawLine(Red, androidx.compose.ui.geometry.Offset(w * .53f, h * .39f), androidx.compose.ui.geometry.Offset(w * .72f, h * .39f), w * .11f)
-        }
-    }
+    // Agora é um wrapper do LeagueEmblem (brasão animado por liga). `division` fica só por compatibilidade
+    // com os chamadores antigos: o número de divisas depende da liga, não da divisão.
+    LeagueEmblem(league = league, modifier = modifier, size = size)
 }
 
 @Composable
 fun PremiumCompetitionCard(
     isPremium: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    animateSheen: Boolean = true
 ) {
     val context = LocalContext.current
     val reduceMotion = remember {
@@ -291,7 +258,7 @@ fun PremiumCompetitionCard(
             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).drawBehind {
                 drawCircle(PremiumGlow, radius = 100.dp.toPx(), center = androidx.compose.ui.geometry.Offset(size.width - 10.dp.toPx(), 4.dp.toPx()))
             })
-            if (!reduceMotion) {
+            if (!reduceMotion && animateSheen) {
                 Box(Modifier.fillMaxSize().drawWithContent {
                     drawContent()
                     withTransform({ rotate(-20f, pivot = androidx.compose.ui.geometry.Offset(size.width / 2, size.height / 2)) }) {
@@ -388,17 +355,29 @@ fun RankingPersonRow(
     detail: String? = null,
     currentUser: Boolean = false,
     movement: String = "—",
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    medal: PodiumMetal? = null
 ) {
+    val rowShape = RoundedCornerShape(14.dp)
+    // 1º, 2º e 3º: fundo com tom do metal, borda fina e moldura animada no avatar
+    val rowStyle = if (medal != null) {
+        Modifier.background(Brush.horizontalGradient(listOf(medal.base.copy(alpha = .18f), Card)))
+            .border(1.dp, medal.base.copy(alpha = .5f), rowShape)
+    } else Modifier.background(if (currentUser) Olive.copy(alpha = .12f) else Card)
     Row(
-        modifier = modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(14.dp))
-            .background(if (currentUser) Olive.copy(alpha = .12f) else Card)
+        modifier = modifier.fillMaxWidth().height(60.dp).clip(rowShape).then(rowStyle)
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        CompetitionText(if (position > 0) position.toString() else "—", size = 19, display = true, bold = true, color = if (currentUser) Olive else TextMuted, modifier = Modifier.width(24.dp))
-        CompetitionAvatar(initials, size = 36, highlighted = currentUser)
+        CompetitionText(if (position > 0) position.toString() else "—", size = 19, display = true, bold = true, color = if (medal != null) medal.hi else if (currentUser) Olive else TextMuted, modifier = Modifier.width(24.dp))
+        if (medal != null) {
+            MedalFrame(medal, 36, compact = true, modifier = Modifier.padding(horizontal = 3.dp)) {
+                CompetitionAvatar(initials, size = 36, highlighted = currentUser)
+            }
+        } else {
+            CompetitionAvatar(initials, size = 36, highlighted = currentUser)
+        }
         Column(Modifier.weight(1f)) {
             CompetitionText(name, size = 14, bold = true, maxLines = 1)
             Row(verticalAlignment = Alignment.CenterVertically) {

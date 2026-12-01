@@ -7,12 +7,17 @@ import android.util.Log
 import com.elite.sch.app.service.RunState
 import com.elite.sch.app.service.RunTrackingService
 import com.elite.sch.app.ui.competition.DemoMission
+import com.elite.sch.app.ui.competition.JoinBlockedException
+import com.elite.sch.app.ui.competition.JoinBlockReason
+import com.elite.sch.app.ui.competition.toJoinBlock
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.tasks.await
 
 /** Service-owned producer. Firestore's persistent Android write queue handles network retries.
  * Route evidence remains in Room; only a bounded private GPS window is replicated remotely.
@@ -36,10 +41,98 @@ object CompetitionSync {
             store.edit().putString("session", it).commit()
         }
     }
-    fun activeMission(): String? = prefs(context).getString("mission", null)
+    fun activeMission(): String? = prefs(context).let { if (it.getBoolean("finishRejected", false)) null else it.getString("mission", null) }
+    fun hasRejectedFinish(): Boolean = prefs(context).getBoolean("finishRejected", false)
+    fun pruneArchivedSessions(appContext: Context = context) {
+        val archive = appContext.getSharedPreferences("competition_archived_sessions", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val edit = archive.edit()
+        archive.all.forEach { (key, value) ->
+            val entry = runCatching { org.json.JSONObject(value as String) }.getOrNull() ?: return@forEach
+            val savedAt = entry.optLong("archivedAt", 0L)
+            if (savedAt <= 0L) edit.putString(key, entry.put("archivedAt", now).toString())
+            else if (now - savedAt >= 30L * 24 * 60 * 60 * 1000) edit.remove(key)
+        }
+        check(edit.commit())
+    }
+    fun clearArchivedSessions(appContext: Context, uid: String? = null) {
+        val archive = appContext.getSharedPreferences("competition_archived_sessions", Context.MODE_PRIVATE)
+        val edit = archive.edit()
+        if (uid == null) edit.clear() else archive.all.filter { (key, value) ->
+            key.startsWith("$uid:") && runCatching { org.json.JSONObject(value as String).optBoolean("rejected") }.getOrDefault(false)
+        }.keys.forEach { edit.remove(it) }
+        check(edit.commit())
+    }
+    fun clearLocalData(appContext: Context) {
+        detach()
+        check(prefs(appContext).edit().clear().commit())
+        clearArchivedSessions(appContext)
+    }
+    fun clearRejectedSession(appContext: Context, uid: String) {
+        val session = prefs(appContext)
+        if (session.getString("uid", null) == uid && session.getBoolean("finishRejected", false)) check(session.edit().remove("finishPoints").remove("finishDistance").remove("finishTime").commit())
+    }
     fun activeTargetMeters(): Int = prefs(context).getInt("target", 0)
+    fun activeWorkoutId(): Long = prefs(context).getLong("workout", -1L)
+
+    /** A cached mission ID is not proof that the athlete still has an active race. */
+    suspend fun reconcileSession() {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        if (!belongsTo(uid)) return
+        val mission = activeMission() ?: return
+        val p = prefs(context)
+        val now = ServerTimeSync.now()
+        val ref = FirebaseFirestore.getInstance().collection("missions").document(mission)
+        val snapshots = try {
+            kotlinx.coroutines.withTimeout(5_000L) {
+                ref.get(com.google.firebase.firestore.Source.SERVER).await() to
+                    ref.collection("players").document(uid).get(com.google.firebase.firestore.Source.SERVER).await()
+            }
+        } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
+            return // Keep local race evidence and allow the same race to resume offline.
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e
+        } catch (e: com.google.firebase.firestore.FirebaseFirestoreException) {
+            if (e.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.UNAVAILABLE ||
+                e.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.DEADLINE_EXCEEDED) return
+            throw e
+        }
+        val remoteMission = snapshots.first
+        val startsAt = remoteMission.getTimestamp("startsAt")?.toDate()?.time ?: p.getLong("startsAt", 0)
+        val player = snapshots.second
+        val expired = CompetitionSessionPolicy.isExpired(startsAt, now)
+        if (!CompetitionSessionPolicy.isTerminal(remoteMission.exists() && player.exists(), player.getTimestamp("finishedAt") != null,
+                player.getTimestamp("withdrawnAt") != null, startsAt, now)) return
+        if (expired && player.exists() && player.getTimestamp("finishedAt") == null && player.getTimestamp("withdrawnAt") == null) {
+            OnlineCompetitionRepository().leaveMission(mission)
+        }
+        if (FirebaseAuth.getInstance().currentUser?.uid != uid || activeMission() != mission) return
+        // Keep unconfirmed arrival evidence locally even after an expired race is released.
+        if (p.contains("finishDistance")) {
+            pruneArchivedSessions()
+            check(context.getSharedPreferences("competition_archived_sessions", Context.MODE_PRIVATE).edit()
+                .putString("$uid:$mission", org.json.JSONObject(p.all).put("archivedAt", System.currentTimeMillis()).toString()).commit()) {
+                "Não foi possível preservar o resultado anterior. Tente novamente."
+            }
+        }
+        val workout = activeWorkoutId()
+        check(p.edit().clear().commit()) { "Não foi possível liberar a sessão anterior. Tente novamente." }
+        detach()
+        val room = RoomPresencePrefs.load(context)
+        if (room?.missionId == mission && room.uid == uid) RoomPresenceCoordinator.onRoomLeft(context)
+        val run = RunTrackingService.runState.value
+        if (run.isRunning && run.workoutId == workout) {
+            context.startService(Intent(context, RunTrackingService::class.java).setAction(RunTrackingService.ACTION_STOP))
+            kotlinx.coroutines.withTimeout(10_000) {
+                RunTrackingService.runState.first { !it.isRunning || it.workoutId != workout }
+            }
+        }
+    }
     private val _error = MutableStateFlow<String?>(null)
     val error = _error.asStateFlow()
+    private val _joinBlock = MutableStateFlow<JoinBlockReason?>(null)
+    val joinBlock = _joinBlock.asStateFlow()
+    fun clearJoinBlock() { _joinBlock.value = null }
+    private var otherDeviceReported = false
     
     // Callback para notificar quando a prova termina (detectado no serviço)
     private var onFinishCallback: (() -> Unit)? = null
@@ -62,32 +155,43 @@ object CompetitionSync {
             else if (p.contains("finishDistance")) retryPendingFinish()
             return
         }
-        check(!p.contains("finishDistance") || p.getBoolean("scoreConfirmed", false)) {
+        check(!p.contains("finishDistance") || p.getBoolean("scoreConfirmed", false) || p.getBoolean("finishRejected", false)) {
             "O resultado anterior aguarda pontuacao do servidor. Entre na conta original para sincronizar."
         }
         generation++
         inFlight = false
         _finishedMission.value = null
         _scoredMission.value = null
-        p.edit().clear().putString("mission", mission.id).putString("uid", uid)
-            .putLong("workout", run.workoutId).putInt("target", mission.distance.meters)
-            .putFloat("baseDistance", run.totalDistanceMeters.toFloat()).putLong("baseTime", run.elapsedSeconds)
-            .putLong("captureStartedAt", System.currentTimeMillis())
-            .putLong("startsAt", mission.startsAt.toDate().time).apply()
+        resetForNewRace(p, mission.id, uid, run.workoutId, mission.distance.meters,
+            run.totalDistanceMeters.toFloat(), run.elapsedSeconds, System.currentTimeMillis(), mission.startsAt.toDate().time)
         lastEnqueuedAt = 0L
         lastGpsSentAt = 0L
         _error.value = null
+        otherDeviceReported = false
+        _joinBlock.value = null
     }
 
-    fun stop() {
+    internal fun resetForNewRace(p: android.content.SharedPreferences, mission: String, uid: String, workout: Long, target: Int, baseDistance: Float, baseTime: Long, capturedAt: Long, startsAt: Long) {
+        p.edit().clear().putString("mission", mission).putString("uid", uid)
+            .putLong("workout", workout).putInt("target", target).putFloat("baseDistance", baseDistance)
+            .putLong("baseTime", baseTime).putLong("captureStartedAt", capturedAt).putLong("startsAt", startsAt).apply()
+    }
+
+    fun detach() {
         generation++
         inFlight = false
         onFinishCallback = null
         _finishedMission.value = null
         _scoredMission.value = null
         _error.value = null
+        otherDeviceReported = false
+        _joinBlock.value = null
+    }
+
+    fun stop() {
+        detach()
         val p = prefs(context)
-        if (!p.contains("finishDistance") || p.getBoolean("scoreConfirmed", false)) p.edit().clear().apply()
+        if (!p.contains("finishDistance") || p.getBoolean("scoreConfirmed", false) || p.getBoolean("finishRejected", false)) p.edit().clear().apply()
     }
 
     /** Keeps an offline abandonment retry until Firestore confirms it. */
@@ -95,7 +199,7 @@ object CompetitionSync {
         val mission = activeMission() ?: return true
         val uid = prefs(context).getString("uid", null)
         if (uid == null || uid != FirebaseAuth.getInstance().currentUser?.uid) return false
-        if (prefs(context).contains("finishDistance")) {
+        if (hasPendingFinish()) {
             _error.value = "Chegada pendente: aguarde a confirmacao do servidor antes de sair."
             return false
         }
@@ -118,7 +222,7 @@ object CompetitionSync {
         if (activeMission() != null && !prefs(context).contains("finishDistance")) prefs(context).edit().putBoolean("abandonPending", true).apply()
     }
 
-    fun hasPendingFinish(): Boolean = prefs(context).contains("finishDistance") && !prefs(context).getBoolean("finishConfirmed", false)
+    fun hasPendingFinish(): Boolean = prefs(context).contains("finishDistance") && !prefs(context).getBoolean("finishConfirmed", false) && !prefs(context).getBoolean("finishRejected", false)
     fun hasConfirmedFinish(): Boolean = prefs(context).getBoolean("finishConfirmed", false)
 
     private fun stopConfirmedRun() {
@@ -174,11 +278,12 @@ object CompetitionSync {
         db.runTransaction { tx ->
             val remoteMission = tx.get(missionRef)
             val remote = tx.get(player)
-            check(!remote.contains("withdrawnAt")) { "Voce desistiu desta prova." }
-            check(remote.getString("sessionId") == deviceSessionId()) { "Sessao de outro aparelho." }
+            if (remote.contains("withdrawnAt")) throw JoinBlockedException(JoinBlockReason.WITHDRAWN)
+            if (remote.getString("sessionId") != deviceSessionId()) throw JoinBlockedException(JoinBlockReason.OTHER_DEVICE)
             if (remote.getTimestamp("finishedAt") == null) {
                 tx.update(player, values)
                 tx.set(gps, mapOf("points" to evidence, "updatedAt" to FieldValue.serverTimestamp()))
+                tx.set(missionRef.collection("finishRequests").document(uid), mapOf("finishedAt" to FieldValue.serverTimestamp()))
                 if (remoteMission.getString("winnerUid") == null) tx.update(missionRef, mapOf(
                     "winnerUid" to uid, "winnerFinishedAt" to FieldValue.serverTimestamp(), "winnerTimeSec" to elapsed))
             }
@@ -196,7 +301,23 @@ object CompetitionSync {
             if (generation != attemptGeneration || FirebaseAuth.getInstance().currentUser?.uid != uid) return@addOnFailureListener
             inFlight = false
             Log.e("CompetitionSync", "finish failed mission=$mission points=${evidence.size} distance=${values["progressKm"]} time=$elapsed", failure)
-            _error.value = "Chegada pendente: ${failure.localizedMessage}. Tentaremos novamente."
+            val reason = failure.toJoinBlock().reason
+            if (reason == JoinBlockReason.OTHER_DEVICE || reason == JoinBlockReason.WITHDRAWN) {
+                pruneArchivedSessions()
+                val archived = context.getSharedPreferences("competition_archived_sessions", Context.MODE_PRIVATE).edit()
+                    .putString("$uid:$mission", org.json.JSONObject(p.all).put("archivedAt", System.currentTimeMillis()).put("rejected", true).toString()).commit()
+                if (archived && p.edit().putBoolean("finishRejected", true).commit()) {
+                    val run = RunTrackingService.runState.value
+                    if (run.isRunning && run.workoutId == p.getLong("workout", -1L))
+                        context.startService(Intent(context, RunTrackingService::class.java).setAction(RunTrackingService.ACTION_STOP))
+                    _error.value = if (reason == JoinBlockReason.OTHER_DEVICE) "Chegada não enviada: esta prova está vinculada a outro aparelho." else "Chegada não enviada: você abandonou esta prova."
+                    if (!otherDeviceReported) { otherDeviceReported = true; _joinBlock.value = reason }
+                } else _error.value = "Não foi possível preservar a chegada no aparelho. Tente novamente."
+            } else if (reason == JoinBlockReason.OFFLINE) {
+                _error.value = "Chegada pendente. Verifique a conexão; tentaremos novamente."
+            } else {
+                _error.value = "Chegada pendente: o servidor recusou ou não conseguiu processar o envio. Tente novamente."
+            }
         }
     }
 
@@ -215,35 +336,16 @@ object CompetitionSync {
         db.runTransaction { tx ->
             val history = tx.get(historyRef)
             if (!history.exists()) {
-                val missionDoc = tx.get(missionRef)
+                val request = missionRef.collection("finishRequests").document(uid)
+                val oldRequest = tx.get(request)
                 val player = tx.get(playerRef)
-                val user = tx.get(userRef)
-                val season = tx.get(db.collection("config").document("season"))
-                val finishedAt = requireNotNull(player.getTimestamp("finishedAt")) { "Chegada ainda nao confirmada." }
-                val distanceKm = requireNotNull(missionDoc.getDouble("distanceKm"))
-                val seasonId = requireNotNull(season.getString("id"))
-                check(user.getString("seasonId") == seasonId) { "Temporada da chegada nao corresponde ao perfil." }
-                val startsAt = requireNotNull(missionDoc.getTimestamp("startsAt"))
-                check(startsAt >= requireNotNull(season.getTimestamp("startsAt")) &&
-                    startsAt < requireNotNull(season.getTimestamp("endsAt"))) { "Chegada fora da temporada atual." }
-                val distanceField = when (distanceKm) {
-                    2.5 -> "elo25"
-                    5.0 -> "elo5"
-                    10.0 -> "elo10"
-                    else -> error("Distancia da missao invalida.")
-                }
-                val points = if (missionDoc.getString("winnerUid") == uid) 30L else 20L
-                tx.update(userRef, mapOf(
-                    "elo" to (user.getLong("elo") ?: 0L) + points,
-                    distanceField to (user.getLong(distanceField) ?: 0L) + points,
-                    "lastScoredMissionId" to mission
-                ))
-                tx.set(historyRef, mapOf("points" to points, "distanceKm" to distanceKm,
-                    "finishedAt" to finishedAt, "seasonId" to seasonId))
+                val finishedAt = player.getTimestamp("finishedAt")
+                if (!oldRequest.exists() && finishedAt != null) tx.set(request, mapOf("finishedAt" to finishedAt))
             }
-            true
-        }.addOnSuccessListener {
+            history.exists()
+        }.addOnSuccessListener { scored ->
             scoringInFlight = false
+            if (!scored) return@addOnSuccessListener
             if (uid == FirebaseAuth.getInstance().currentUser?.uid && p.getString("mission", null) == mission) {
                 p.edit().putBoolean("scoreConfirmed", true).apply()
                 _scoredMission.value = mission
@@ -252,7 +354,7 @@ object CompetitionSync {
         }.addOnFailureListener { failure ->
             scoringInFlight = false
             Log.e("CompetitionSync", "score failed mission=$mission", failure)
-            _error.value = "Pontuacao pendente: ${failure.localizedMessage}. Tentaremos novamente."
+            _error.value = "Pontuação pendente. Tentaremos novamente."
         }
     }
 
@@ -342,7 +444,7 @@ object CompetitionSync {
             if (generation != attemptGeneration || FirebaseAuth.getInstance().currentUser?.uid != uid) return@addOnFailureListener
             inFlight = false
             Log.e("CompetitionSync", "players failed mission=$mission distance=${values["progressKm"]} time=$elapsed", failure)
-            _error.value = "Falha no envio do progresso: ${failure.localizedMessage}. A tentativa sera repetida."
+            _error.value = "Não foi possível enviar o progresso. Tentaremos novamente."
         }
 
     }

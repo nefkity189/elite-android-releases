@@ -95,6 +95,8 @@ import com.elite.sch.app.ui.components.BrandGradientButton
 import com.elite.sch.app.ui.components.EliteWordmark
 import com.elite.sch.app.ui.components.MetricBlock
 import com.elite.sch.app.ui.components.ShareCardData
+import com.elite.sch.app.ui.share.ShareConfig
+import com.elite.sch.app.ui.share.ShareStudioScreen
 import com.elite.sch.app.ui.components.ShareCardGenerator
 import com.elite.sch.app.ui.components.WorkoutFormatters
 import kotlinx.coroutines.Dispatchers
@@ -281,12 +283,19 @@ fun WorkoutSummaryScreen(
             visible = showSharePreview,
             enter = fadeIn() + slideInVertically(initialOffsetY = { it / 4 })
         ) {
-            ShareCardPreviewScreen(
-                data = sharePreviewData,
-                isSharing = isSharing,
-                onShare = ::requestSharing,
-                onBack = { showSharePreview = false }
-            )
+            if (ShareConfig.USE_SHARE_STUDIO) {
+                ShareStudioScreen(
+                    data = sharePreviewData,
+                    onBack = { showSharePreview = false }
+                )
+            } else {
+                ShareCardPreviewScreen(
+                    data = sharePreviewData,
+                    isSharing = isSharing,
+                    onShare = ::requestSharing,
+                    onBack = { showSharePreview = false }
+                )
+            }
         }
         return
     }

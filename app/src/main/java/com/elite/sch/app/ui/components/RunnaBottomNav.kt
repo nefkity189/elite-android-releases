@@ -91,7 +91,8 @@ fun RunnaBottomNav(
     onSelect: (Int) -> Unit,
     onCoachClick: () -> Unit,
     modifier: Modifier = Modifier,
-    showCoach: Boolean = true
+    showCoach: Boolean = true,
+    showPlan: Boolean = true
 ) {
     val shape = RoundedCornerShape(24.dp)
     Row(
@@ -107,7 +108,7 @@ fun RunnaBottomNav(
         verticalAlignment = Alignment.CenterVertically
     ) {
         NavItem("Hoje", Icons.Default.Home, selected == 0, Modifier.weight(1f)) { onSelect(0) }
-        NavItem("Plano", Icons.Default.CalendarMonth, selected == 1, Modifier.weight(1f)) { onSelect(1) }
+        if (showPlan) NavItem("Plano", Icons.Default.CalendarMonth, selected == 1, Modifier.weight(1f)) { onSelect(1) }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { if (showCoach) CoachButton(onClick = onCoachClick) }
         NavItem("Progresso", Icons.AutoMirrored.Filled.TrendingUp, selected == 3, Modifier.weight(1f)) { onSelect(3) }
         NavItem("Perfil", Icons.Default.Person, selected == 4, Modifier.weight(1f)) { onSelect(4) }

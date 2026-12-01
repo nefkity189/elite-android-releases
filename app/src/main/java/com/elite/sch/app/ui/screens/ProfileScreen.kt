@@ -100,6 +100,8 @@ fun ProfileScreen(
     onDefaultCameraModeChange: (String) -> Unit = {},
     ajustesAutomaticos: Boolean = true,
     onOpenAdjustments: () -> Unit = {},
+    onOpenCoach: () -> Unit = {},
+    onOpenHealth: () -> Unit = {},
     onOpenPrivacyData: () -> Unit = {},
     accountState: AuthState = AuthState.SignedOut,
     accountDialog: AccountDialog = AccountDialog.None,
@@ -253,18 +255,26 @@ fun ProfileScreen(
 
             SectionTitle("Durante a corrida")
             SettingsGroup {
+                NavRow(
+                    icon = Icons.Outlined.Shield,
+                    title = "Health Connect",
+                    description = "Permissões e sincronização dos treinos",
+                    onClick = onOpenHealth
+                )
+            }
+            SettingsGroup {
+                NavRow(
+                    icon = Icons.Outlined.GraphicEq,
+                    title = "Coach por voz",
+                    description = if (context.getSharedPreferences("coach_settings", android.content.Context.MODE_PRIVATE).getBoolean("enabled", false)) "Ligado: configurar avisos" else "Desligado: configurar avisos do Perfil",
+                    onClick = onOpenCoach
+                )
+            }
+            SettingsGroup {
                 Column(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    SwitchRow(
-                        icon = Icons.Outlined.GraphicEq,
-                        title = "Voz do treinador",
-                        description = "Instruções sonoras para início, trocas de passo e ritmo",
-                        checked = voiceEnabled,
-                        onCheckedChange = onVoiceToggle,
-                        testTag = "switch_voice"
-                    )
                     SwitchRow(
                         icon = Icons.Outlined.Vibration,
                         title = "Vibração",
@@ -273,20 +283,6 @@ fun ProfileScreen(
                         onCheckedChange = onVibrationToggle,
                         testTag = "switch_vibration"
                     )
-                    SwitchRow(
-                        icon = Icons.Outlined.Straighten,
-                        title = "Avisos por distância",
-                        description = "Anúncios de voz a cada marca percorrida",
-                        checked = avisoDistanciaAtivo,
-                        onCheckedChange = onAvisoDistanciaAtivoToggle,
-                        testTag = "switch_distance_alerts"
-                    )
-                    if (avisoDistanciaAtivo) {
-                        DistanceIntervalRow(
-                            distanceMeters = avisoDistanciaMetros,
-                            onChange = onAvisoDistanciaMetrosChange
-                        )
-                    }
                     SwitchRow(
                         icon = Icons.Outlined.Map,
                         title = "Mostrar mapa durante corrida",
@@ -301,7 +297,7 @@ fun ProfileScreen(
             SectionTitle("Modo de câmera padrão")
             SegmentedControl(
                 label = "",
-                options = listOf("Seguir você", "Com direção", "Rota completa"),
+                options = listOf("Seguir você", "Direção no ponto", "Rota completa"),
                 selectedIndex = when (defaultCameraMode) {
                     "follow_user" -> 0
                     "follow_user_with_bearing" -> 1
@@ -483,7 +479,7 @@ private fun IntervalButton(
 private fun reminderDescription(active: Boolean, hour: Int, minute: Int): String {
     val base = "Apenas nos dias com treino pendente"
     return if (active) {
-        "$base · ${String.format(Locale.ROOT, "%02d:%02d", hour, minute)}"
+        "$base, ${String.format(Locale.ROOT, "%02d:%02d", hour, minute)}"
     } else {
         base
     }

@@ -42,7 +42,9 @@ data class AppBackup(
     val version: String = BACKUP_VERSION,
     val exportedAt: Long = System.currentTimeMillis(),
     val appVersion: String = "1.0.0",
-    val modalities: List<ModalityBackup> = emptyList()
+    val modalities: List<ModalityBackup> = emptyList(),
+    val coachSettings: Map<String, Any>? = null,
+    val healthSettings: Map<String, Any>? = null
 )
 
 /**

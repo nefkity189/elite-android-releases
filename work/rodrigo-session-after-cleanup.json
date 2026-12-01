@@ -1,0 +1,142 @@
+[
+  {
+    "mission": "ms_5_20261127_1000_utc",
+    "finished": false,
+    "withdrawn": true
+  },
+  {
+    "mission": "ms_5_20261127_0000_utc",
+    "finished": false,
+    "withdrawn": true
+  },
+  {
+    "mission": "ms_5_20261126_2300_utc",
+    "finished": false,
+    "withdrawn": true
+  },
+  {
+    "mission": "ms_5_20261126_2200_utc",
+    "finished": false,
+    "withdrawn": true
+  },
+  {
+    "mission": "ms_5_20261126_2100_utc",
+    "finished": false,
+    "withdrawn": true
+  },
+  {
+    "mission": "ms_5_20261126_2000_utc",
+    "finished": false,
+    "withdrawn": true
+  },
+  {
+    "mission": "ms_2_20261125_2100_utc",
+    "finished": true,
+    "withdrawn": false
+  },
+  {
+    "mission": "ms_5_20261125_1600_utc",
+    "finished": false,
+    "withdrawn": true
+  },
+  {
+    "mission": "ms_5_20261125_1400_utc",
+    "finished": false,
+    "withdrawn": true
+  },
+  {
+    "mission": "ms_5_20261125_1300_utc",
+    "finished": false,
+    "withdrawn": true
+  },
+  {
+    "mission": "ms_5_20261125_1000_utc",
+    "finished": false,
+    "withdrawn": true
+  },
+  {
+    "mission": "ms_5_20261125_0000_utc",
+    "finished": false,
+    "withdrawn": true
+  },
+  {
+    "mission": "ms_5_20261124_2100_utc",
+    "finished": false,
+    "withdrawn": true,
+    "reason": "race_expired"
+  },
+  {
+    "mission": "ms_5_20261124_1800_utc",
+    "finished": false,
+    "withdrawn": true
+  },
+  {
+    "mission": "ms_2_20261124_1600_utc",
+    "finished": false,
+    "withdrawn": true
+  },
+  {
+    "mission": "ms_2_20261123_2300_utc",
+    "finished": true,
+    "withdrawn": false
+  },
+  {
+    "mission": "ms_2_20261123_2200_utc",
+    "finished": false,
+    "withdrawn": true
+  },
+  {
+    "mission": "ms_5_20261123_0900_utc",
+    "finished": false,
+    "withdrawn": true,
+    "reason": "race_expired"
+  },
+  {
+    "mission": "ms_2_20261122_1600_utc",
+    "finished": false,
+    "withdrawn": true
+  },
+  {
+    "mission": "ms_2_20261122_1500_utc",
+    "finished": true,
+    "withdrawn": false
+  },
+  {
+    "mission": "ms_2_20261122_1200_utc",
+    "finished": false,
+    "withdrawn": true
+  },
+  {
+    "mission": "ms_10_20261122_1100_utc",
+    "finished": false,
+    "withdrawn": true
+  },
+  {
+    "mission": "5_20261121_2200_utc",
+    "finished": false,
+    "withdrawn": true
+  },
+  {
+    "mission": "2_20261121_1700",
+    "finished": false,
+    "withdrawn": true
+  },
+  {
+    "mission": "10_20261121_2000_utc",
+    "finished": false,
+    "withdrawn": true,
+    "reason": "race_expired"
+  },
+  {
+    "mission": "2_20261121_1500",
+    "finished": false,
+    "withdrawn": true,
+    "reason": "race_expired"
+  },
+  {
+    "mission": "2_20261121_1400",
+    "finished": false,
+    "withdrawn": true,
+    "reason": "race_expired"
+  }
+]

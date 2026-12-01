@@ -3,6 +3,7 @@ package com.elite.sch.app.ui.components
 import android.content.Context
 import android.view.View
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -31,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +48,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
@@ -161,6 +167,8 @@ fun MapViewComposable(
     val context = LocalContext.current
     val density = LocalDensity.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val latestCameraMode by rememberUpdatedState(cameraMode)
+    val latestCameraModeChange by rememberUpdatedState(onCameraModeChange)
     val mapPaddingPx = with(density) { 48.dp.toPx().toInt() }
     // Thinner route line (3dp main + 1.5x casing = 4.5dp total visual)
     val polylineWidthPx = with(density) { 3.dp.toPx() }
@@ -168,8 +176,15 @@ fun MapViewComposable(
     // Refs para acessar MapLibreMap do lado do View
     val mapViewRef = remember { AtomicReference<MapView?>(null) }
     val mapLibreMapRef = remember { AtomicReference<MapLibreMap?>(null) }
+    val compass = rememberDeviceCompass(currentLocation) { reading ->
+        reading.heading?.let { heading ->
+            mapLibreMapRef.get()?.style?.getLayerAs<SymbolLayer>("user-location-layer")
+                ?.setProperties(PropertyFactory.iconRotate(heading))
+        }
+    }
     val mapReady = remember { mutableStateOf(false) }
     val styleLoaded = remember { mutableStateOf(false) }
+    var mapBearing by remember { mutableStateOf(0f) }
     // Versão do estilo - incrementa a cada recarregamento para forçar re-sync dos marcadores
     val styleVersion = remember { mutableStateOf(0) }
 
@@ -271,7 +286,7 @@ fun MapViewComposable(
     }
 
     // Atualiza marcador do usuário + marcador de início + ponto atual (vermelho pulsante)
-    DisposableEffect(currentLocation, routeSegments.value, styleLoaded.value, styleVersion.value) {
+    DisposableEffect(currentLocation, cameraMode, routeSegments.value, styleLoaded.value, styleVersion.value) {
         if (mapReady.value && styleLoaded.value) {
             val map = mapLibreMapRef.get()
             val style = map?.style
@@ -289,7 +304,7 @@ fun MapViewComposable(
                     currentSource?.setGeoJson(geoJson)
 
                     // Bearing dinâmico para FollowUserWithBearing
-                    val bearing = if (cameraMode is CameraMode.FollowUserWithBearing) {
+                    val bearing = compass.get().heading ?: if (cameraMode is CameraMode.FollowUserWithBearing) {
                         val previous = points.lastOrNull { it != currentLocation }
                         if (previous != null) {
                             calculateBearing(
@@ -309,13 +324,15 @@ fun MapViewComposable(
 
                     // Move câmera se em modo follow
                     if (cameraMode is CameraMode.FollowUser || cameraMode is CameraMode.FollowUserWithBearing) {
+                        map?.setPadding(0, ((mapViewRef.get()?.height ?: 0) * 0.20f).toInt(), 0, 0)
                         val cameraPosition = CameraPosition.Builder()
                             .target(latLng)
                             .zoom(17.0)
-                            .bearing(bearing.toDouble())
-                            .tilt(45.0)
+                            .bearing(0.0)
+                            .tilt(0.0)
                             .build()
-                        map?.animateCamera(CameraUpdateFactory.newCameraPosition(cameraPosition), 500, null)
+                        if (cameraMode is CameraMode.FollowUserWithBearing) map.moveCamera(CameraUpdateFactory.newCameraPosition(cameraPosition))
+                        else map.animateCamera(CameraUpdateFactory.newCameraPosition(cameraPosition), 500, null)
                     }
                 } ?: run {
                     // Limpa localização se null
@@ -423,6 +440,21 @@ fun MapViewComposable(
                         mv.getMapAsync { map ->
                             mapLibreMapRef.set(map)
                             mapReady.value = true
+                            map.addOnCameraMoveListener { mapBearing = map.cameraPosition.bearing.toFloat() }
+                            map.uiSettings.apply {
+                                isCompassEnabled = false
+                                setCompassFadeFacingNorth(false)
+                                setCompassGravity(android.view.Gravity.TOP or android.view.Gravity.LEFT)
+                                setCompassMargins(0, 0, mapPaddingPx / 3, mapPaddingPx * 2)
+                                isRotateGesturesEnabled = true
+                                isTiltGesturesEnabled = true
+                                isZoomGesturesEnabled = true
+                                isScrollGesturesEnabled = true
+                                isQuickZoomGesturesEnabled = true
+                            }
+                            map.addOnCameraMoveStartedListener { reason ->
+                                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE && latestCameraMode !is CameraMode.Free) latestCameraModeChange(CameraMode.Free)
+                            }
 
                             // Carrega estilo baseado no modo (online ou offline)
                             if (isOfflineMode) {
@@ -451,6 +483,22 @@ fun MapViewComposable(
                     .fillMaxSize()
                     .clip(RoundedCornerShape(16.dp))
             )
+        }
+        if (mapReady.value) {
+            Box(Modifier.align(androidx.compose.ui.AbsoluteAlignment.CenterRight).offset(y = 12.dp).padding(end = 16.dp).size(48.dp).semantics { contentDescription = "Bússola: norte do mapa" }, contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    drawCircle(Color(0xEE10110F))
+                    val r = size.minDimension / 2
+                    for (i in 0 until 16) rotate(i * 22.5f) {
+                        drawLine(Color.White.copy(alpha = if (i % 4 == 0) .9f else .4f), Offset(center.x, center.y - r * .82f), Offset(center.x, center.y - r * .70f), strokeWidth = 1.5.dp.toPx())
+                    }
+                    rotate(-mapBearing) {
+                        val tip = Path().apply { moveTo(center.x, center.y - r * .94f); lineTo(center.x - r * .13f, center.y - r * .68f); lineTo(center.x + r * .13f, center.y - r * .68f); close() }
+                        drawPath(tip, Color(0xFFD12B2B))
+                    }
+                }
+                Text("N", color = Color.White, fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            }
         }
     }
 }
@@ -632,14 +680,18 @@ private fun setupMapLayers(
     // Fonte para localização do usuário (Point)
     val userSource = GeoJsonSource("user-location-src", """{"type":"FeatureCollection","features":[]}""")
     style.addSource(userSource)
+    val arrow = createDirectionBeam()
+    style.addImage("user-location-icon", arrow)
 
     // Camada de símbolo para o usuário (ícone rotativo)
     val userLayer = SymbolLayer("user-location-layer", "user-location-src").withProperties(
         PropertyFactory.iconImage("user-location-icon"),
-        PropertyFactory.iconSize(1.2f),
+        PropertyFactory.iconSize(1f),
         PropertyFactory.iconAllowOverlap(true),
         PropertyFactory.iconIgnorePlacement(true),
         PropertyFactory.iconRotate(0f),
+        PropertyFactory.iconRotationAlignment("map"),
+        PropertyFactory.iconPitchAlignment("viewport"),
         PropertyFactory.iconAnchor("center")
     )
     style.addLayer(userLayer)
@@ -775,4 +827,26 @@ private suspend fun copyAssetDir(context: Context, assetDir: String, destDir: Fi
             }
         }
     }
+}
+
+internal fun createDirectionBeam(): android.graphics.Bitmap {
+    val arrow = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
+    // Keep the beam size stable on high-density phones instead of shrinking behind the position dot.
+    arrow.density = android.util.DisplayMetrics.DENSITY_DEFAULT
+    val canvas = android.graphics.Canvas(arrow)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    val sector = android.graphics.RectF(5f, 5f, 123f, 123f)
+    paint.style = android.graphics.Paint.Style.STROKE
+    paint.strokeWidth = 2f
+    paint.color = android.graphics.Color.argb(70, 0, 0, 0)
+    paint.setShadowLayer(6f, 0f, 3f, android.graphics.Color.argb(120, 0, 0, 0))
+    canvas.drawArc(sector, 235f, 70f, true, paint)
+    paint.clearShadowLayer()
+    paint.style = android.graphics.Paint.Style.FILL
+    paint.alpha = 255
+    paint.shader = android.graphics.RadialGradient(64f, 64f, 59f,
+        android.graphics.Color.argb(190, 255, 255, 255),
+        android.graphics.Color.argb(65, 255, 255, 255), android.graphics.Shader.TileMode.CLAMP)
+    canvas.drawArc(sector, 235f, 70f, true, paint)
+    return arrow
 }

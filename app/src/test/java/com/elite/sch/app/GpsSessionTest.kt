@@ -180,4 +180,14 @@ class GpsSessionTest {
         assertTrue(result.accepted)
         assertEquals(0.0, result.distanceAddedMeters, 0.001)
     }
+
+    @Test
+    fun `altitude do GPS passa para o ponto aceito`() {
+        val session = GpsSession(start)
+        val comAltitude = fix(15.0, 0.0).copy(altitude = 412.5)
+        val semAltitude = fix(17.5, 0.00004)
+        val r = session.processBatch(listOf(comAltitude, semAltitude))
+        assertEquals(412.5, r[0].point?.altitude ?: Double.NaN, 0.0001)
+        assertNull(r[1].point?.altitude)
+    }
 }

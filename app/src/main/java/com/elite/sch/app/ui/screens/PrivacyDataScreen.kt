@@ -75,7 +75,8 @@ fun PrivacyDataScreen(
     onDeleteBackup: () -> Unit,
     onClearAllData: (onResult: (Boolean) -> Unit) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isSharingBackup: Boolean = false
 ) {
     BackHandler(onBack = onBack)
 
@@ -83,6 +84,17 @@ fun PrivacyDataScreen(
     var showFinalDeleteDialog by remember { mutableStateOf(false) }
     var showHealthNotice by remember { mutableStateOf(false) }
     var clearAllDataError by remember { mutableStateOf(false) }
+    var confirmRestore by remember { mutableStateOf(false) }
+
+    if (confirmRestore) {
+        EliteDialog(
+            title = "Restaurar atividades do backup?",
+            text = "O arquivo escolhido substituirá os dados locais das modalidades que ele contém. Uma cópia dos dados atuais será salva antes da restauração. Finalize qualquer corrida em andamento antes de continuar.",
+            confirmLabel = "Escolher arquivo",
+            onConfirm = { confirmRestore = false; onImportBackup() },
+            onDismiss = { confirmRestore = false }
+        )
+    }
 
     if (showFirstDeleteDialog) {
         EliteDialog(
@@ -174,13 +186,14 @@ fun PrivacyDataScreen(
                 PrivacyActionRow(
                     icon = Icons.Outlined.FileDownload,
                     title = "Restaurar backup",
-                    onClick = onImportBackup,
+                    onClick = { confirmRestore = true },
                     testTag = "btn_import_backup"
                 )
                 PrivacyDivider()
                 PrivacyActionRow(
                     icon = Icons.Outlined.Share,
-                    title = "Compartilhar backup",
+                    title = if (isSharingBackup) "Preparando backup atualizado…" else "Compartilhar backup atualizado",
+                    enabled = !isSharingBackup,
                     onClick = onShareBackup,
                     testTag = "btn_share_backup"
                 )

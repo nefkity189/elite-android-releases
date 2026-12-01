@@ -29,21 +29,6 @@ service cloud.firestore {
           && resource.data.elo == 0 && resource.data.elo25 == 0
           && resource.data.elo5 == 0 && resource.data.elo10 == 0;
       }
-      function scoredMission() {
-        let missionId = d().lastScoredMissionId;
-        let history = /databases/$(database)/documents/users/$(uid)/competitionHistory/$(missionId);
-        let race = get(/databases/$(database)/documents/missions/$(missionId)).data;
-        let points = race.winnerUid == uid ? 30 : 20;
-        return isOwner(uid) && missionId is string && !exists(history) && existsAfter(history)
-          && d().diff(resource.data).affectedKeys().hasOnly([
-            'elo', 'elo25', 'elo5', 'elo10', 'lastScoredMissionId'])
-          && getAfter(history).data.points == points
-          && d().elo == resource.data.elo + points
-          && d().elo25 == resource.data.elo25 + (race.distanceKm == 2.5 ? points : 0)
-          && d().elo5 == resource.data.elo5 + (race.distanceKm == 5 ? points : 0)
-          && d().elo10 == resource.data.elo10 + (race.distanceKm == 10 ? points : 0)
-          && resource.data.seasonId == get(/databases/$(database)/documents/config/season).data.id;
-      }
       allow read: if signedIn();
       allow create: if isOwner(uid)
         && d().elo == 0 && d().elo25 == 0 && d().elo5 == 0 && d().elo10 == 0
@@ -51,7 +36,7 @@ service cloud.firestore {
         && d().seasonId == get(/databases/$(database)/documents/config/season).data.id;
       allow update: if isOwner(uid)
         && d().diff(resource.data).affectedKeys().hasOnly(['name', 'state', 'avatarSeed'])
-        || bootstrapSeason() || scoredMission();
+        || bootstrapSeason();
     }
     match /users/{uid}/achievements/{id} {
       allow read: if isOwner(uid);
@@ -63,23 +48,7 @@ service cloud.firestore {
     }
     match /users/{uid}/competitionHistory/{historyId} {
       allow read: if isOwner(uid);
-      allow create: if isOwner(uid)
-        && d().keys().hasOnly(['points', 'distanceKm', 'finishedAt', 'seasonId'])
-        && d().keys().hasAll(['points', 'distanceKm', 'finishedAt', 'seasonId'])
-        && get(/databases/$(database)/documents/missions/$(historyId)/players/$(uid)).data.finishedAt is timestamp
-        && d().finishedAt == get(/databases/$(database)/documents/missions/$(historyId)/players/$(uid)).data.finishedAt
-        && get(/databases/$(database)/documents/missions/$(historyId)/players/$(uid)).data.progressKm
-            >= get(/databases/$(database)/documents/missions/$(historyId)).data.distanceKm
-        && d().distanceKm == get(/databases/$(database)/documents/missions/$(historyId)).data.distanceKm
-        && d().points == (get(/databases/$(database)/documents/missions/$(historyId)).data.winnerUid == uid ? 30 : 20)
-        && d().seasonId == get(/databases/$(database)/documents/config/season).data.id
-        && get(/databases/$(database)/documents/users/$(uid)).data.seasonId == d().seasonId
-        && get(/databases/$(database)/documents/missions/$(historyId)).data.startsAt
-            >= get(/databases/$(database)/documents/config/season).data.startsAt
-        && get(/databases/$(database)/documents/missions/$(historyId)).data.startsAt
-            < get(/databases/$(database)/documents/config/season).data.endsAt
-        && getAfter(/databases/$(database)/documents/users/$(uid)).data.lastScoredMissionId == historyId;
-      allow update, delete: if false;
+      allow write: if false;
     }
     match /missions/{missionId} {
       function profileState() {
@@ -100,7 +69,7 @@ service cloud.firestore {
           || (state in ['PE'] && timeZone == 'America/Recife')
           || (state in ['RO'] && timeZone == 'America/Porto_Velho')
           || (state in ['RR'] && timeZone == 'America/Boa_Vista')
-          || (state in ['SE'] && timeZone == 'America/Maceio')
+          || (state in ['AL', 'SE'] && timeZone == 'America/Maceio')
           || (state in ['TO'] && timeZone == 'America/Araguaina');
       }
       allow create: if signedIn()
@@ -112,7 +81,8 @@ service cloud.firestore {
         && d().timeZone is string && validStateTimeZone(d().state, d().timeZone)
         && d().startsAt is timestamp
         && d().startsAt.minutes() == 0 && d().startsAt.seconds() == 0
-        && (d().startsAt.hours() >= 5 || d().startsAt.hours() == 0)
+        && ((d().startsAt.hours() + 24 - (d().state == 'AC' ? 5 : d().state in ['AM', 'MS', 'MT', 'RO', 'RR'] ? 4 : 3)) % 24) >= 2
+        && ((d().startsAt.hours() + 24 - (d().state == 'AC' ? 5 : d().state in ['AM', 'MS', 'MT', 'RO', 'RR'] ? 4 : 3)) % 24) <= 21
         && d().startsAt > request.time
         && d().startsAt <= request.time + duration.value(24, 'h')
         && d().playerCount == 1
@@ -159,7 +129,7 @@ service cloud.firestore {
                 && getAfter(/databases/$(database)/documents/missions/$(missionId)).data.playerCount == 1)
               || (exists(/databases/$(database)/documents/missions/$(missionId))
                 && getAfter(/databases/$(database)/documents/missions/$(missionId)).data.playerCount == mission().playerCount + 1))
-          && request.time < getAfter(/databases/$(database)/documents/missions/$(missionId)).data.startsAt;
+          && request.time <= getAfter(/databases/$(database)/documents/missions/$(missionId)).data.startsAt + duration.value(5, 'm');
         function activePlayer() {
           return isOwner(uid) && resource.data.finishedAt == null
             && !resource.data.keys().hasAny(['withdrawnAt'])
@@ -174,10 +144,10 @@ service cloud.firestore {
             && d().startPeerUid != uid
             && d().startedAt == request.time
             && request.time >= mission().startsAt
-            && request.time <= mission().startsAt + duration.value(60, 's')
+            && request.time <= mission().startsAt + duration.value(5, 'm')
             && mission().playerCount >= 2
-            && resource.data.readyAt >= request.time - duration.value(45, 's')
-            && peer.readyAt >= request.time - duration.value(45, 's')
+            && resource.data.readyAt >= request.time - duration.value(90, 's')
+            && (peer.readyAt >= request.time - duration.value(90, 's') || peer.keys().hasAny(['startedAt']))
             && peer.finishedAt == null && !peer.keys().hasAny(['withdrawnAt']);
         }
         function finishHasEvidence() {
@@ -193,7 +163,6 @@ service cloud.firestore {
           || isOwner(uid)
           && resource.data.finishedAt == null
           && !resource.data.keys().hasAny(['withdrawnAt'])
-          && resource.data.state == profileState()
           && d().diff(resource.data).affectedKeys().hasOnly(['withdrawnAt'])
           && d().withdrawnAt == request.time
           || isOwner(uid)
@@ -226,6 +195,14 @@ service cloud.firestore {
           && (request.time < mission().startsAt || mission().playerCount < mission().minPlayers);
       }
       // Private bounded GPS evidence, never exposed to other runners.
+      match /finishRequests/{uid} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && d().keys().hasOnly(['finishedAt']) && d().finishedAt is timestamp
+          && getAfter(/databases/$(database)/documents/missions/$(missionId)/players/$(uid)).data.finishedAt == d().finishedAt
+          && getAfter(/databases/$(database)/documents/missions/$(missionId)/gpsPrivate/$(uid)).data.updatedAt == d().finishedAt;
+        allow update, delete: if false;
+      }
       // Full accepted route remains in the device's Room database.
       match /gpsPrivate/{uid} {
         function validPoint(p) {

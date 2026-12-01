@@ -1,0 +1,2164 @@
+{
+ "screen": {
+  "w": 393,
+  "h": 851
+ },
+ "tokens": {
+  "--bg": "#0A0B09",
+  "--surface": "#10120D",
+  "--card": "#161911",
+  "--card-elevated": "#1D2116",
+  "--line": "rgba(236,232,218,.10)",
+  "--line-strong": "rgba(236,232,218,.18)",
+  "--text": "#ECE8DA",
+  "--muted": "#8F9384",
+  "--dim": "#5E6255",
+  "--olive": "#A3B565",
+  "--olive-soft": "rgba(163,181,101,.14)",
+  "--on-olive": "#0E1306",
+  "--red": "#D12B2B",
+  "--red-text": "#F0837E",
+  "--on-red": "#FFF4F2",
+  "--scrim": "rgba(0,0,0,.62)",
+  "--radius-card": "16px",
+  "--gutter": "16px",
+  "--display": "\"Barlow Condensed\",\"Arial Narrow\",sans-serif",
+  "--body": "\"Inter\",system-ui,sans-serif"
+ },
+ "fonts": [
+  {
+   "family": "Inter",
+   "loaded": true
+  },
+  {
+   "family": "Barlow Condensed",
+   "loaded": false
+  }
+ ],
+ "media_queries": [
+  "(max-width: 480px)",
+  "(prefers-reduced-motion: reduce)"
+ ],
+ "animations": [],
+ "elements": [
+  {
+   "id": 0,
+   "depth": 0,
+   "sel": "main.phone",
+   "text": null,
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 393,
+    "h": 851
+   },
+   "style": {
+    "display": "flex",
+    "position": "relative",
+    "flex-direction": "column",
+    "background-color": "rgb(10, 11, 9)",
+    "overflow": "hidden"
+   },
+   "data": [
+    "data-screen=historico-corridas",
+    "data-component=RunHistory"
+   ]
+  },
+  {
+   "id": 1,
+   "depth": 1,
+   "sel": "header.bar",
+   "text": null,
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 393,
+    "h": 64
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "padding": "0px 16px 0px 4px"
+   }
+  },
+  {
+   "id": 2,
+   "depth": 2,
+   "sel": "button.icon-btn",
+   "text": null,
+   "rect": {
+    "x": 4,
+    "y": 8,
+    "w": 48,
+    "h": 48
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "center",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "border-radius": "24px"
+   },
+   "aria": "Voltar"
+  },
+  {
+   "id": 3,
+   "depth": 3,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 20,
+    "w": 24,
+    "h": 24
+   },
+   "style": {
+    "flex-shrink": "0",
+    "overflow": "hidden"
+   },
+   "svg": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M15 5l-7 7 7 7\"></path></svg>"
+  },
+  {
+   "id": 4,
+   "depth": 2,
+   "sel": "h1",
+   "text": "Progresso",
+   "rect": {
+    "x": 52,
+    "y": 20,
+    "w": 88.7,
+    "h": 24
+   },
+   "style": {
+    "font-size": "18px",
+    "font-weight": "600",
+    "line-height": "24px"
+   }
+  },
+  {
+   "id": 5,
+   "depth": 1,
+   "sel": "div#list.scroll",
+   "text": null,
+   "rect": {
+    "x": 0,
+    "y": 64,
+    "w": 393,
+    "h": 787
+   },
+   "style": {
+    "display": "flex",
+    "flex-direction": "column",
+    "flex-grow": "1",
+    "gap": "12px",
+    "padding": "4px 16px 120px",
+    "overflow": "hidden auto"
+   }
+  },
+  {
+   "id": 6,
+   "depth": 2,
+   "sel": "div.head",
+   "text": null,
+   "rect": {
+    "x": 20,
+    "y": 72,
+    "w": 353,
+    "h": 28
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "space-between",
+    "align-items": "center",
+    "margin": "4px 4px 0px"
+   }
+  },
+  {
+   "id": 7,
+   "depth": 3,
+   "sel": "h2",
+   "text": "Histórico de Corridas",
+   "rect": {
+    "x": 20,
+    "y": 74,
+    "w": 176.1,
+    "h": 24
+   },
+   "style": {
+    "font-size": "17px",
+    "font-weight": "700",
+    "line-height": "24px"
+   }
+  },
+  {
+   "id": 8,
+   "depth": 3,
+   "sel": "span#count.count",
+   "text": "5 corridas",
+   "rect": {
+    "x": 285.4,
+    "y": 72,
+    "w": 87.6,
+    "h": 28
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "padding": "0px 12px",
+    "color": "rgb(143, 147, 132)",
+    "background-color": "rgb(29, 33, 22)",
+    "border-radius": "14px",
+    "font-size": "13px",
+    "font-weight": "600"
+   }
+  },
+  {
+   "id": 9,
+   "depth": 2,
+   "sel": "p#hint.hint",
+   "text": "Segure uma corrida e arraste para o lado para apagar.",
+   "rect": {
+    "x": 20,
+    "y": 108,
+    "w": 353,
+    "h": 18
+   },
+   "style": {
+    "margin": "-4px 4px 4px",
+    "color": "rgb(143, 147, 132)",
+    "font-size": "13px",
+    "line-height": "18px"
+   }
+  },
+  {
+   "id": 10,
+   "depth": 2,
+   "sel": "div.row",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 142,
+    "w": 361,
+    "h": 96
+   },
+   "style": {
+    "position": "relative",
+    "flex-shrink": "0",
+    "border-radius": "16px",
+    "overflow": "hidden",
+    "transition": "height 0.2s cubic-bezier(0.4, 0, 0.2, 1), margin 0.2s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s linear"
+   },
+   "data": [
+    "data-i=0",
+    "data-kind=free",
+    "data-component=SwipeToDeleteRow"
+   ]
+  },
+  {
+   "id": 11,
+   "depth": 3,
+   "sel": "div.back",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 142,
+    "w": 361,
+    "h": 96
+   },
+   "style": {
+    "display": "flex",
+    "position": "absolute",
+    "justify-content": "flow-start",
+    "align-items": "center",
+    "padding": "0px 24px",
+    "color": "rgb(255, 244, 242)",
+    "background-color": "rgb(209, 43, 43)",
+    "opacity": "0"
+   }
+  },
+  {
+   "id": 12,
+   "depth": 4,
+   "sel": "div.tr",
+   "text": null,
+   "rect": {
+    "x": 44.2,
+    "y": 180.2,
+    "w": 19.6,
+    "h": 19.6
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "gap": "10px",
+    "opacity": "0",
+    "transform": "matrix(0.7, 0, 0, 0.7, 0, 0)"
+   }
+  },
+  {
+   "id": 13,
+   "depth": 5,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 44.2,
+    "y": 180.2,
+    "w": 19.6,
+    "h": 19.6
+   },
+   "style": {
+    "flex-shrink": "0",
+    "overflow": "hidden"
+   },
+   "svg": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6\"></path></svg>"
+  },
+  {
+   "depth": 5,
+   "sel": "span",
+   "hidden": true
+  },
+  {
+   "id": 14,
+   "depth": 3,
+   "sel": "button.run",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 142,
+    "w": 361,
+    "h": 96
+   },
+   "style": {
+    "display": "flex",
+    "position": "relative",
+    "flex-direction": "column",
+    "justify-content": "space-between",
+    "padding": "14px 16px",
+    "background-color": "rgb(22, 25, 17)",
+    "border": "1px solid rgba(236, 232, 218, 0.1)",
+    "border-radius": "16px",
+    "transform": "matrix(1, 0, 0, 1, 0, 0)",
+    "z-index": "1",
+    "transition": "transform 0.26s cubic-bezier(0.34, 1.4, 0.64, 1), box-shadow 0.16s ease-out, border-color 0.16s ease-out"
+   },
+   "aria": "Hoje, 06:12, Corrida livre, 5,02 quilômetros, 28:41, ritmo 5:43 por quilômetro. Ações: apagar corrida",
+   "data": [
+    "data-component=RunHistoryCard"
+   ]
+  },
+  {
+   "id": 15,
+   "depth": 4,
+   "sel": "div.top",
+   "text": null,
+   "rect": {
+    "x": 33,
+    "y": 157,
+    "w": 327,
+    "h": 24
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "space-between",
+    "align-items": "center"
+   }
+  },
+  {
+   "id": 16,
+   "depth": 5,
+   "sel": "span.when",
+   "text": "Hoje, 06:12",
+   "rect": {
+    "x": 33,
+    "y": 160,
+    "w": 68.8,
+    "h": 18
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "13px",
+    "line-height": "18px"
+   }
+  },
+  {
+   "id": 17,
+   "depth": 5,
+   "sel": "span.chip.free",
+   "text": "Corrida livre",
+   "rect": {
+    "x": 268.6,
+    "y": 157,
+    "w": 91.4,
+    "h": 24
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "padding": "0px 10px",
+    "color": "rgb(163, 181, 101)",
+    "background-color": "rgba(163, 181, 101, 0.14)",
+    "border-radius": "12px",
+    "font-size": "12px",
+    "font-weight": "600",
+    "line-height": "16px"
+   }
+  },
+  {
+   "id": 18,
+   "depth": 4,
+   "sel": "div.stats",
+   "text": null,
+   "rect": {
+    "x": 33,
+    "y": 184,
+    "w": 327,
+    "h": 39
+   },
+   "style": {
+    "display": "grid",
+    "align-items": "end",
+    "gap": "8px",
+    "grid-template-columns": "116.625px 97.1875px 97.1875px"
+   }
+  },
+  {
+   "id": 19,
+   "depth": 5,
+   "sel": "div.big",
+   "text": "5,02",
+   "rect": {
+    "x": 33,
+    "y": 184,
+    "w": 116.6,
+    "h": 39
+   },
+   "style": {
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "32px",
+    "font-weight": "600",
+    "line-height": "32px",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "id": 20,
+   "depth": 6,
+   "sel": "small",
+   "text": "km",
+   "rect": {
+    "x": 98.3,
+    "y": 198,
+    "w": 20,
+    "h": 17
+   },
+   "style": {
+    "margin": "0px 0px 0px 3px",
+    "color": "rgb(143, 147, 132)",
+    "font-size": "15px",
+    "font-weight": "500"
+   }
+  },
+  {
+   "id": 21,
+   "depth": 5,
+   "sel": "div.mid",
+   "text": "28:41",
+   "rect": {
+    "x": 157.6,
+    "y": 187,
+    "w": 97.2,
+    "h": 36
+   },
+   "style": {
+    "font-size": "15px",
+    "font-weight": "500",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "id": 22,
+   "depth": 6,
+   "sel": "small",
+   "text": "tempo",
+   "rect": {
+    "x": 157.6,
+    "y": 207,
+    "w": 97.2,
+    "h": 16
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "16px"
+   }
+  },
+  {
+   "id": 23,
+   "depth": 5,
+   "sel": "div.mid",
+   "text": "5:43",
+   "rect": {
+    "x": 262.8,
+    "y": 187,
+    "w": 97.2,
+    "h": 36
+   },
+   "style": {
+    "font-size": "15px",
+    "font-weight": "500",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "id": 24,
+   "depth": 6,
+   "sel": "small",
+   "text": "ritmo por km",
+   "rect": {
+    "x": 262.8,
+    "y": 207,
+    "w": 97.2,
+    "h": 16
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "16px"
+   }
+  },
+  {
+   "id": 25,
+   "depth": 2,
+   "sel": "div.row.gone",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 238,
+    "w": 361,
+    "h": 0
+   },
+   "style": {
+    "position": "relative",
+    "flex-shrink": "0",
+    "margin": "-12px 0px 0px",
+    "border-radius": "16px",
+    "opacity": "0",
+    "overflow": "hidden",
+    "transition": "height 0.2s cubic-bezier(0.4, 0, 0.2, 1), margin 0.2s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s linear"
+   },
+   "data": [
+    "data-i=1",
+    "data-kind=plan",
+    "data-component=SwipeToDeleteRow"
+   ]
+  },
+  {
+   "id": 26,
+   "depth": 3,
+   "sel": "div.back",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 238,
+    "w": 361,
+    "h": 0
+   },
+   "style": {
+    "display": "flex",
+    "position": "absolute",
+    "justify-content": "flow-start",
+    "align-items": "center",
+    "padding": "0px 24px",
+    "color": "rgb(255, 244, 242)",
+    "background-color": "rgb(209, 43, 43)",
+    "opacity": "0"
+   }
+  },
+  {
+   "id": 27,
+   "depth": 4,
+   "sel": "div.tr",
+   "text": null,
+   "rect": {
+    "x": 44.2,
+    "y": 228.2,
+    "w": 19.6,
+    "h": 19.6
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "gap": "10px",
+    "opacity": "0",
+    "transform": "matrix(0.7, 0, 0, 0.7, 0, 0)"
+   }
+  },
+  {
+   "id": 28,
+   "depth": 5,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 44.2,
+    "y": 228.2,
+    "w": 19.6,
+    "h": 19.6
+   },
+   "style": {
+    "flex-shrink": "0",
+    "overflow": "hidden"
+   },
+   "svg": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6\"></path></svg>"
+  },
+  {
+   "depth": 5,
+   "sel": "span",
+   "hidden": true
+  },
+  {
+   "id": 29,
+   "depth": 3,
+   "sel": "button.run",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 238,
+    "w": 361,
+    "h": 96
+   },
+   "style": {
+    "display": "flex",
+    "position": "relative",
+    "flex-direction": "column",
+    "justify-content": "space-between",
+    "padding": "14px 16px",
+    "background-color": "rgb(22, 25, 17)",
+    "border": "1px solid rgba(236, 232, 218, 0.1)",
+    "border-radius": "16px",
+    "transform": "matrix(1, 0, 0, 1, 0, 0)",
+    "z-index": "1",
+    "transition": "transform 0.26s cubic-bezier(0.34, 1.4, 0.64, 1), box-shadow 0.16s ease-out, border-color 0.16s ease-out"
+   },
+   "aria": "Ontem, 18:40, Treino 5k, 3,10 quilômetros, 19:05, ritmo 6:09 por quilômetro. Ações: apagar corrida",
+   "data": [
+    "data-component=RunHistoryCard"
+   ]
+  },
+  {
+   "id": 30,
+   "depth": 4,
+   "sel": "div.top",
+   "text": null,
+   "rect": {
+    "x": 33,
+    "y": 253,
+    "w": 327,
+    "h": 24
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "space-between",
+    "align-items": "center"
+   }
+  },
+  {
+   "id": 31,
+   "depth": 5,
+   "sel": "span.when",
+   "text": "Ontem, 18:40",
+   "rect": {
+    "x": 33,
+    "y": 256,
+    "w": 81.8,
+    "h": 18
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "13px",
+    "line-height": "18px"
+   }
+  },
+  {
+   "id": 32,
+   "depth": 5,
+   "sel": "span.chip.plan",
+   "text": "Treino 5k",
+   "rect": {
+    "x": 286,
+    "y": 253,
+    "w": 74,
+    "h": 24
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "padding": "0px 10px",
+    "color": "rgb(143, 147, 132)",
+    "background-color": "rgb(29, 33, 22)",
+    "border-radius": "12px",
+    "font-size": "12px",
+    "font-weight": "600",
+    "line-height": "16px"
+   }
+  },
+  {
+   "id": 33,
+   "depth": 4,
+   "sel": "div.stats",
+   "text": null,
+   "rect": {
+    "x": 33,
+    "y": 280,
+    "w": 327,
+    "h": 39
+   },
+   "style": {
+    "display": "grid",
+    "align-items": "end",
+    "gap": "8px",
+    "grid-template-columns": "116.625px 97.1875px 97.1875px"
+   }
+  },
+  {
+   "id": 34,
+   "depth": 5,
+   "sel": "div.big",
+   "text": "3,10",
+   "rect": {
+    "x": 33,
+    "y": 280,
+    "w": 116.6,
+    "h": 39
+   },
+   "style": {
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "32px",
+    "font-weight": "600",
+    "line-height": "32px",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "id": 35,
+   "depth": 6,
+   "sel": "small",
+   "text": "km",
+   "rect": {
+    "x": 98.3,
+    "y": 294,
+    "w": 20,
+    "h": 17
+   },
+   "style": {
+    "margin": "0px 0px 0px 3px",
+    "color": "rgb(143, 147, 132)",
+    "font-size": "15px",
+    "font-weight": "500"
+   }
+  },
+  {
+   "id": 36,
+   "depth": 5,
+   "sel": "div.mid",
+   "text": "19:05",
+   "rect": {
+    "x": 157.6,
+    "y": 283,
+    "w": 97.2,
+    "h": 36
+   },
+   "style": {
+    "font-size": "15px",
+    "font-weight": "500",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "id": 37,
+   "depth": 6,
+   "sel": "small",
+   "text": "tempo",
+   "rect": {
+    "x": 157.6,
+    "y": 303,
+    "w": 97.2,
+    "h": 16
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "16px"
+   }
+  },
+  {
+   "id": 38,
+   "depth": 5,
+   "sel": "div.mid",
+   "text": "6:09",
+   "rect": {
+    "x": 262.8,
+    "y": 283,
+    "w": 97.2,
+    "h": 36
+   },
+   "style": {
+    "font-size": "15px",
+    "font-weight": "500",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "id": 39,
+   "depth": 6,
+   "sel": "small",
+   "text": "ritmo por km",
+   "rect": {
+    "x": 262.8,
+    "y": 303,
+    "w": 97.2,
+    "h": 16
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "16px"
+   }
+  },
+  {
+   "id": 40,
+   "depth": 2,
+   "sel": "div.row",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 250,
+    "w": 361,
+    "h": 96
+   },
+   "style": {
+    "position": "relative",
+    "flex-shrink": "0",
+    "border-radius": "16px",
+    "overflow": "hidden",
+    "transition": "height 0.2s cubic-bezier(0.4, 0, 0.2, 1), margin 0.2s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s linear"
+   },
+   "data": [
+    "data-i=2",
+    "data-kind=free",
+    "data-component=SwipeToDeleteRow"
+   ]
+  },
+  {
+   "id": 41,
+   "depth": 3,
+   "sel": "div.back",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 250,
+    "w": 361,
+    "h": 96
+   },
+   "style": {
+    "display": "flex",
+    "position": "absolute",
+    "justify-content": "flow-start",
+    "align-items": "center",
+    "padding": "0px 24px",
+    "color": "rgb(255, 244, 242)",
+    "background-color": "rgb(209, 43, 43)",
+    "opacity": "0"
+   }
+  },
+  {
+   "id": 42,
+   "depth": 4,
+   "sel": "div.tr",
+   "text": null,
+   "rect": {
+    "x": 44.2,
+    "y": 288.2,
+    "w": 19.6,
+    "h": 19.6
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "gap": "10px",
+    "opacity": "0",
+    "transform": "matrix(0.7, 0, 0, 0.7, 0, 0)"
+   }
+  },
+  {
+   "id": 43,
+   "depth": 5,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 44.2,
+    "y": 288.2,
+    "w": 19.6,
+    "h": 19.6
+   },
+   "style": {
+    "flex-shrink": "0",
+    "overflow": "hidden"
+   },
+   "svg": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6\"></path></svg>"
+  },
+  {
+   "depth": 5,
+   "sel": "span",
+   "hidden": true
+  },
+  {
+   "id": 44,
+   "depth": 3,
+   "sel": "button.run",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 250,
+    "w": 361,
+    "h": 96
+   },
+   "style": {
+    "display": "flex",
+    "position": "relative",
+    "flex-direction": "column",
+    "justify-content": "space-between",
+    "padding": "14px 16px",
+    "background-color": "rgb(22, 25, 17)",
+    "border": "1px solid rgba(236, 232, 218, 0.1)",
+    "border-radius": "16px",
+    "transform": "matrix(1, 0, 0, 1, 0, 0)",
+    "z-index": "1",
+    "transition": "transform 0.26s cubic-bezier(0.34, 1.4, 0.64, 1), box-shadow 0.16s ease-out, border-color 0.16s ease-out"
+   },
+   "aria": "27 nov, 06:05, Corrida livre, 8,40 quilômetros, 49:12, ritmo 5:51 por quilômetro. Ações: apagar corrida",
+   "data": [
+    "data-component=RunHistoryCard"
+   ]
+  },
+  {
+   "id": 45,
+   "depth": 4,
+   "sel": "div.top",
+   "text": null,
+   "rect": {
+    "x": 33,
+    "y": 265,
+    "w": 327,
+    "h": 24
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "space-between",
+    "align-items": "center"
+   }
+  },
+  {
+   "id": 46,
+   "depth": 5,
+   "sel": "span.when",
+   "text": "27 nov, 06:05",
+   "rect": {
+    "x": 33,
+    "y": 268,
+    "w": 84.4,
+    "h": 18
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "13px",
+    "line-height": "18px"
+   }
+  },
+  {
+   "id": 47,
+   "depth": 5,
+   "sel": "span.chip.free",
+   "text": "Corrida livre",
+   "rect": {
+    "x": 268.6,
+    "y": 265,
+    "w": 91.4,
+    "h": 24
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "padding": "0px 10px",
+    "color": "rgb(163, 181, 101)",
+    "background-color": "rgba(163, 181, 101, 0.14)",
+    "border-radius": "12px",
+    "font-size": "12px",
+    "font-weight": "600",
+    "line-height": "16px"
+   }
+  },
+  {
+   "id": 48,
+   "depth": 4,
+   "sel": "div.stats",
+   "text": null,
+   "rect": {
+    "x": 33,
+    "y": 292,
+    "w": 327,
+    "h": 39
+   },
+   "style": {
+    "display": "grid",
+    "align-items": "end",
+    "gap": "8px",
+    "grid-template-columns": "116.625px 97.1875px 97.1875px"
+   }
+  },
+  {
+   "id": 49,
+   "depth": 5,
+   "sel": "div.big",
+   "text": "8,40",
+   "rect": {
+    "x": 33,
+    "y": 292,
+    "w": 116.6,
+    "h": 39
+   },
+   "style": {
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "32px",
+    "font-weight": "600",
+    "line-height": "32px",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "id": 50,
+   "depth": 6,
+   "sel": "small",
+   "text": "km",
+   "rect": {
+    "x": 98.3,
+    "y": 306,
+    "w": 20,
+    "h": 17
+   },
+   "style": {
+    "margin": "0px 0px 0px 3px",
+    "color": "rgb(143, 147, 132)",
+    "font-size": "15px",
+    "font-weight": "500"
+   }
+  },
+  {
+   "id": 51,
+   "depth": 5,
+   "sel": "div.mid",
+   "text": "49:12",
+   "rect": {
+    "x": 157.6,
+    "y": 295,
+    "w": 97.2,
+    "h": 36
+   },
+   "style": {
+    "font-size": "15px",
+    "font-weight": "500",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "id": 52,
+   "depth": 6,
+   "sel": "small",
+   "text": "tempo",
+   "rect": {
+    "x": 157.6,
+    "y": 315,
+    "w": 97.2,
+    "h": 16
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "16px"
+   }
+  },
+  {
+   "id": 53,
+   "depth": 5,
+   "sel": "div.mid",
+   "text": "5:51",
+   "rect": {
+    "x": 262.8,
+    "y": 295,
+    "w": 97.2,
+    "h": 36
+   },
+   "style": {
+    "font-size": "15px",
+    "font-weight": "500",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "id": 54,
+   "depth": 6,
+   "sel": "small",
+   "text": "ritmo por km",
+   "rect": {
+    "x": 262.8,
+    "y": 315,
+    "w": 97.2,
+    "h": 16
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "16px"
+   }
+  },
+  {
+   "id": 55,
+   "depth": 2,
+   "sel": "div.row",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 358,
+    "w": 361,
+    "h": 96
+   },
+   "style": {
+    "position": "relative",
+    "flex-shrink": "0",
+    "border-radius": "16px",
+    "overflow": "hidden",
+    "transition": "height 0.2s cubic-bezier(0.4, 0, 0.2, 1), margin 0.2s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s linear"
+   },
+   "data": [
+    "data-i=3",
+    "data-kind=plan",
+    "data-component=SwipeToDeleteRow"
+   ]
+  },
+  {
+   "id": 56,
+   "depth": 3,
+   "sel": "div.back",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 358,
+    "w": 361,
+    "h": 96
+   },
+   "style": {
+    "display": "flex",
+    "position": "absolute",
+    "justify-content": "flow-start",
+    "align-items": "center",
+    "padding": "0px 24px",
+    "color": "rgb(255, 244, 242)",
+    "background-color": "rgb(209, 43, 43)",
+    "opacity": "0"
+   }
+  },
+  {
+   "id": 57,
+   "depth": 4,
+   "sel": "div.tr",
+   "text": null,
+   "rect": {
+    "x": 44.2,
+    "y": 396.2,
+    "w": 19.6,
+    "h": 19.6
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "gap": "10px",
+    "opacity": "0",
+    "transform": "matrix(0.7, 0, 0, 0.7, 0, 0)"
+   }
+  },
+  {
+   "id": 58,
+   "depth": 5,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 44.2,
+    "y": 396.2,
+    "w": 19.6,
+    "h": 19.6
+   },
+   "style": {
+    "flex-shrink": "0",
+    "overflow": "hidden"
+   },
+   "svg": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6\"></path></svg>"
+  },
+  {
+   "depth": 5,
+   "sel": "span",
+   "hidden": true
+  },
+  {
+   "id": 59,
+   "depth": 3,
+   "sel": "button.run",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 358,
+    "w": 361,
+    "h": 96
+   },
+   "style": {
+    "display": "flex",
+    "position": "relative",
+    "flex-direction": "column",
+    "justify-content": "space-between",
+    "padding": "14px 16px",
+    "background-color": "rgb(22, 25, 17)",
+    "border": "1px solid rgba(236, 232, 218, 0.1)",
+    "border-radius": "16px",
+    "transform": "matrix(1, 0, 0, 1, 0, 0)",
+    "z-index": "1",
+    "transition": "transform 0.26s cubic-bezier(0.34, 1.4, 0.64, 1), box-shadow 0.16s ease-out, border-color 0.16s ease-out"
+   },
+   "aria": "25 nov, 19:02, Treino 10k, 6,00 quilômetros, 36:30, ritmo 6:05 por quilômetro. Ações: apagar corrida",
+   "data": [
+    "data-component=RunHistoryCard"
+   ]
+  },
+  {
+   "id": 60,
+   "depth": 4,
+   "sel": "div.top",
+   "text": null,
+   "rect": {
+    "x": 33,
+    "y": 373,
+    "w": 327,
+    "h": 24
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "space-between",
+    "align-items": "center"
+   }
+  },
+  {
+   "id": 61,
+   "depth": 5,
+   "sel": "span.when",
+   "text": "25 nov, 19:02",
+   "rect": {
+    "x": 33,
+    "y": 376,
+    "w": 82.1,
+    "h": 18
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "13px",
+    "line-height": "18px"
+   }
+  },
+  {
+   "id": 62,
+   "depth": 5,
+   "sel": "span.chip.plan",
+   "text": "Treino 10k",
+   "rect": {
+    "x": 280.5,
+    "y": 373,
+    "w": 79.5,
+    "h": 24
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "padding": "0px 10px",
+    "color": "rgb(143, 147, 132)",
+    "background-color": "rgb(29, 33, 22)",
+    "border-radius": "12px",
+    "font-size": "12px",
+    "font-weight": "600",
+    "line-height": "16px"
+   }
+  },
+  {
+   "id": 63,
+   "depth": 4,
+   "sel": "div.stats",
+   "text": null,
+   "rect": {
+    "x": 33,
+    "y": 400,
+    "w": 327,
+    "h": 39
+   },
+   "style": {
+    "display": "grid",
+    "align-items": "end",
+    "gap": "8px",
+    "grid-template-columns": "116.625px 97.1875px 97.1875px"
+   }
+  },
+  {
+   "id": 64,
+   "depth": 5,
+   "sel": "div.big",
+   "text": "6,00",
+   "rect": {
+    "x": 33,
+    "y": 400,
+    "w": 116.6,
+    "h": 39
+   },
+   "style": {
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "32px",
+    "font-weight": "600",
+    "line-height": "32px",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "id": 65,
+   "depth": 6,
+   "sel": "small",
+   "text": "km",
+   "rect": {
+    "x": 98.3,
+    "y": 414,
+    "w": 20,
+    "h": 17
+   },
+   "style": {
+    "margin": "0px 0px 0px 3px",
+    "color": "rgb(143, 147, 132)",
+    "font-size": "15px",
+    "font-weight": "500"
+   }
+  },
+  {
+   "id": 66,
+   "depth": 5,
+   "sel": "div.mid",
+   "text": "36:30",
+   "rect": {
+    "x": 157.6,
+    "y": 403,
+    "w": 97.2,
+    "h": 36
+   },
+   "style": {
+    "font-size": "15px",
+    "font-weight": "500",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "id": 67,
+   "depth": 6,
+   "sel": "small",
+   "text": "tempo",
+   "rect": {
+    "x": 157.6,
+    "y": 423,
+    "w": 97.2,
+    "h": 16
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "16px"
+   }
+  },
+  {
+   "id": 68,
+   "depth": 5,
+   "sel": "div.mid",
+   "text": "6:05",
+   "rect": {
+    "x": 262.8,
+    "y": 403,
+    "w": 97.2,
+    "h": 36
+   },
+   "style": {
+    "font-size": "15px",
+    "font-weight": "500",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "id": 69,
+   "depth": 6,
+   "sel": "small",
+   "text": "ritmo por km",
+   "rect": {
+    "x": 262.8,
+    "y": 423,
+    "w": 97.2,
+    "h": 16
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "16px"
+   }
+  },
+  {
+   "id": 70,
+   "depth": 2,
+   "sel": "div.row",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 466,
+    "w": 361,
+    "h": 96
+   },
+   "style": {
+    "position": "relative",
+    "flex-shrink": "0",
+    "border-radius": "16px",
+    "overflow": "hidden",
+    "transition": "height 0.2s cubic-bezier(0.4, 0, 0.2, 1), margin 0.2s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s linear"
+   },
+   "data": [
+    "data-i=4",
+    "data-kind=plan",
+    "data-component=SwipeToDeleteRow"
+   ]
+  },
+  {
+   "id": 71,
+   "depth": 3,
+   "sel": "div.back",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 466,
+    "w": 361,
+    "h": 96
+   },
+   "style": {
+    "display": "flex",
+    "position": "absolute",
+    "justify-content": "flow-start",
+    "align-items": "center",
+    "padding": "0px 24px",
+    "color": "rgb(255, 244, 242)",
+    "background-color": "rgb(209, 43, 43)",
+    "opacity": "0"
+   }
+  },
+  {
+   "id": 72,
+   "depth": 4,
+   "sel": "div.tr",
+   "text": null,
+   "rect": {
+    "x": 44.2,
+    "y": 504.2,
+    "w": 19.6,
+    "h": 19.6
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "gap": "10px",
+    "opacity": "0",
+    "transform": "matrix(0.7, 0, 0, 0.7, 0, 0)"
+   }
+  },
+  {
+   "id": 73,
+   "depth": 5,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 44.2,
+    "y": 504.2,
+    "w": 19.6,
+    "h": 19.6
+   },
+   "style": {
+    "flex-shrink": "0",
+    "overflow": "hidden"
+   },
+   "svg": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6\"></path></svg>"
+  },
+  {
+   "depth": 5,
+   "sel": "span",
+   "hidden": true
+  },
+  {
+   "id": 74,
+   "depth": 3,
+   "sel": "button.run",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 466,
+    "w": 361,
+    "h": 96
+   },
+   "style": {
+    "display": "flex",
+    "position": "relative",
+    "flex-direction": "column",
+    "justify-content": "space-between",
+    "padding": "14px 16px",
+    "background-color": "rgb(22, 25, 17)",
+    "border": "1px solid rgba(236, 232, 218, 0.1)",
+    "border-radius": "16px",
+    "transform": "matrix(1, 0, 0, 1, 0, 0)",
+    "z-index": "1",
+    "transition": "transform 0.26s cubic-bezier(0.34, 1.4, 0.64, 1), box-shadow 0.16s ease-out, border-color 0.16s ease-out"
+   },
+   "aria": "23 nov, 06:30, Treino 2,5k, 2,52 quilômetros, 15:44, ritmo 6:14 por quilômetro. Ações: apagar corrida",
+   "data": [
+    "data-component=RunHistoryCard"
+   ]
+  },
+  {
+   "id": 75,
+   "depth": 4,
+   "sel": "div.top",
+   "text": null,
+   "rect": {
+    "x": 33,
+    "y": 481,
+    "w": 327,
+    "h": 24
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "space-between",
+    "align-items": "center"
+   }
+  },
+  {
+   "id": 76,
+   "depth": 5,
+   "sel": "span.when",
+   "text": "23 nov, 06:30",
+   "rect": {
+    "x": 33,
+    "y": 484,
+    "w": 85.2,
+    "h": 18
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "13px",
+    "line-height": "18px"
+   }
+  },
+  {
+   "id": 77,
+   "depth": 5,
+   "sel": "span.chip.plan",
+   "text": "Treino 2,5k",
+   "rect": {
+    "x": 274.8,
+    "y": 481,
+    "w": 85.2,
+    "h": 24
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "padding": "0px 10px",
+    "color": "rgb(143, 147, 132)",
+    "background-color": "rgb(29, 33, 22)",
+    "border-radius": "12px",
+    "font-size": "12px",
+    "font-weight": "600",
+    "line-height": "16px"
+   }
+  },
+  {
+   "id": 78,
+   "depth": 4,
+   "sel": "div.stats",
+   "text": null,
+   "rect": {
+    "x": 33,
+    "y": 508,
+    "w": 327,
+    "h": 39
+   },
+   "style": {
+    "display": "grid",
+    "align-items": "end",
+    "gap": "8px",
+    "grid-template-columns": "116.625px 97.1875px 97.1875px"
+   }
+  },
+  {
+   "id": 79,
+   "depth": 5,
+   "sel": "div.big",
+   "text": "2,52",
+   "rect": {
+    "x": 33,
+    "y": 508,
+    "w": 116.6,
+    "h": 39
+   },
+   "style": {
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "32px",
+    "font-weight": "600",
+    "line-height": "32px",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "id": 80,
+   "depth": 6,
+   "sel": "small",
+   "text": "km",
+   "rect": {
+    "x": 98.3,
+    "y": 522,
+    "w": 20,
+    "h": 17
+   },
+   "style": {
+    "margin": "0px 0px 0px 3px",
+    "color": "rgb(143, 147, 132)",
+    "font-size": "15px",
+    "font-weight": "500"
+   }
+  },
+  {
+   "id": 81,
+   "depth": 5,
+   "sel": "div.mid",
+   "text": "15:44",
+   "rect": {
+    "x": 157.6,
+    "y": 511,
+    "w": 97.2,
+    "h": 36
+   },
+   "style": {
+    "font-size": "15px",
+    "font-weight": "500",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "id": 82,
+   "depth": 6,
+   "sel": "small",
+   "text": "tempo",
+   "rect": {
+    "x": 157.6,
+    "y": 531,
+    "w": 97.2,
+    "h": 16
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "16px"
+   }
+  },
+  {
+   "id": 83,
+   "depth": 5,
+   "sel": "div.mid",
+   "text": "6:14",
+   "rect": {
+    "x": 262.8,
+    "y": 511,
+    "w": 97.2,
+    "h": 36
+   },
+   "style": {
+    "font-size": "15px",
+    "font-weight": "500",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "id": 84,
+   "depth": 6,
+   "sel": "small",
+   "text": "ritmo por km",
+   "rect": {
+    "x": 262.8,
+    "y": 531,
+    "w": 97.2,
+    "h": 16
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "16px"
+   }
+  },
+  {
+   "id": 85,
+   "depth": 2,
+   "sel": "div.row",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 574,
+    "w": 361,
+    "h": 96
+   },
+   "style": {
+    "position": "relative",
+    "flex-shrink": "0",
+    "border-radius": "16px",
+    "overflow": "hidden",
+    "transition": "height 0.2s cubic-bezier(0.4, 0, 0.2, 1), margin 0.2s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s linear"
+   },
+   "data": [
+    "data-i=5",
+    "data-kind=free",
+    "data-component=SwipeToDeleteRow"
+   ]
+  },
+  {
+   "id": 86,
+   "depth": 3,
+   "sel": "div.back",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 574,
+    "w": 361,
+    "h": 96
+   },
+   "style": {
+    "display": "flex",
+    "position": "absolute",
+    "justify-content": "flow-start",
+    "align-items": "center",
+    "padding": "0px 24px",
+    "color": "rgb(255, 244, 242)",
+    "background-color": "rgb(209, 43, 43)",
+    "opacity": "0"
+   }
+  },
+  {
+   "id": 87,
+   "depth": 4,
+   "sel": "div.tr",
+   "text": null,
+   "rect": {
+    "x": 44.2,
+    "y": 612.2,
+    "w": 19.6,
+    "h": 19.6
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "gap": "10px",
+    "opacity": "0",
+    "transform": "matrix(0.7, 0, 0, 0.7, 0, 0)"
+   }
+  },
+  {
+   "id": 88,
+   "depth": 5,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 44.2,
+    "y": 612.2,
+    "w": 19.6,
+    "h": 19.6
+   },
+   "style": {
+    "flex-shrink": "0",
+    "overflow": "hidden"
+   },
+   "svg": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6\"></path></svg>"
+  },
+  {
+   "depth": 5,
+   "sel": "span",
+   "hidden": true
+  },
+  {
+   "id": 89,
+   "depth": 3,
+   "sel": "button.run",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 574,
+    "w": 361,
+    "h": 96
+   },
+   "style": {
+    "display": "flex",
+    "position": "relative",
+    "flex-direction": "column",
+    "justify-content": "space-between",
+    "padding": "14px 16px",
+    "background-color": "rgb(22, 25, 17)",
+    "border": "1px solid rgba(236, 232, 218, 0.1)",
+    "border-radius": "16px",
+    "transform": "matrix(1, 0, 0, 1, 0, 0)",
+    "z-index": "1",
+    "transition": "transform 0.26s cubic-bezier(0.34, 1.4, 0.64, 1), box-shadow 0.16s ease-out, border-color 0.16s ease-out"
+   },
+   "aria": "21 nov, 07:10, Corrida livre, 1,25 quilômetros, 08:02, ritmo 6:25 por quilômetro. Ações: apagar corrida",
+   "data": [
+    "data-component=RunHistoryCard"
+   ]
+  },
+  {
+   "id": 90,
+   "depth": 4,
+   "sel": "div.top",
+   "text": null,
+   "rect": {
+    "x": 33,
+    "y": 589,
+    "w": 327,
+    "h": 24
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "space-between",
+    "align-items": "center"
+   }
+  },
+  {
+   "id": 91,
+   "depth": 5,
+   "sel": "span.when",
+   "text": "21 nov, 07:10",
+   "rect": {
+    "x": 33,
+    "y": 592,
+    "w": 78.3,
+    "h": 18
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "13px",
+    "line-height": "18px"
+   }
+  },
+  {
+   "id": 92,
+   "depth": 5,
+   "sel": "span.chip.free",
+   "text": "Corrida livre",
+   "rect": {
+    "x": 268.6,
+    "y": 589,
+    "w": 91.4,
+    "h": 24
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "padding": "0px 10px",
+    "color": "rgb(163, 181, 101)",
+    "background-color": "rgba(163, 181, 101, 0.14)",
+    "border-radius": "12px",
+    "font-size": "12px",
+    "font-weight": "600",
+    "line-height": "16px"
+   }
+  },
+  {
+   "id": 93,
+   "depth": 4,
+   "sel": "div.stats",
+   "text": null,
+   "rect": {
+    "x": 33,
+    "y": 616,
+    "w": 327,
+    "h": 39
+   },
+   "style": {
+    "display": "grid",
+    "align-items": "end",
+    "gap": "8px",
+    "grid-template-columns": "116.625px 97.1875px 97.1875px"
+   }
+  },
+  {
+   "id": 94,
+   "depth": 5,
+   "sel": "div.big",
+   "text": "1,25",
+   "rect": {
+    "x": 33,
+    "y": 616,
+    "w": 116.6,
+    "h": 39
+   },
+   "style": {
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "32px",
+    "font-weight": "600",
+    "line-height": "32px",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "id": 95,
+   "depth": 6,
+   "sel": "small",
+   "text": "km",
+   "rect": {
+    "x": 98.3,
+    "y": 630,
+    "w": 20,
+    "h": 17
+   },
+   "style": {
+    "margin": "0px 0px 0px 3px",
+    "color": "rgb(143, 147, 132)",
+    "font-size": "15px",
+    "font-weight": "500"
+   }
+  },
+  {
+   "id": 96,
+   "depth": 5,
+   "sel": "div.mid",
+   "text": "08:02",
+   "rect": {
+    "x": 157.6,
+    "y": 619,
+    "w": 97.2,
+    "h": 36
+   },
+   "style": {
+    "font-size": "15px",
+    "font-weight": "500",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "id": 97,
+   "depth": 6,
+   "sel": "small",
+   "text": "tempo",
+   "rect": {
+    "x": 157.6,
+    "y": 639,
+    "w": 97.2,
+    "h": 16
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "16px"
+   }
+  },
+  {
+   "id": 98,
+   "depth": 5,
+   "sel": "div.mid",
+   "text": "6:25",
+   "rect": {
+    "x": 262.8,
+    "y": 619,
+    "w": 97.2,
+    "h": 36
+   },
+   "style": {
+    "font-size": "15px",
+    "font-weight": "500",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "id": 99,
+   "depth": 6,
+   "sel": "small",
+   "text": "ritmo por km",
+   "rect": {
+    "x": 262.8,
+    "y": 639,
+    "w": 97.2,
+    "h": 16
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "16px"
+   }
+  },
+  {
+   "depth": 2,
+   "sel": "p#empty.empty",
+   "hidden": true
+  },
+  {
+   "id": 100,
+   "depth": 1,
+   "sel": "div#undo.undo",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 769,
+    "w": 361,
+    "h": 66
+   },
+   "style": {
+    "display": "flex",
+    "position": "absolute",
+    "align-items": "center",
+    "gap": "8px",
+    "padding": "8px 8px 8px 16px",
+    "background-color": "rgb(29, 33, 22)",
+    "border": "1px solid rgba(236, 232, 218, 0.18)",
+    "border-radius": "16px",
+    "z-index": "4",
+    "overflow": "hidden"
+   },
+   "data": [
+    "data-component=UndoBar"
+   ]
+  },
+  {
+   "id": 101,
+   "depth": 2,
+   "sel": "div.msg",
+   "text": null,
+   "rect": {
+    "x": 33,
+    "y": 783,
+    "w": 211.8,
+    "h": 38
+   },
+   "style": {
+    "flex-grow": "1",
+    "font-size": "15px"
+   }
+  },
+  {
+   "id": 102,
+   "depth": 3,
+   "sel": "span#undo-title",
+   "text": "Corrida apagada",
+   "rect": {
+    "x": 33,
+    "y": 783,
+    "w": 118.6,
+    "h": 19
+   },
+   "style": {}
+  },
+  {
+   "id": 103,
+   "depth": 3,
+   "sel": "small#undo-note",
+   "text": "O treino voltou para o plano.",
+   "rect": {
+    "x": 33,
+    "y": 803,
+    "w": 211.8,
+    "h": 18
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "13px",
+    "line-height": "18px"
+   }
+  },
+  {
+   "id": 104,
+   "depth": 2,
+   "sel": "button#undo-btn.act",
+   "text": "Desfazer",
+   "rect": {
+    "x": 252.8,
+    "y": 778,
+    "w": 115.2,
+    "h": 48
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "gap": "6px",
+    "padding": "0px 12px",
+    "color": "rgb(163, 181, 101)",
+    "border-radius": "24px",
+    "font-size": "15px",
+    "font-weight": "600"
+   }
+  },
+  {
+   "id": 105,
+   "depth": 3,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 264.8,
+    "y": 792,
+    "w": 20,
+    "h": 20
+   },
+   "style": {
+    "flex-shrink": "0",
+    "overflow": "hidden"
+   },
+   "svg": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M9 8H4v-5M4 8a9 9 0 11-1 8\"></path></svg>"
+  },
+  {
+   "id": 106,
+   "depth": 2,
+   "sel": "div.timer",
+   "text": null,
+   "rect": {
+    "x": 17,
+    "y": 831,
+    "w": 359,
+    "h": 3
+   },
+   "style": {
+    "position": "absolute",
+    "background-color": "rgb(163, 181, 101)"
+   }
+  },
+  {
+   "depth": 1,
+   "sel": "div#dlg.dialog-bg",
+   "hidden": true
+  }
+ ],
+ "root_selector": ".phone"
+}

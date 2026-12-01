@@ -24,13 +24,15 @@ interface AccountRepository {
     suspend fun updateUf(uf: String)
 }
 
-class FirebaseAccountRepository(private val store: AccountStore) : AccountRepository {
+class FirebaseAccountRepository(private val store: AccountStore, private val application: android.content.Context) : AccountRepository {
     private val firebaseAuth = FirebaseAuth.getInstance()
     private val firestore = FirebaseFirestore.getInstance()
     private val mutableState = MutableStateFlow<AuthState>(AuthState.SignedOut)
     override val authState: StateFlow<AuthState> = mutableState.asStateFlow()
 
     suspend fun restore() {
+        runCatching { com.elite.sch.app.data.competition.CompetitionSync.pruneArchivedSessions(application) }
+            .onFailure { android.util.Log.w("AccountRepository", "Falha ao limpar arquivos antigos de competição", it) }
         val user = firebaseAuth.currentUser
         if (user == null) {
             store.save(null)
@@ -75,11 +77,25 @@ class FirebaseAccountRepository(private val store: AccountStore) : AccountReposi
         }
     }
 
-    override suspend fun signOut() { firebaseAuth.signOut(); store.save(null); mutableState.value = AuthState.SignedOut }
+    override suspend fun signOut() {
+        firebaseAuth.currentUser?.uid?.let {
+            com.elite.sch.app.data.competition.CompetitionSync.clearArchivedSessions(application, it)
+            com.elite.sch.app.data.competition.CompetitionSync.clearRejectedSession(application, it)
+        }
+        firebaseAuth.signOut(); store.save(null); mutableState.value = AuthState.SignedOut
+    }
     override suspend fun deleteAccount() = signOut()
     override suspend fun updateUf(uf: String) {
         if (uf !in BRAZIL_UFS) return
         val current = (mutableState.value as? AuthState.SignedIn)?.account ?: return
+        if (current.uf != uf) {
+            val sync = com.elite.sch.app.data.competition.CompetitionSync
+            check(!sync.belongsTo(current.uid) || sync.activeMission() == null || sync.hasConfirmedFinish()) {
+                "Conclua ou abandone sua prova antes de mudar o estado."
+            }
+            val room = com.elite.sch.app.data.competition.RoomPresencePrefs.load(sync.context)
+            check(room?.uid != current.uid) { "Saia da sala da competição antes de mudar o estado." }
+        }
         val updated = current.copy(uf = uf)
         val firebaseUser = firebaseAuth.currentUser
         if (firebaseUser != null && firebaseUser.uid == current.uid) {

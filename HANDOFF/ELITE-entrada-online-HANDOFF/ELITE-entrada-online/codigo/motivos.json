@@ -1,0 +1,369 @@
+[
+ {
+  "code": "NOT_SIGNED_IN",
+  "scope": "global",
+  "tone": "go",
+  "icon": "user",
+  "title": "Entre na sua conta",
+  "body": "Na corrida online seu resultado é guardado na sua conta e entra no ranking. Sem login não dá para registrar a prova.",
+  "facts": [],
+  "primary": [
+   "Entrar na conta",
+   "GO_SIGN_IN"
+  ],
+  "secondary": [
+   "Agora não",
+   "DISMISS"
+  ],
+  "banner": [
+   "Entre para correr online",
+   "Seu resultado entra no ranking."
+  ],
+  "src": "OnlineCompetitionRepository.joinMission: error(\"Faça login para entrar na competição online.\")"
+ },
+ {
+  "code": "STATE_MISSING",
+  "scope": "global",
+  "tone": "go",
+  "icon": "pin",
+  "title": "Escolha seu estado",
+  "body": "As salas são separadas por estado. Defina o seu no perfil para ver as salas e correr contra quem está na mesma região.",
+  "facts": [],
+  "primary": [
+   "Escolher meu estado",
+   "GO_PICK_STATE"
+  ],
+  "secondary": [
+   "Agora não",
+   "DISMISS"
+  ],
+  "banner": [
+   "Defina seu estado",
+   "Salas são separadas por estado."
+  ],
+  "src": "CompetitionDemoState.joinMission e Repository: \"Configure sua UF no perfil…\""
+ },
+ {
+  "code": "OTHER_STATE",
+  "scope": "room",
+  "tone": "closed",
+  "icon": "pin",
+  "title": "Esta sala é de outro estado",
+  "body": "Você corre nas salas do seu estado, onde o resultado vale para o ranking estadual.",
+  "facts": [
+   [
+    "Esta sala",
+    "Mato Grosso (MT)"
+   ],
+   [
+    "Seu estado",
+    "Mato Grosso do Sul (MS)"
+   ]
+  ],
+  "primary": [
+   "Ver salas do meu estado",
+   "GO_ROOMS_OWN_STATE"
+  ],
+  "secondary": [
+   "Entendi",
+   "DISMISS"
+  ],
+  "chip": null,
+  "src": "Repository.joinMission: check(mission.state == userUf) \"Esta sala pertence a outra UF.\" (só alcançável por convite ou link)"
+ },
+ {
+  "code": "WITHDRAWN",
+  "scope": "room",
+  "tone": "denied",
+  "icon": "ban",
+  "title": "Você abandonou esta prova",
+  "body": "Quem abandona uma prova em andamento não pode voltar a ela. É assim que o resultado fica justo para quem continuou.",
+  "facts": [
+   [
+    "Prova",
+    "2,5 km das 08:00"
+   ],
+   [
+    "Abandono",
+    "08:19"
+   ]
+  ],
+  "primary": [
+   "Ver outras salas",
+   "GO_NEXT_ROOMS"
+  ],
+  "secondary": [
+   "Entendi",
+   "DISMISS"
+  ],
+  "chip": [
+   "red",
+   "Você abandonou"
+  ],
+  "src": "Repository.joinMission: player.contains(\"withdrawnAt\") \"Você desistiu desta prova.\""
+ },
+ {
+  "code": "LATE_WINDOW",
+  "scope": "room",
+  "tone": "closed",
+  "icon": "clock",
+  "title": "A entrada já fechou",
+  "body": "Dá para entrar até 5 minutos depois da largada. Depois disso a sala fica só para quem já está correndo.",
+  "facts": [
+   [
+    "Largada",
+    "08:00"
+   ],
+   [
+    "Entrada até",
+    "08:05"
+   ],
+   [
+    "Agora",
+    "08:07"
+   ]
+  ],
+  "primary": [
+   "Ver próximas salas",
+   "GO_NEXT_ROOMS"
+  ],
+  "secondary": [
+   "Entendi",
+   "DISMISS"
+  ],
+  "chip": [
+   "closed",
+   "Largou há 7 min"
+  ],
+  "src": "Repository.joinMission: DEMO_LATE_JOIN_WINDOW_MS \"Janela de entrada encerrada\" (duas ocorrências)"
+ },
+ {
+  "code": "EMPTY_ROOM_EXPIRED",
+  "scope": "room",
+  "tone": "closed",
+  "icon": "users",
+  "title": "Esta sala não teve corredores",
+  "body": "O horário passou e ninguém entrou, então a prova não aconteceu. Escolha um horário mais à frente.",
+  "facts": [
+   [
+    "Horário",
+    "07:00"
+   ],
+   [
+    "Corredores",
+    "0"
+   ]
+  ],
+  "primary": [
+   "Ver próximos horários",
+   "GO_NEXT_ROOMS"
+  ],
+  "secondary": [
+   "Entendi",
+   "DISMISS"
+  ],
+  "chip": [
+   "closed",
+   "Sem corredores"
+  ],
+  "src": "Repository.joinMission: \"Esta sala passou do horário sem nenhum corredor.\""
+ },
+ {
+  "code": "RUN_IN_PROGRESS",
+  "scope": "global",
+  "tone": "wait",
+  "icon": "route",
+  "title": "Termine o treino antes",
+  "body": "Você tem um treino em andamento. Encerre ou conclua o treino para se inscrever em uma prova online.",
+  "facts": [
+   [
+    "Treino",
+    "Corrida livre, 1,8 km"
+   ]
+  ],
+  "primary": [
+   "Voltar ao treino",
+   "GO_RUN"
+  ],
+  "secondary": [
+   "Entendi",
+   "DISMISS"
+  ],
+  "banner": [
+   "Treino em andamento",
+   "Encerre para entrar numa sala."
+  ],
+  "src": "CompetitionDemoState.joinMission: check(!runState.isRunning …) \"Encerre o treino atual…\""
+ },
+ {
+  "code": "IN_OTHER_ROOM",
+  "scope": "global",
+  "tone": "wait",
+  "icon": "users",
+  "title": "Você já está em outra sala",
+  "body": "Só dá para ficar em uma sala por vez. Saia da sala atual para entrar nesta.",
+  "facts": [
+   [
+    "Sua sala",
+    "5 km das 07:30"
+   ],
+   [
+    "Largada",
+    "em 12 min"
+   ]
+  ],
+  "primary": [
+   "Ir para minha sala",
+   "GO_MY_ROOM"
+  ],
+  "secondary": [
+   "Entendi",
+   "DISMISS"
+  ],
+  "banner": [
+   "Você está em uma sala",
+   "5 km das 07:30, largada em 12 min."
+  ],
+  "src": "CompetitionDemoState.joinMission: RoomPresencePrefs \"Saia da sala atual antes…\""
+ },
+ {
+  "code": "OTHER_RACE_OPEN",
+  "scope": "global",
+  "tone": "wait",
+  "icon": "flag",
+  "title": "Você tem uma prova aberta",
+  "body": "Conclua ou abandone a prova atual antes de se inscrever em outra.",
+  "facts": [
+   [
+    "Sua prova",
+    "5 km das 07:30"
+   ],
+   [
+    "Situação",
+    "Em andamento"
+   ]
+  ],
+  "primary": [
+   "Voltar à minha prova",
+   "GO_MY_RACE"
+  ],
+  "secondary": [
+   "Entendi",
+   "DISMISS"
+  ],
+  "banner": [
+   "Prova de 5 km aberta",
+   "Conclua ou abandone para trocar."
+  ],
+  "src": "CompetitionDemoState.joinMission: check(!sync.belongsTo… ) \"Conclua ou abandone a prova atual…\""
+ },
+ {
+  "code": "OTHER_DEVICE",
+  "scope": "race",
+  "tone": "wait",
+  "icon": "phone",
+  "title": "Prova aberta em outro aparelho",
+  "body": "Esta prova já foi iniciada com a sua conta em outro aparelho. Continue por lá, ou conclua a prova nele antes de usar este.",
+  "facts": [],
+  "primary": [
+   "Entendi",
+   "DISMISS"
+  ],
+  "secondary": null,
+  "src": "Repository (início da sessão, linha ~474): check(existing == sessionId) \"Esta prova ja foi iniciada em outro aparelho.\" Aparece na largada, não ao entrar."
+ },
+ {
+  "code": "ROOM_FULL",
+  "scope": "room",
+  "tone": "closed",
+  "icon": "users",
+  "title": "Sala lotada",
+  "body": "Esta sala chegou ao limite de corredores. Escolha outro horário.",
+  "facts": [
+   [
+    "Vagas",
+    "0"
+   ]
+  ],
+  "primary": [
+   "Ver outros horários",
+   "GO_NEXT_ROOMS"
+  ],
+  "secondary": [
+   "Entendi",
+   "DISMISS"
+  ],
+  "chip": [
+   "closed",
+   "Lotada"
+  ],
+  "src": "Repository.joinMission: currentCount >= maxPlayers \"Esta missão atingiu o limite…\" (hoje maxPlayers é Int.MAX, quase inalcançável)"
+ },
+ {
+  "code": "MISSION_INVALID",
+  "scope": "room",
+  "tone": "wait",
+  "icon": "warn",
+  "title": "Sala indisponível",
+  "body": "Esta sala está com um problema e não pode ser aberta agora. Atualize a lista e tente de novo.",
+  "facts": [],
+  "primary": [
+   "Atualizar lista",
+   "REFRESH"
+  ],
+  "secondary": [
+   "Entendi",
+   "DISMISS"
+  ],
+  "chip": [
+   "closed",
+   "Indisponível"
+  ],
+  "src": "Repository: \"A missão está sem horário válido.\" e \"Distância da missão inválida.\""
+ },
+ {
+  "code": "OFFLINE",
+  "scope": "global",
+  "tone": "wait",
+  "icon": "wifioff",
+  "title": "Sem conexão",
+  "body": "Precisamos confirmar sua vaga no servidor. Conecte-se à internet e tente de novo.",
+  "facts": [],
+  "primary": [
+   "Tentar de novo",
+   "RETRY"
+  ],
+  "secondary": [
+   "Entendi",
+   "DISMISS"
+  ],
+  "banner": [
+   "Sem conexão",
+   "Mostrando as últimas salas salvas."
+  ],
+  "src": "FirebaseFirestoreException UNAVAILABLE / DEADLINE_EXCEEDED, ou sem rede (ConnectivityManager)"
+ },
+ {
+  "code": "PERMISSION_DENIED",
+  "scope": "global",
+  "tone": "wait",
+  "icon": "shield",
+  "title": "Não conseguimos confirmar sua vaga",
+  "body": "O servidor recusou o pedido. Isso pode acontecer se a sessão expirou ou se o app está desatualizado. Tente de novo e, se continuar, entre na conta outra vez.",
+  "facts": [
+   [
+    "Código",
+    "JOIN_DENIED"
+   ]
+  ],
+  "primary": [
+   "Tentar de novo",
+   "RETRY"
+  ],
+  "secondary": [
+   "Entendi",
+   "DISMISS"
+  ],
+  "src": "FirebaseFirestoreException PERMISSION_DENIED (regras) ou qualquer exceção não mapeada (fallback)"
+ }
+]

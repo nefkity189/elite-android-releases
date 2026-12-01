@@ -1,5 +1,8 @@
 package com.elite.sch.app.ui.screens.plan
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -99,6 +102,7 @@ fun ManagePlanMenuDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -167,7 +171,7 @@ private fun ManagePlanOption(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(70.dp)
+            .heightIn(min = 70.dp)
             .clip(shape)
             .background(Card)
             .border(1.dp, borderColor, shape)
@@ -217,7 +221,7 @@ fun DateChangeDialogSection(
     var selectedEndDate by remember(planEndDate) { mutableStateOf(planEndDate) }
     var showEndDatePicker by remember { mutableStateOf(false) }
 
-    val previewState = remember(selectedEndDate, activePlan) {
+    val previewState = remember(selectedEndDate, activePlan, currentDate, frequenciaExercicio) {
         onPreviewRegeneration(selectedEndDate)
     }
     val previewResult = previewState.getOrNull()
@@ -240,7 +244,7 @@ fun DateChangeDialogSection(
     }
 
     EliteDialog(
-        title = "Alterar Data Final",
+        title = "Alterar data final",
         onDismiss = onDismiss,
         content = {
             Column(
@@ -253,12 +257,11 @@ fun DateChangeDialogSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column {
                         Text("Nova data final", style = MaterialTheme.typography.labelMedium)
                         Text(
                             text = selectedEndDate.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")),
@@ -272,7 +275,7 @@ fun DateChangeDialogSection(
                         text = "Escolher data",
                         onClick = { showEndDatePicker = true },
                         variant = EliteButtonVariant.Secondary,
-                        modifier = Modifier.testTag("btn_escolher_data_final")
+                        modifier = Modifier.fillMaxWidth().testTag("btn_escolher_data_final")
                     )
                 }
 
@@ -329,9 +332,11 @@ fun DateChangeDialogSection(
         },
         confirmLabel = "Confirmar alteração",
         onConfirm = {
+            if (previewResult == null || selectedEndDate == planEndDate) return@EliteDialog
             onDismiss()
             onApplyRegeneration(selectedEndDate)
         },
+        confirmEnabled = previewResult != null && selectedEndDate != planEndDate,
         confirmTestTag = "btn_confirm_regeneration",
         dismissLabel = "Cancelar",
         dismissTestTag = null
@@ -345,12 +350,12 @@ fun ExitToHubDialog(
 ) {
     EliteDialog(
         title = "Trocar de plano",
-        text = "Você será redirecionado ao hub e terá que escolher uma nova modalidade. O plano atual será mantido em segundo plano.",
+        text = "Escolha outra modalidade. Seu plano atual e suas atividades ficam salvos para você retomar depois.",
         onDismiss = onDismiss,
-        confirmLabel = "Voltar ao hub",
+        confirmLabel = "Escolher modalidade",
         onConfirm = onConfirm,
         confirmTestTag = "btn_confirm_exit_to_hub",
-        dismissLabel = "_continuar editando",
+        dismissLabel = "Manter meu plano",
         destructive = false
     )
 }

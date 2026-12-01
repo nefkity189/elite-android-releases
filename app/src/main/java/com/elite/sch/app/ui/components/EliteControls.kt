@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -120,7 +121,7 @@ fun EliteButton(
 
     Box(
         modifier = modifier
-            .height(54.dp)
+            .heightIn(min = 54.dp)
             .clip(EliteShape.pill)
             .then(if (background != null) Modifier.background(background) else Modifier)
             .then(if (border != null) Modifier.border(border, EliteShape.pill) else Modifier)
@@ -138,7 +139,7 @@ fun EliteButton(
                     onClick()
                 }
             )
-            .padding(horizontal = 24.dp, vertical = 0.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -160,8 +161,7 @@ fun EliteButton(
                 text = text,
                 style = MaterialTheme.typography.titleMedium,
                 color = contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
             if (trailingIcon != null && !loading) {
                 Spacer(Modifier.width(8.dp))

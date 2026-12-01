@@ -10,6 +10,13 @@ import com.elite.sch.app.receiver.LargadaAlarmReceiver
 
 /** Agenda o alarme de 1 minuto antes da largada e a tentativa de iniciar o serviço de presença. */
 object LargadaAlarmScheduler {
+    fun canSchedule(context: Context): Boolean {
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        return android.os.Build.VERSION.SDK_INT < 31 || manager.canScheduleExactAlarms()
+    }
+
+    fun triggerElapsedMs(startServerMs: Long, serverNowMs: Long, elapsedNowMs: Long, leadMs: Long): Long? =
+        (startServerMs-serverNowMs-leadMs).takeIf { it > 0 }?.let { elapsedNowMs+it }
     const val ACTION_LARGADA = "com.elite.sch.app.action.LARGADA_ALARM"
     const val ACTION_PRESENCE = "com.elite.sch.app.action.PRESENCE_START"
     const val EXTRA_MISSION_ID = "ROOM_MISSION_ID"
@@ -57,15 +64,16 @@ object LargadaAlarmScheduler {
         val alarmManager = app.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val wallNow = System.currentTimeMillis()
 
-        val beep = triggerWallMs(room.startWallMs, wallNow, ALARM_LEAD_MS)
+        val serverNow = ServerTimeSync.nowSync()
+        val startServer = if (room.startsAtServerMs > 0 && serverNow > 0) room.startsAtServerMs else room.startWallMs
+        val clockNow = if (room.startsAtServerMs > 0 && serverNow > 0) serverNow else wallNow
+        val elapsedNow = android.os.SystemClock.elapsedRealtime()
+        val beep = triggerElapsedMs(startServer, clockNow, elapsedNow, ALARM_LEAD_MS)
         val beepIntent = receiverIntent(app, ACTION_LARGADA, room.missionId, REQ_LARGADA)
         if (beep != null && !room.alarmPlayed) {
             try {
-                // setAlarmClock não exige permissão, é isento de Doze e dispara com o app fechado.
-                alarmManager.setAlarmClock(
-                    AlarmManager.AlarmClockInfo(beep, openRoomPendingIntent(app, room.missionId, REQ_SHOW)),
-                    beepIntent
-                )
+                if (canSchedule(app)) alarmManager.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, beep, beepIntent)
+                else alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, beep, beepIntent)
             } catch (e: Exception) {
                 Log.w("LargadaAlarm", "Não foi possível agendar o alarme de largada", e)
             }
@@ -73,12 +81,12 @@ object LargadaAlarmScheduler {
             alarmManager.cancel(beepIntent)
         }
 
-        val presence = triggerWallMs(room.startWallMs, wallNow, PRESENCE_SERVICE_LEAD_MS)
+        val presence = triggerElapsedMs(startServer, clockNow, elapsedNow, PRESENCE_SERVICE_LEAD_MS)
         val presenceIntent = receiverIntent(app, ACTION_PRESENCE, room.missionId, REQ_PRESENCE)
         if (presence != null) {
             try {
                 // Tentativa extra, sem exigir permissão de alarme exato: o serviço também sobe ao abrir o app.
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, presence, presenceIntent)
+                alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, presence, presenceIntent)
             } catch (e: Exception) {
                 Log.w("LargadaAlarm", "Não foi possível agendar o início da presença", e)
             }

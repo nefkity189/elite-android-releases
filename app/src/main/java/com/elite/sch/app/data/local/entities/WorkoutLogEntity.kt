@@ -25,5 +25,7 @@ data class WorkoutLogEntity(
     val gpsRejVelocidade: Int = 0,
     val gpsRejDeslocamento: Int = 0,
     val gpsRejInicio: Int = 0,
-    val gpsMaiorIntervaloMs: Long = 0L
+    val gpsMaiorIntervaloMs: Long = 0L,
+    val sessionStartMillis: Long? = null,
+    val sessionEndMillis: Long? = null
 )

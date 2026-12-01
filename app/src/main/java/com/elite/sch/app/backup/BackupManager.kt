@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.ClipData
 import androidx.core.content.FileProvider
 import android.util.Log
+import android.util.AtomicFile
 import androidx.room.withTransaction
 import com.elite.sch.app.data.local.BaseAppDatabase
 import com.elite.sch.app.data.local.DatabaseProvider
@@ -76,9 +77,7 @@ class BackupManager(private val context: Context) {
 
                 // Também grava no filesDir interno para shareBackupFile() funcionar
                 val internalFile = File(context.filesDir, BACKUP_FILE_NAME)
-                FileOutputStream(internalFile).use { output ->
-                    output.write(jsonObject.toString(2).toByteArray())
-                }
+                writeAtomic(internalFile, jsonObject.toString(2))
 
                 Log.d(TAG, "Backup salvo em: ${destinationFile.absolutePath}")
                 Log.d(TAG, "Backup também salvo internamente em: ${internalFile.absolutePath}")
@@ -113,7 +112,9 @@ class BackupManager(private val context: Context) {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(shareIntent, "Compartilhar backup"))
+            context.startActivity(Intent.createChooser(shareIntent, "Compartilhar backup").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
             true
         } catch (e: Exception) {
             Log.e(TAG, "Erro ao compartilhar backup", e)
@@ -131,6 +132,12 @@ class BackupManager(private val context: Context) {
                 val jsonObject = JSONObject(jsonString)
                 val appBackup = parseBackup(jsonObject)
 
+                require(appBackup.modalities.isNotEmpty() &&
+                    appBackup.modalities.map { it.modality }.distinct().size == appBackup.modalities.size &&
+                    appBackup.modalities.all { it.modality in modalities }) {
+                    "Backup inválido: modalidades ausentes, desconhecidas ou repetidas."
+                }
+
                 // Valida versão do backup
                 if (!isVersionCompatible(appBackup.version)) {
                     throw IllegalArgumentException(
@@ -139,6 +146,11 @@ class BackupManager(private val context: Context) {
                     )
                 }
 
+                check(!com.elite.sch.app.service.RunTrackingService.runState.value.isRunning &&
+                    !com.elite.sch.app.service.RunTrackingService.runState.value.isPaused) {
+                    "Finalize a corrida antes de restaurar um backup."
+                }
+                writeBackupToFile(exportAllModalities())
                 restoreAllModalities(appBackup)
                 callback(Result.success(Unit))
             } catch (e: Exception) {
@@ -164,7 +176,9 @@ class BackupManager(private val context: Context) {
             version = BACKUP_VERSION,
             exportedAt = System.currentTimeMillis(),
             appVersion = getAppVersion(),
-            modalities = modalityBackups
+            modalities = modalityBackups,
+            coachSettings = context.getSharedPreferences("coach_settings", Context.MODE_PRIVATE).all.filterValues { it is Boolean || it is Int || it is String }.mapValues { it.value!! },
+            healthSettings = context.getSharedPreferences("health_settings", Context.MODE_PRIVATE).all.filter { (key, value) -> validHealthBackupSetting(key, value) }.mapValues { it.value!! }
         )
     }
 
@@ -220,6 +234,28 @@ class BackupManager(private val context: Context) {
                 ReminderScheduler.cancelReminder(context, modalityBackup.modality)
             }
         }
+        appBackup.coachSettings?.let { settings ->
+            val editor = context.getSharedPreferences("coach_settings", Context.MODE_PRIVATE).edit().clear()
+            settings.forEach { (key, value) ->
+                when (value) {
+                    is Boolean -> editor.putBoolean(key, value)
+                    is Int -> editor.putInt(key, value)
+                    is String -> editor.putString(key, value)
+                }
+            }
+            check(editor.commit()) { "Não foi possível restaurar as preferências do coach." }
+        }
+        appBackup.healthSettings?.let { settings ->
+            val editor = context.getSharedPreferences("health_settings", Context.MODE_PRIVATE).edit()
+            settings.forEach { (key, value) ->
+                when (value) {
+                    is Boolean -> editor.putBoolean(key, value)
+                    is Int -> editor.putInt(key, value)
+                }
+            }
+            check(editor.commit()) { "Falha ao restaurar preferências de saúde." }
+        }
+
     }
 
     /**
@@ -259,6 +295,18 @@ class BackupManager(private val context: Context) {
      *                    Se fornecido, o backup também é gravado no filesDir interno
      *                    para que o compartilhamento funcione.
      */
+    private fun writeAtomic(file: File, json: String) {
+        val atomic = AtomicFile(file)
+        val output = atomic.startWrite()
+        try {
+            output.write(json.toByteArray(Charsets.UTF_8))
+            atomic.finishWrite(output)
+        } catch (error: Exception) {
+            atomic.failWrite(output)
+            throw error
+        }
+    }
+
     private fun writeBackupToFile(appBackup: AppBackup, destination: File? = null): File {
         val jsonObject = appBackup.toJson()
         val dir = destination ?: context.filesDir
@@ -267,17 +315,13 @@ class BackupManager(private val context: Context) {
         }
         val file = File(dir, BACKUP_FILE_NAME)
 
-        FileOutputStream(file).use { output ->
-            output.write(jsonObject.toString(2).toByteArray())
-        }
+        writeAtomic(file, jsonObject.toString(2))
 
         // Se um destino externo foi fornecido, também grava no filesDir interno
         // para que shareBackupFile() encontre o arquivo
         if (destination != null) {
             val internalFile = File(context.filesDir, BACKUP_FILE_NAME)
-            FileOutputStream(internalFile).use { output ->
-                output.write(jsonObject.toString(2).toByteArray())
-            }
+            writeAtomic(internalFile, jsonObject.toString(2))
             Log.d(TAG, "Backup também salvo internamente em: ${internalFile.absolutePath}")
         }
 
@@ -305,7 +349,27 @@ class BackupManager(private val context: Context) {
             version = version,
             exportedAt = exportedAt,
             appVersion = appVersion,
-            modalities = modalityBackups
+            modalities = modalityBackups,
+            healthSettings = jsonObject.optJSONObject("healthSettings")?.let { settings ->
+                settings.keys().asSequence().mapNotNull { key ->
+                    val value = settings.opt(key)
+                    if (validHealthBackupSetting(key, value) && value != null) key to value else null
+                }.toMap()
+            },
+            coachSettings = jsonObject.optJSONObject("coachSettings")?.let { settings ->
+                settings.keys().asSequence().mapNotNull { key ->
+                    val value = settings.opt(key)
+                    val valid = when (key) {
+                        "enabled", "distance", "pace", "gps", "cheer", "steps", "progress" -> value is Boolean
+                        "interval" -> value is Int && value in listOf(0, 500, 1000, 2000)
+                        "targetPace" -> value is Int && value in 180..900
+                        "speechRate" -> value is Int && value in 0..2
+                        "voice" -> value is String && value.length <= 512
+                        else -> false
+                    }
+                    if (valid && value != null) key to value else null
+                }.toMap()
+            }
         )
     }
 
@@ -442,6 +506,8 @@ class BackupManager(private val context: Context) {
             ritmoMedioSegundos = json.optDouble("ritmoMedioSegundos").takeIf { it > 0 },
             esforcoPercebido = json.optInt("esforcoPercebido", 5),
             finalizadoEm = json.optLong("finalizadoEm", System.currentTimeMillis()),
+            sessionStartMillis = json.optLong("sessionStartMillis", 0).takeIf { it > 0 },
+            sessionEndMillis = json.optLong("sessionEndMillis", 0).takeIf { it > 0 },
             anotacoes = json.optString("anotacoes", "").nullIfEmpty(),
             gpsRecebidas = json.optInt("gpsRecebidas", 0),
             gpsAceitas = json.optInt("gpsAceitas", 0),
@@ -471,7 +537,9 @@ class BackupManager(private val context: Context) {
             latitude = json.optDouble("latitude", 0.0),
             longitude = json.optDouble("longitude", 0.0),
             accuracy = json.optDouble("accuracy", 0.0).toFloat(),
-            timestampMillis = json.optLong("timestampMillis", System.currentTimeMillis())
+            timestampMillis = json.optLong("timestampMillis", System.currentTimeMillis()),
+            // Backups antigos não têm "altitude": fica null (corrida sem elevação).
+            altitude = if (json.has("altitude") && !json.isNull("altitude")) json.optDouble("altitude").takeIf { it.isFinite() } else null
         )
     }
 
@@ -619,6 +687,8 @@ private fun AppBackup.toJson(): JSONObject {
     json.put("version", version)
     json.put("exportedAt", exportedAt)
     json.put("appVersion", appVersion)
+    coachSettings?.let { json.put("coachSettings", JSONObject(it)) }
+    healthSettings?.let { json.put("healthSettings", JSONObject(it)) }
 
     val modalitiesArray = JSONArray()
     for (modality in modalities) {
@@ -726,6 +796,8 @@ private fun WorkoutLogEntity.toJson(): JSONObject {
         ritmoMedioSegundos?.let { put("ritmoMedioSegundos", it) }
         put("esforcoPercebido", esforcoPercebido)
         put("finalizadoEm", finalizadoEm)
+        put("sessionStartMillis", sessionStartMillis)
+        put("sessionEndMillis", sessionEndMillis)
         anotacoes?.let { put("anotacoes", it) }
         put("gpsRecebidas", gpsRecebidas)
         put("gpsAceitas", gpsAceitas)
@@ -746,6 +818,7 @@ private fun RoutePointEntity.toJson(): JSONObject {
         put("longitude", longitude)
         put("accuracy", accuracy)
         put("timestampMillis", timestampMillis)
+        altitude?.let { put("altitude", it) }
     }
 }
 
@@ -800,4 +873,10 @@ private fun ActiveRunEntity.toJson(): JSONObject {
         put("lastUpdatedMillis", lastUpdatedMillis)
         put("modality", modality)
     }
+}
+
+internal fun validHealthBackupSetting(key: String, value: Any?): Boolean = when {
+    key == "maxHeartRate" -> value is Int && value in 140..220
+    key == "saveWorkouts" -> value is Boolean
+    else -> false
 }

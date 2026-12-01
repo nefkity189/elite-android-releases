@@ -1,4 +1,8 @@
-﻿# ELITE — Bíblia do projeto e guia de manutenção
+> Estado atual: [ranking, função publicada e narração — 27/11/2026](./RANKING_NARRACAO_2026-11-27.md). Este complemento atualiza a situação histórica abaixo.
+
+# ELITE — Bíblia do projeto e guia de manutenção
+
+> Revisão das missões online: [auditoria de 27/11/2026](./AUDITORIA_MISSOES_2026-11-27.md), com plano Blaze, regras publicadas e correções de inatividade/retomada. As versões e o estado Spark descritos abaixo são históricos.
 
 **Atualizado em:** 22/11/2026  
 **Projeto Firebase:** `aisler-runner`  

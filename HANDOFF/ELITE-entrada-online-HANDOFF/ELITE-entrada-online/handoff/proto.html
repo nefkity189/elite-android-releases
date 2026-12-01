@@ -1,0 +1,141 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Entrada na corrida online</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0A0B09; --surface:#10120D; --card:#161911; --card-elevated:#1D2116; --field:#0D0F0A;
+  --line:rgba(236,232,218,.10); --line-strong:rgba(236,232,218,.18);
+  --text:#ECE8DA; --muted:#8F9384; --dim:#5E6255;
+  --olive:#A3B565; --olive-dark:#5D6B34; --olive-soft:rgba(163,181,101,.14); --on-olive:#0E1306;
+  --red:#D12B2B; --red-soft:rgba(209,43,43,.15); --red-text:#F0837E;
+  --amber:#E0A93A; --amber-soft:rgba(224,169,58,.14);
+  --scrim:rgba(0,0,0,.62);
+  --radius-card:16px; --radius-sheet:24px; --gutter:16px;
+  --display:"Barlow Condensed","Arial Narrow",sans-serif; --body:"Inter",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{background:#050604;color:var(--text);font-family:var(--body);font-size:14px;line-height:20px}
+body{padding:16px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:inherit}
+button:focus-visible{outline:2px solid var(--olive);outline-offset:2px}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.phone{position:relative;width:393px;height:851px;margin:0 auto;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;border-radius:28px;border:1px solid var(--line)}
+@media (max-width:480px){body{padding:0}.phone{width:100%;height:100dvh;border-radius:0;border:0}}
+
+.bar{display:flex;align-items:center;height:64px;padding:0 16px 0 4px;flex:none}
+.bar h1{font-size:18px;line-height:24px;font-weight:600}
+.icon-btn{width:48px;height:48px;border-radius:24px;display:flex;align-items:center;justify-content:center;flex:none}
+.scroll{flex:1;min-height:0;overflow-y:auto;padding:4px var(--gutter) 24px;display:flex;flex-direction:column;gap:16px}
+
+.segments{display:flex;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px;gap:4px;flex:none;margin:0 var(--gutter)}
+.segments [role=radio]{flex:1;min-height:48px;border-radius:12px;font-weight:600;font-size:15px;color:var(--muted);display:flex;align-items:center;justify-content:center;text-align:center}
+.segments [aria-checked=true]{background:var(--olive-soft);color:var(--olive);box-shadow:inset 0 0 0 1px rgba(163,181,101,.35)}
+
+.heading{display:flex;align-items:baseline;justify-content:space-between;margin:4px 4px 0}
+.heading h2{font-size:14px;line-height:20px;font-weight:600;color:var(--muted)}
+.heading span{font-size:13px;line-height:18px;color:var(--dim);font-variant-numeric:tabular-nums}
+
+.notice{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:12px 8px 12px 16px;border-radius:var(--radius-card);background:var(--tone-soft);border:1px solid var(--tone-line)}
+.notice .ni{width:40px;height:40px;border-radius:20px;background:var(--tone-soft2);color:var(--tone);display:flex;align-items:center;justify-content:center;flex:none}
+.notice .ni svg{width:22px;height:22px}
+.notice .nt{flex:1;min-width:0}
+.notice .t{font-size:15px;line-height:20px;font-weight:600}
+.notice .d{font-size:13px;line-height:18px;color:var(--muted);margin-top:2px}
+.notice .go{color:var(--dim);width:48px;height:48px;display:flex;align-items:center;justify-content:center}
+
+.tone-go{--tone:var(--olive);--tone-soft:var(--olive-soft);--tone-soft2:rgba(163,181,101,.18);--tone-line:rgba(163,181,101,.25)}
+.tone-wait{--tone:var(--amber);--tone-soft:var(--amber-soft);--tone-soft2:rgba(224,169,58,.20);--tone-line:rgba(224,169,58,.28)}
+.tone-closed{--tone:var(--muted);--tone-soft:var(--card);--tone-soft2:var(--card-elevated);--tone-line:var(--line)}
+.tone-denied{--tone:var(--red-text);--tone-soft:var(--red-soft);--tone-soft2:rgba(209,43,43,.22);--tone-line:rgba(209,43,43,.30)}
+
+.list{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-card);overflow:hidden}
+.mission{display:flex;align-items:center;gap:14px;min-height:84px;padding:14px 8px 14px 16px;width:100%}
+.mission+.mission{border-top:1px solid var(--line)}
+.mission .time{font-family:var(--display);font-size:30px;line-height:34px;font-weight:600;width:68px;font-variant-numeric:tabular-nums}
+.mission .mid{flex:1;min-width:0}
+.mission .who{font-size:15px;line-height:20px;font-weight:500;margin-bottom:6px}
+.mission.locked .who{color:var(--muted)}
+.mission .end{display:flex;align-items:center;gap:0;flex:none}
+.mission .go{width:40px;height:48px;display:flex;align-items:center;justify-content:center;color:var(--dim)}
+.mission .go svg{width:20px;height:20px}
+.mission.locked .time{color:var(--muted)}
+
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 12px;border-radius:14px;font-size:13px;line-height:18px;font-weight:600;white-space:nowrap}
+.chip.ok{background:var(--olive-soft);color:var(--olive)}
+.chip.closed{background:var(--card-elevated);color:var(--muted)}
+.chip.red{background:var(--red-soft);color:var(--red-text)}
+
+/* sheet */
+.sheet-bg{position:absolute;inset:0;background:var(--scrim);display:flex;align-items:flex-end;z-index:5;animation:fade 200ms ease-out}
+.sheet{position:relative;width:100%;background:var(--surface);border-radius:var(--radius-sheet) var(--radius-sheet) 0 0;border-top:1px solid var(--line-strong);display:flex;flex-direction:column;animation:rise 300ms cubic-bezier(.2,.8,.2,1);max-height:720px}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--line-strong);margin:8px auto 0;flex:none}
+.sheet-top{position:absolute;top:8px;right:8px;z-index:1}
+.sheet-body{overflow-y:auto;padding:24px 20px 8px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px}
+.hero-ico{width:64px;height:64px;border-radius:32px;background:var(--tone-soft2);color:var(--tone);display:flex;align-items:center;justify-content:center;animation:pop 360ms 120ms cubic-bezier(.2,.9,.3,1.3) backwards}
+.hero-ico svg{width:30px;height:30px}
+#sheet-title:focus{outline:none}
+.sheet h2{font-family:var(--display);font-size:28px;line-height:32px;font-weight:600;max-width:340px}
+.sheet .why{color:var(--muted);font-size:15px;line-height:22px;max-width:320px}
+.facts{width:100%;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-card);text-align:left;margin-top:4px}
+.fact{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:48px;padding:10px 16px}
+.fact+.fact{border-top:1px solid var(--line)}
+.fact .k{font-size:13px;line-height:18px;color:var(--muted)}
+.fact .v{font-size:15px;line-height:20px;font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+.actions{display:flex;flex-direction:column;gap:8px;padding:12px 16px 16px;flex:none}
+.btn{min-height:56px;border-radius:28px;width:100%;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:16px;line-height:22px;text-align:center;transition:transform 90ms ease-out}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--olive);color:var(--on-olive)}
+.btn.text{min-height:48px;color:var(--muted);font-size:15px;font-weight:500}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes rise{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+/* ajuda de render: html.still congela no quadro final (usado só pelas capturas) */
+.still *{animation:none!important}
+@media (prefers-reduced-motion:reduce){.sheet-bg,.sheet,.hero-ico{animation:none}.btn{transition:none}}
+</style></head><body><main class="phone" data-screen="missoes-online" data-component="CompetitionHub">
+<header class="bar"><button class="icon-btn" aria-label="Voltar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1>Corrida online</h1></header>
+<div class="segments" id="dist" role="radiogroup" aria-label="Distância"><button role="radio" aria-checked="true">2,5 km</button><button role="radio" aria-checked="false">5 km</button><button role="radio" aria-checked="false">10 km</button></div>
+<div class="scroll">
+  <div class="heading"><h2>Missões de hoje</h2><span>02:00 a 21:00</span></div>
+  <div class="slot" data-notice="NOT_SIGNED_IN" hidden><button class="notice tone-go" data-component="BlockNotice" data-reason="NOT_SIGNED_IN" id="notice"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></span><span class="nt"><div class="t">Entre para correr online</div><div class="d">Seu resultado entra no ranking.</div></span><span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span></button></div><div class="slot" data-notice="STATE_MISSING" hidden><button class="notice tone-go" data-component="BlockNotice" data-reason="STATE_MISSING" id="notice"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.500-6-10a6 6 0 0112 0c0 4.500-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg></span><span class="nt"><div class="t">Defina seu estado</div><div class="d">Salas são separadas por estado.</div></span><span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span></button></div><div class="slot" data-notice="RUN_IN_PROGRESS" hidden><button class="notice tone-wait" data-component="BlockNotice" data-reason="RUN_IN_PROGRESS" id="notice"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a3 3 0 000-6h-4a3 3 0 010-6h6"/></svg></span><span class="nt"><div class="t">Treino em andamento</div><div class="d">Encerre para entrar numa sala.</div></span><span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span></button></div><div class="slot" data-notice="IN_OTHER_ROOM" hidden><button class="notice tone-wait" data-component="BlockNotice" data-reason="IN_OTHER_ROOM" id="notice"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c.5-3.500 3-5 6-5s5.500 1.500 6 5"/><circle cx="17" cy="9" r="2.500"/><path d="M16 15c3 0 4.500 1.500 5 4"/></svg></span><span class="nt"><div class="t">Você está em uma sala</div><div class="d">5 km das 07:30, largada em 12 min.</div></span><span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span></button></div><div class="slot" data-notice="OTHER_RACE_OPEN" hidden><button class="notice tone-wait" data-component="BlockNotice" data-reason="OTHER_RACE_OPEN" id="notice"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 5h11l-2 4 2 4H6"/></svg></span><span class="nt"><div class="t">Prova de 5 km aberta</div><div class="d">Conclua ou abandone para trocar.</div></span><span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span></button></div><div class="slot" data-notice="OFFLINE" hidden><button class="notice tone-wait" data-component="BlockNotice" data-reason="OFFLINE" id="notice"><span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M8.500 16.500a5 5 0 017 0"/><path d="M5 12.500a10 10 0 015-2.600"/><path d="M19 12.500a10 10 0 00-3-2"/><path d="M12 20v.01"/></svg></span><span class="nt"><div class="t">Sem conexão</div><div class="d">Mostrando as últimas salas salvas.</div></span><span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span></button></div>
+  <div class="list" data-component="MissionList"><button class="mission locked" data-component="MissionRow" data-reason="EMPTY_ROOM_EXPIRED" aria-label="07:00, 2,5 km, Ninguém entrou"><span class="time">07:00</span><span class="mid"><div class="who">Ninguém entrou</div><span class="chip closed">Sem corredores</span></span><span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></span></button><button class="mission locked" data-component="MissionRow" data-reason="WITHDRAWN" aria-label="08:00, 2,5 km, 4 corredores"><span class="time">08:00</span><span class="mid"><div class="who">4 corredores</div><span class="chip red">Você abandonou</span></span><span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></span></button><button class="mission locked" data-component="MissionRow" data-reason="LATE_WINDOW" aria-label="08:30, 2,5 km, 3 corredores"><span class="time">08:30</span><span class="mid"><div class="who">3 corredores</div><span class="chip closed">Largou há 7 min</span></span><span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></span></button><button class="mission" data-component="MissionRow" data-reason="" aria-label="09:00, 2,5 km, 2 corredores"><span class="time">09:00</span><span class="mid"><div class="who">2 corredores</div><span class="chip ok">Faltam 26 min</span></span><span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span></button><button class="mission locked" data-component="MissionRow" data-reason="ROOM_FULL" aria-label="09:30, 2,5 km, 100 corredores"><span class="time">09:30</span><span class="mid"><div class="who">100 corredores</div><span class="chip closed">Lotada</span></span><span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></span></button><button class="mission" data-component="MissionRow" data-reason="" aria-label="10:00, 2,5 km, 0 corredores"><span class="time">10:00</span><span class="mid"><div class="who">0 corredores</div><span class="chip ok">Faltam 56 min</span></span><span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span></button></div>
+</div>
+<div class="sheet-bg" id="sheet" hidden data-component="JoinBlockedSheet"><div class="sheet" id="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+  <div class="grab"></div><div class="sheet-top"><button class="icon-btn" id="sheet-close" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sheet-body" id="sheet-body" aria-live="polite"></div>
+  <div class="actions"><button class="btn primary" id="act-primary"></button><button class="btn text" id="act-secondary"></button></div>
+</div></div>
+</main><script>window.REASONS={"NOT_SIGNED_IN": {"code": "NOT_SIGNED_IN", "scope": "global", "tone": "go", "title": "Entre na sua conta", "body": "Na corrida online seu resultado é guardado na sua conta e entra no ranking. Sem login não dá para registrar a prova.", "facts": [], "primary": ["Entrar na conta", "GO_SIGN_IN"], "secondary": ["Agora não", "DISMISS"], "icon": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21c1-4 4-6 8-6s7 2 8 6\"/></svg>"}, "STATE_MISSING": {"code": "STATE_MISSING", "scope": "global", "tone": "go", "title": "Escolha seu estado", "body": "As salas são separadas por estado. Defina o seu no perfil para ver as salas e correr contra quem está na mesma região.", "facts": [], "primary": ["Escolher meu estado", "GO_PICK_STATE"], "secondary": ["Agora não", "DISMISS"], "icon": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 21s-6-5.500-6-10a6 6 0 0112 0c0 4.500-6 10-6 10z\"/><circle cx=\"12\" cy=\"11\" r=\"2\"/></svg>"}, "OTHER_STATE": {"code": "OTHER_STATE", "scope": "room", "tone": "closed", "title": "Esta sala é de outro estado", "body": "Você corre nas salas do seu estado, onde o resultado vale para o ranking estadual.", "facts": [["Esta sala", "Mato Grosso (MT)"], ["Seu estado", "Mato Grosso do Sul (MS)"]], "primary": ["Ver salas do meu estado", "GO_ROOMS_OWN_STATE"], "secondary": ["Entendi", "DISMISS"], "icon": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 21s-6-5.500-6-10a6 6 0 0112 0c0 4.500-6 10-6 10z\"/><circle cx=\"12\" cy=\"11\" r=\"2\"/></svg>"}, "WITHDRAWN": {"code": "WITHDRAWN", "scope": "room", "tone": "denied", "title": "Você abandonou esta prova", "body": "Quem abandona uma prova em andamento não pode voltar a ela. É assim que o resultado fica justo para quem continuou.", "facts": [["Prova", "2,5 km das 08:00"], ["Abandono", "08:19"]], "primary": ["Ver outras salas", "GO_NEXT_ROOMS"], "secondary": ["Entendi", "DISMISS"], "icon": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M6 6l12 12\"/></svg>"}, "LATE_WINDOW": {"code": "LATE_WINDOW", "scope": "room", "tone": "closed", "title": "A entrada já fechou", "body": "Dá para entrar até 5 minutos depois da largada. Depois disso a sala fica só para quem já está correndo.", "facts": [["Largada", "08:00"], ["Entrada até", "08:05"], ["Agora", "08:07"]], "primary": ["Ver próximas salas", "GO_NEXT_ROOMS"], "secondary": ["Entendi", "DISMISS"], "icon": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/></svg>"}, "EMPTY_ROOM_EXPIRED": {"code": "EMPTY_ROOM_EXPIRED", "scope": "room", "tone": "closed", "title": "Esta sala não teve corredores", "body": "O horário passou e ninguém entrou, então a prova não aconteceu. Escolha um horário mais à frente.", "facts": [["Horário", "07:00"], ["Corredores", "0"]], "primary": ["Ver próximos horários", "GO_NEXT_ROOMS"], "secondary": ["Entendi", "DISMISS"], "icon": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"8\" r=\"3\"/><path d=\"M3 20c.5-3.500 3-5 6-5s5.500 1.500 6 5\"/><circle cx=\"17\" cy=\"9\" r=\"2.500\"/><path d=\"M16 15c3 0 4.500 1.500 5 4\"/></svg>"}, "RUN_IN_PROGRESS": {"code": "RUN_IN_PROGRESS", "scope": "global", "tone": "wait", "title": "Termine o treino antes", "body": "Você tem um treino em andamento. Encerre ou conclua o treino para se inscrever em uma prova online.", "facts": [["Treino", "Corrida livre, 1,8 km"]], "primary": ["Voltar ao treino", "GO_RUN"], "secondary": ["Entendi", "DISMISS"], "icon": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"6\" cy=\"18\" r=\"2\"/><circle cx=\"18\" cy=\"6\" r=\"2\"/><path d=\"M8 18h6a3 3 0 000-6h-4a3 3 0 010-6h6\"/></svg>"}, "IN_OTHER_ROOM": {"code": "IN_OTHER_ROOM", "scope": "global", "tone": "wait", "title": "Você já está em outra sala", "body": "Só dá para ficar em uma sala por vez. Saia da sala atual para entrar nesta.", "facts": [["Sua sala", "5 km das 07:30"], ["Largada", "em 12 min"]], "primary": ["Ir para minha sala", "GO_MY_ROOM"], "secondary": ["Entendi", "DISMISS"], "icon": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"8\" r=\"3\"/><path d=\"M3 20c.5-3.500 3-5 6-5s5.500 1.500 6 5\"/><circle cx=\"17\" cy=\"9\" r=\"2.500\"/><path d=\"M16 15c3 0 4.500 1.500 5 4\"/></svg>"}, "OTHER_RACE_OPEN": {"code": "OTHER_RACE_OPEN", "scope": "global", "tone": "wait", "title": "Você tem uma prova aberta", "body": "Conclua ou abandone a prova atual antes de se inscrever em outra.", "facts": [["Sua prova", "5 km das 07:30"], ["Situação", "Em andamento"]], "primary": ["Voltar à minha prova", "GO_MY_RACE"], "secondary": ["Entendi", "DISMISS"], "icon": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 21V4M6 5h11l-2 4 2 4H6\"/></svg>"}, "OTHER_DEVICE": {"code": "OTHER_DEVICE", "scope": "race", "tone": "wait", "title": "Prova aberta em outro aparelho", "body": "Esta prova já foi iniciada com a sua conta em outro aparelho. Continue por lá, ou conclua a prova nele antes de usar este.", "facts": [], "primary": ["Entendi", "DISMISS"], "secondary": null, "icon": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"7\" y=\"3\" width=\"10\" height=\"18\" rx=\"2\"/><path d=\"M11 18h2\"/></svg>"}, "ROOM_FULL": {"code": "ROOM_FULL", "scope": "room", "tone": "closed", "title": "Sala lotada", "body": "Esta sala chegou ao limite de corredores. Escolha outro horário.", "facts": [["Vagas", "0"]], "primary": ["Ver outros horários", "GO_NEXT_ROOMS"], "secondary": ["Entendi", "DISMISS"], "icon": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"8\" r=\"3\"/><path d=\"M3 20c.5-3.500 3-5 6-5s5.500 1.500 6 5\"/><circle cx=\"17\" cy=\"9\" r=\"2.500\"/><path d=\"M16 15c3 0 4.500 1.500 5 4\"/></svg>"}, "MISSION_INVALID": {"code": "MISSION_INVALID", "scope": "room", "tone": "wait", "title": "Sala indisponível", "body": "Esta sala está com um problema e não pode ser aberta agora. Atualize a lista e tente de novo.", "facts": [], "primary": ["Atualizar lista", "REFRESH"], "secondary": ["Entendi", "DISMISS"], "icon": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 8v5M12 16.500v.01\"/></svg>"}, "OFFLINE": {"code": "OFFLINE", "scope": "global", "tone": "wait", "title": "Sem conexão", "body": "Precisamos confirmar sua vaga no servidor. Conecte-se à internet e tente de novo.", "facts": [], "primary": ["Tentar de novo", "RETRY"], "secondary": ["Entendi", "DISMISS"], "icon": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 3l18 18\"/><path d=\"M8.500 16.500a5 5 0 017 0\"/><path d=\"M5 12.500a10 10 0 015-2.600\"/><path d=\"M19 12.500a10 10 0 00-3-2\"/><path d=\"M12 20v.01\"/></svg>"}, "PERMISSION_DENIED": {"code": "PERMISSION_DENIED", "scope": "global", "tone": "wait", "title": "Não conseguimos confirmar sua vaga", "body": "O servidor recusou o pedido. Isso pode acontecer se a sessão expirou ou se o app está desatualizado. Tente de novo e, se continuar, entre na conta outra vez.", "facts": [["Código", "JOIN_DENIED"]], "primary": ["Tentar de novo", "RETRY"], "secondary": ["Entendi", "DISMISS"], "icon": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z\"/><path d=\"M10 10l4 4M14 10l-4 4\"/></svg>"}};</script><script>
+(function(){
+  var D=window.REASONS, $=function(s,r){return (r||document).querySelector(s)}, $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+  var sheet=$('#sheet'), card=$('#sheet-card'), current=null, notice=null, lastFocus=null;
+  function fill(code){
+    var r=D[code]; if(!r) return; current=code;
+    card.className='sheet tone-'+r.tone; card.setAttribute('data-reason',code);
+    var f=r.facts.map(function(x){return '<div class="fact"><span class="k">'+x[0]+'</span><span class="v">'+x[1]+'</span></div>'}).join('');
+    $('#sheet-body').innerHTML='<div class="hero-ico" data-anim="pop">'+r.icon+'</div><h2 id="sheet-title">'+r.title+'</h2><p class="why">'+r.body+'</p>'+(f?'<div class="facts" data-component="BlockFacts">'+f+'</div>':'');
+    $('#act-primary').textContent=r.primary[0]; $('#act-primary').setAttribute('data-action',r.primary[1]);
+    var s=$('#act-secondary'); if(r.secondary){s.hidden=false;s.textContent=r.secondary[0];s.setAttribute('data-action',r.secondary[1]);}else s.hidden=true;
+  }
+  window.openReason=function(code){ if(!D[code]) return; lastFocus=document.activeElement; fill(code); sheet.hidden=false; var t=$('#sheet-title'); t.setAttribute('tabindex','-1'); t.focus(); };
+  window.closeReason=function(){ sheet.hidden=true; current=null; if(lastFocus&&lastFocus.focus) lastFocus.focus(); };
+  window.setNotice=function(code){
+    notice=code||null;
+    $$('[data-notice]').forEach(function(n){ n.hidden = n.getAttribute('data-notice')!==notice; });
+  };
+  $('#sheet-close').addEventListener('click',closeReason);
+  sheet.addEventListener('click',function(e){ if(e.target===sheet) closeReason(); });
+  $$('#act-primary,#act-secondary').forEach(function(b){ b.addEventListener('click',closeReason); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&!sheet.hidden) closeReason(); });
+  $$('.mission').forEach(function(m){ m.addEventListener('click',function(){ var c=m.getAttribute('data-reason')||notice; if(c) openReason(c); }); });
+  $$('.notice').forEach(function(n){ n.addEventListener('click',function(){ openReason(n.getAttribute('data-reason')); }); });
+  $$('#dist [role=radio]').forEach(function(b){ b.addEventListener('click',function(){ $$('#dist [role=radio]').forEach(function(o){o.setAttribute('aria-checked',o===b?'true':'false')}); }); });
+  function fromHash(hh){
+    var h=(typeof hh==='string')?hh:location.hash.replace('#',''); var p=h.split('&'); var n=null, r=null;
+    p.forEach(function(x){ var kv=x.split('='); if(kv[0]==='notice') n=kv[1]; if(kv[0]==='reason') r=kv[1]; });
+    setNotice(n); if(r) openReason(r); else if(!sheet.hidden) closeReason();
+  }
+  window.addEventListener('hashchange',function(){fromHash();}); window.addEventListener('message',function(e){ if(e.data&&typeof e.data.hash==='string') fromHash(e.data.hash); }); fromHash();
+})();
+</script></body></html>

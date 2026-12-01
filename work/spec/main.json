@@ -1,0 +1,1249 @@
+{
+ "screen": {
+  "w": 393,
+  "h": 851
+ },
+ "tokens": {
+  "--page": "#000000",
+  "--bg": "#0A0B09",
+  "--surface": "#10120D",
+  "--card": "#161911",
+  "--elevated": "#1D2116",
+  "--line": "rgba(236,232,218,.10)",
+  "--line-strong": "rgba(236,232,218,.18)",
+  "--text": "#ECE8DA",
+  "--muted": "#8F9384",
+  "--dim": "#5E6255",
+  "--olive": "#A3B565",
+  "--olive-soft": "rgba(163,181,101,.14)",
+  "--on-olive": "#0E1306",
+  "--brass": "#C9A24B",
+  "--brass-soft": "rgba(201,162,75,.14)",
+  "--step-rest": "#4A4E40",
+  "--scrim": "rgba(0,0,0,.62)",
+  "--press-dark": "rgba(0,0,0,.08)",
+  "--press-light": "rgba(236,232,218,.10)",
+  "--fade-end": "rgba(29,33,22,0)",
+  "--num": "\"Barlow Condensed\",\"Arial Narrow\",sans-serif",
+  "--ui": "\"Inter\",sans-serif"
+ },
+ "fonts": [
+  {
+   "family": "Inter",
+   "loaded": true
+  },
+  {
+   "family": "Barlow Condensed",
+   "loaded": false
+  }
+ ],
+ "media_queries": [
+  "(prefers-reduced-motion: reduce)"
+ ],
+ "animations": [
+  {
+   "name": "modal-scrim-in",
+   "type": "CSSAnimation",
+   "target": "div.scrim",
+   "duration_ms": 200,
+   "delay_ms": 0,
+   "iterations": 1,
+   "easing": "linear",
+   "direction": "normal",
+   "fill": "both",
+   "keyframes": [
+    {
+     "offset": 0,
+     "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+     "opacity": "0"
+    },
+    {
+     "offset": 1,
+     "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+     "opacity": "1"
+    }
+   ]
+  },
+  {
+   "name": "modal-card-in",
+   "type": "CSSAnimation",
+   "target": "section.card",
+   "duration_ms": 200,
+   "delay_ms": 0,
+   "iterations": 1,
+   "easing": "linear",
+   "direction": "normal",
+   "fill": "both",
+   "keyframes": [
+    {
+     "offset": 0,
+     "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+     "transform": "scale(0.96)",
+     "opacity": "0"
+    },
+    {
+     "offset": 1,
+     "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+     "transform": "scale(1)",
+     "opacity": "1"
+    }
+   ]
+  }
+ ],
+ "elements": [
+  {
+   "id": 0,
+   "depth": 0,
+   "sel": "main",
+   "text": null,
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 393,
+    "h": 851
+   },
+   "style": {
+    "position": "relative",
+    "flex-shrink": "0",
+    "background-color": "rgb(10, 11, 9)",
+    "overflow": "hidden"
+   },
+   "data": [
+    "data-id=screen",
+    "data-viewport=393x851",
+    "data-state=padrao"
+   ]
+  },
+  {
+   "id": 1,
+   "depth": 1,
+   "sel": "div.backdrop",
+   "text": null,
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 393,
+    "h": 851
+   },
+   "style": {
+    "position": "absolute",
+    "padding": "44px 16px 0px"
+   },
+   "data": [
+    "data-id=plan.backdrop"
+   ]
+  },
+  {
+   "id": 2,
+   "depth": 2,
+   "sel": "h1.bk-title",
+   "text": "Plano de treino",
+   "rect": {
+    "x": 16,
+    "y": 44,
+    "w": 361,
+    "h": 44
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "24px",
+    "font-weight": "700",
+    "line-height": "24px",
+    "letter-spacing": "0.96px",
+    "text-transform": "uppercase"
+   },
+   "data": [
+    "data-id=plan.backdrop.title"
+   ]
+  },
+  {
+   "id": 3,
+   "depth": 2,
+   "sel": "section.bk-card",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 100,
+    "w": 361,
+    "h": 92
+   },
+   "style": {
+    "padding": "16px",
+    "margin": "12px 0px 0px",
+    "background-color": "rgb(22, 25, 17)",
+    "border-radius": "20px",
+    "box-shadow": "rgba(236, 232, 218, 0.18) 0px 0px 0px 1px inset"
+   },
+   "data": [
+    "data-id=plan.backdrop.stage"
+   ]
+  },
+  {
+   "id": 4,
+   "depth": 3,
+   "sel": "p.bk-label",
+   "text": "Etapa atual",
+   "rect": {
+    "x": 32,
+    "y": 116,
+    "w": 329,
+    "h": 16
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "11px",
+    "font-weight": "600",
+    "line-height": "16px",
+    "letter-spacing": "1.32px",
+    "text-transform": "uppercase"
+   },
+   "data": [
+    "data-id=plan.backdrop.stage.label"
+   ]
+  },
+  {
+   "id": 5,
+   "depth": 3,
+   "sel": "p.bk-big",
+   "text": "Semana 1 de 6",
+   "rect": {
+    "x": 32,
+    "y": 138,
+    "w": 329,
+    "h": 36
+   },
+   "style": {
+    "margin": "6px 0px 0px",
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "32px",
+    "font-weight": "700",
+    "line-height": "36px"
+   },
+   "data": [
+    "data-id=plan.backdrop.stage.value"
+   ]
+  },
+  {
+   "id": 6,
+   "depth": 2,
+   "sel": "section.bk-week",
+   "text": "Semana 1",
+   "rect": {
+    "x": 16,
+    "y": 204,
+    "w": 361,
+    "h": 64
+   },
+   "style": {
+    "padding": "16px",
+    "margin": "12px 0px 0px",
+    "background-color": "rgb(22, 25, 17)",
+    "border-radius": "20px",
+    "box-shadow": "rgba(236, 232, 218, 0.18) 0px 0px 0px 1px inset",
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "18px",
+    "font-weight": "700",
+    "line-height": "32px"
+   },
+   "data": [
+    "data-id=plan.backdrop.week1"
+   ]
+  },
+  {
+   "id": 7,
+   "depth": 2,
+   "sel": "section.bk-week",
+   "text": "Semana 2",
+   "rect": {
+    "x": 16,
+    "y": 280,
+    "w": 361,
+    "h": 64
+   },
+   "style": {
+    "padding": "16px",
+    "margin": "12px 0px 0px",
+    "background-color": "rgb(22, 25, 17)",
+    "border-radius": "20px",
+    "box-shadow": "rgba(236, 232, 218, 0.18) 0px 0px 0px 1px inset",
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "18px",
+    "font-weight": "700",
+    "line-height": "32px"
+   },
+   "data": [
+    "data-id=plan.backdrop.week2"
+   ]
+  },
+  {
+   "id": 8,
+   "depth": 2,
+   "sel": "section.bk-week",
+   "text": "Semana 3",
+   "rect": {
+    "x": 16,
+    "y": 356,
+    "w": 361,
+    "h": 64
+   },
+   "style": {
+    "padding": "16px",
+    "margin": "12px 0px 0px",
+    "background-color": "rgb(22, 25, 17)",
+    "border-radius": "20px",
+    "box-shadow": "rgba(236, 232, 218, 0.18) 0px 0px 0px 1px inset",
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "18px",
+    "font-weight": "700",
+    "line-height": "32px"
+   },
+   "data": [
+    "data-id=plan.backdrop.week3"
+   ]
+  },
+  {
+   "id": 9,
+   "depth": 2,
+   "sel": "section.bk-week",
+   "text": "Semana 4",
+   "rect": {
+    "x": 16,
+    "y": 432,
+    "w": 361,
+    "h": 64
+   },
+   "style": {
+    "padding": "16px",
+    "margin": "12px 0px 0px",
+    "background-color": "rgb(22, 25, 17)",
+    "border-radius": "20px",
+    "box-shadow": "rgba(236, 232, 218, 0.18) 0px 0px 0px 1px inset",
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "18px",
+    "font-weight": "700",
+    "line-height": "32px"
+   },
+   "data": [
+    "data-id=plan.backdrop.week4"
+   ]
+  },
+  {
+   "id": 10,
+   "depth": 2,
+   "sel": "section.bk-week",
+   "text": "Semana 5",
+   "rect": {
+    "x": 16,
+    "y": 508,
+    "w": 361,
+    "h": 64
+   },
+   "style": {
+    "padding": "16px",
+    "margin": "12px 0px 0px",
+    "background-color": "rgb(22, 25, 17)",
+    "border-radius": "20px",
+    "box-shadow": "rgba(236, 232, 218, 0.18) 0px 0px 0px 1px inset",
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "18px",
+    "font-weight": "700",
+    "line-height": "32px"
+   },
+   "data": [
+    "data-id=plan.backdrop.week5"
+   ]
+  },
+  {
+   "id": 11,
+   "depth": 1,
+   "sel": "div.scrim",
+   "text": null,
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 393,
+    "h": 851
+   },
+   "style": {
+    "position": "absolute",
+    "background-color": "rgba(0, 0, 0, 0.62)",
+    "animation": "0.2s cubic-bezier(0.4, 0, 0.2, 1) both modal-scrim-in"
+   },
+   "data": [
+    "data-id=modal.scrim",
+    "data-enter="
+   ]
+  },
+  {
+   "id": 12,
+   "depth": 1,
+   "sel": "div.layer",
+   "text": null,
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 393,
+    "h": 851
+   },
+   "style": {
+    "display": "flex",
+    "position": "absolute",
+    "justify-content": "center",
+    "align-items": "center"
+   },
+   "data": [
+    "data-id=modal.layer"
+   ]
+  },
+  {
+   "id": 13,
+   "depth": 2,
+   "sel": "section.card",
+   "text": null,
+   "rect": {
+    "x": 24,
+    "y": 177.5,
+    "w": 345,
+    "h": 496
+   },
+   "style": {
+    "display": "flex",
+    "flex-direction": "column",
+    "flex-shrink": "0",
+    "padding": "20px",
+    "background-color": "rgb(29, 33, 22)",
+    "border-radius": "20px",
+    "box-shadow": "rgba(236, 232, 218, 0.18) 0px 0px 0px 1px inset",
+    "transform": "matrix(1, 0, 0, 1, 0, 0)",
+    "animation": "0.2s cubic-bezier(0.4, 0, 0.2, 1) both modal-card-in"
+   },
+   "aria": "Detalhe do treino",
+   "data": [
+    "data-id=modal.card",
+    "data-enter=",
+    "data-compose=WorkoutDetailsDialog"
+   ]
+  },
+  {
+   "id": 14,
+   "depth": 3,
+   "sel": "header.head",
+   "text": null,
+   "rect": {
+    "x": 44,
+    "y": 197.5,
+    "w": 305,
+    "h": 48
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "flow-start",
+    "flex-shrink": "0"
+   },
+   "data": [
+    "data-id=modal.header"
+   ]
+  },
+  {
+   "id": 15,
+   "depth": 4,
+   "sel": "div.head-tx",
+   "text": null,
+   "rect": {
+    "x": 44,
+    "y": 197.5,
+    "w": 305,
+    "h": 48
+   },
+   "style": {
+    "flex-grow": "1"
+   },
+   "data": [
+    "data-id=modal.header.text"
+   ]
+  },
+  {
+   "id": 16,
+   "depth": 5,
+   "sel": "h2.head-title",
+   "text": "Semana 1 • Leve Alternado",
+   "rect": {
+    "x": 44,
+    "y": 197.5,
+    "w": 305,
+    "h": 26
+   },
+   "style": {
+    "display": "flow-root",
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "22px",
+    "font-weight": "600",
+    "line-height": "26px",
+    "overflow": "hidden"
+   },
+   "data": [
+    "data-id=modal.header.title",
+    "data-bind=workout.tituloSemDuracao"
+   ]
+  },
+  {
+   "id": 17,
+   "depth": 5,
+   "sel": "p.head-meta",
+   "text": "•",
+   "rect": {
+    "x": 44,
+    "y": 227.5,
+    "w": 305,
+    "h": 18
+   },
+   "style": {
+    "margin": "4px 0px 0px",
+    "color": "rgb(143, 147, 132)",
+    "font-size": "13px",
+    "line-height": "18px"
+   },
+   "data": [
+    "data-id=modal.header.meta"
+   ]
+  },
+  {
+   "id": 18,
+   "depth": 6,
+   "sel": "span",
+   "text": "Sexta-feira, 27 de novembro",
+   "rect": {
+    "x": 44,
+    "y": 228.5,
+    "w": 175.1,
+    "h": 16
+   },
+   "style": {},
+   "data": [
+    "data-id=modal.header.date",
+    "data-bind=workout.dataExtenso"
+   ]
+  },
+  {
+   "id": 19,
+   "depth": 6,
+   "sel": "b",
+   "text": "26 min",
+   "rect": {
+    "x": 233.8,
+    "y": 228.5,
+    "w": 42.8,
+    "h": 16
+   },
+   "style": {
+    "color": "rgb(236, 232, 218)",
+    "font-weight": "600"
+   },
+   "data": [
+    "data-id=modal.header.total",
+    "data-bind=workout.duracaoMinutos"
+   ]
+  },
+  {
+   "depth": 5,
+   "sel": "p.head-sum",
+   "hidden": true
+  },
+  {
+   "id": 20,
+   "depth": 3,
+   "sel": "div.list-wrap",
+   "text": null,
+   "rect": {
+    "x": 44,
+    "y": 261.5,
+    "w": 305,
+    "h": 260
+   },
+   "style": {
+    "display": "flex",
+    "position": "relative",
+    "flex-direction": "column",
+    "margin": "16px 0px 0px"
+   },
+   "data": [
+    "data-id=modal.list.wrap"
+   ]
+  },
+  {
+   "id": 21,
+   "depth": 4,
+   "sel": "div.list.list-default",
+   "text": null,
+   "rect": {
+    "x": 44,
+    "y": 261.5,
+    "w": 305,
+    "h": 260
+   },
+   "style": {
+    "display": "flex",
+    "flex-direction": "column",
+    "gap": "8px"
+   },
+   "data": [
+    "data-id=modal.list",
+    "data-compose=StepList"
+   ]
+  },
+  {
+   "id": 22,
+   "depth": 5,
+   "sel": "div.step.warm",
+   "text": null,
+   "rect": {
+    "x": 44,
+    "y": 261.5,
+    "w": 305,
+    "h": 82
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "gap": "12px",
+    "padding": "12px",
+    "background-color": "rgb(22, 25, 17)",
+    "border-radius": "16px",
+    "box-shadow": "rgba(236, 232, 218, 0.18) 0px 0px 0px 1px inset"
+   },
+   "data": [
+    "data-id=modal.step.1",
+    "data-compose=StepRow"
+   ]
+  },
+  {
+   "id": 23,
+   "depth": 6,
+   "sel": "div.ic",
+   "text": null,
+   "rect": {
+    "x": 56,
+    "y": 280.5,
+    "w": 44,
+    "h": 44
+   },
+   "style": {
+    "display": "grid",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "color": "rgb(201, 162, 75)",
+    "background-color": "rgba(201, 162, 75, 0.14)",
+    "border-radius": "22px",
+    "grid-template-columns": "44px"
+   },
+   "data": [
+    "data-id=modal.step.1.icon"
+   ]
+  },
+  {
+   "id": 24,
+   "depth": 7,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 67,
+    "y": 291.5,
+    "w": 22,
+    "h": 22
+   },
+   "style": {
+    "overflow": "hidden"
+   },
+   "data": [
+    "data-id=modal.step.1.icon.glyph",
+    "data-icon=material:DirectionsWalk"
+   ],
+   "svg": "<svg data-id=\"modal.step.1.icon.glyph\" data-icon=\"material:DirectionsWalk\" aria-hidden=\"true\" viewBox=\"0 0 24 24\" width=\"22\" height=\"22\"><path fill=\"currentColor\" d=\"M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7\"></path></svg>"
+  },
+  {
+   "id": 25,
+   "depth": 6,
+   "sel": "div.tx",
+   "text": null,
+   "rect": {
+    "x": 112,
+    "y": 273.5,
+    "w": 167,
+    "h": 58
+   },
+   "style": {
+    "flex-grow": "1"
+   },
+   "data": [
+    "data-id=modal.step.1.text"
+   ]
+  },
+  {
+   "id": 26,
+   "depth": 7,
+   "sel": "p.ttl",
+   "text": "Aquecimento",
+   "rect": {
+    "x": 112,
+    "y": 273.5,
+    "w": 167,
+    "h": 20
+   },
+   "style": {
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "data": [
+    "data-id=modal.step.1.title"
+   ]
+  },
+  {
+   "id": 27,
+   "depth": 7,
+   "sel": "p.sub",
+   "text": "Caminhada em ritmo confortável",
+   "rect": {
+    "x": 112,
+    "y": 295.5,
+    "w": 167,
+    "h": 36
+   },
+   "style": {
+    "margin": "2px 0px 0px",
+    "color": "rgb(143, 147, 132)",
+    "font-size": "12.5px",
+    "line-height": "18px"
+   },
+   "data": [
+    "data-id=modal.step.1.sub"
+   ]
+  },
+  {
+   "id": 28,
+   "depth": 6,
+   "sel": "span.bd",
+   "text": "5 min",
+   "rect": {
+    "x": 291,
+    "y": 292.5,
+    "w": 46,
+    "h": 20
+   },
+   "style": {
+    "flex-shrink": "0",
+    "padding": "2px 8px",
+    "color": "rgb(201, 162, 75)",
+    "background-color": "rgba(201, 162, 75, 0.14)",
+    "border-radius": "8px",
+    "font-size": "11px",
+    "font-weight": "700",
+    "line-height": "16px",
+    "letter-spacing": "0.13px"
+   },
+   "data": [
+    "data-id=modal.step.1.badge"
+   ]
+  },
+  {
+   "id": 29,
+   "depth": 5,
+   "sel": "div.step.run",
+   "text": null,
+   "rect": {
+    "x": 44,
+    "y": 351.5,
+    "w": 305,
+    "h": 80
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "gap": "12px",
+    "padding": "12px",
+    "background-color": "rgb(22, 25, 17)",
+    "border-radius": "16px",
+    "box-shadow": "rgba(236, 232, 218, 0.18) 0px 0px 0px 1px inset"
+   },
+   "data": [
+    "data-id=modal.step.2",
+    "data-compose=StepGroupRow"
+   ]
+  },
+  {
+   "id": 30,
+   "depth": 6,
+   "sel": "div.ic",
+   "text": null,
+   "rect": {
+    "x": 56,
+    "y": 369.5,
+    "w": 44,
+    "h": 44
+   },
+   "style": {
+    "display": "grid",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "color": "rgb(163, 181, 101)",
+    "background-color": "rgba(163, 181, 101, 0.14)",
+    "border-radius": "22px",
+    "grid-template-columns": "44px"
+   },
+   "data": [
+    "data-id=modal.step.2.icon"
+   ]
+  },
+  {
+   "id": 31,
+   "depth": 7,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 67,
+    "y": 380.5,
+    "w": 22,
+    "h": 22
+   },
+   "style": {
+    "overflow": "hidden"
+   },
+   "data": [
+    "data-id=modal.step.2.icon.glyph",
+    "data-icon=material:DirectionsRun"
+   ],
+   "svg": "<svg data-id=\"modal.step.2.icon.glyph\" data-icon=\"material:DirectionsRun\" aria-hidden=\"true\" viewBox=\"0 0 24 24\" width=\"22\" height=\"22\"><path fill=\"currentColor\" d=\"M13.49 5.48c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm-3.6 13.9l1-4.4 2.1 2v6h2v-7.5l-2.1-2 .6-3c1.3 1.5 3.3 2.5 5.5 2.5v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1l-5.2 2.2v4.7h2v-3.4l1.8-.7-1.6 8.1-4.9-1-.4 2 7 1.4z\"></path></svg>"
+  },
+  {
+   "id": 32,
+   "depth": 6,
+   "sel": "div.tx",
+   "text": null,
+   "rect": {
+    "x": 112,
+    "y": 363.5,
+    "w": 161.9,
+    "h": 56
+   },
+   "style": {
+    "flex-grow": "1"
+   },
+   "data": [
+    "data-id=modal.step.2.text"
+   ]
+  },
+  {
+   "id": 33,
+   "depth": 7,
+   "sel": "p.ttl",
+   "text": "8 séries",
+   "rect": {
+    "x": 112,
+    "y": 363.5,
+    "w": 161.9,
+    "h": 20
+   },
+   "style": {
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "data": [
+    "data-id=modal.step.2.title"
+   ]
+  },
+  {
+   "id": 34,
+   "depth": 7,
+   "sel": "p.sub.line",
+   "text": "Corra (leve) 1 min",
+   "rect": {
+    "x": 112,
+    "y": 383.5,
+    "w": 161.9,
+    "h": 18
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "gap": "6px",
+    "color": "rgb(143, 147, 132)",
+    "font-size": "12.5px",
+    "line-height": "18px"
+   },
+   "data": [
+    "data-id=modal.step.2.sub1"
+   ]
+  },
+  {
+   "id": 35,
+   "depth": 8,
+   "sel": "i.dot.run",
+   "text": null,
+   "rect": {
+    "x": 112,
+    "y": 389.5,
+    "w": 6,
+    "h": 6
+   },
+   "style": {
+    "flex-shrink": "0",
+    "background-color": "rgb(163, 181, 101)",
+    "border-radius": "3px"
+   }
+  },
+  {
+   "id": 36,
+   "depth": 7,
+   "sel": "p.sub.line",
+   "text": "Caminhe (leve) 1 min",
+   "rect": {
+    "x": 112,
+    "y": 401.5,
+    "w": 161.9,
+    "h": 18
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "gap": "6px",
+    "color": "rgb(143, 147, 132)",
+    "font-size": "12.5px",
+    "line-height": "18px"
+   },
+   "data": [
+    "data-id=modal.step.2.sub2"
+   ]
+  },
+  {
+   "id": 37,
+   "depth": 8,
+   "sel": "i.dot.walk",
+   "text": null,
+   "rect": {
+    "x": 112,
+    "y": 407.5,
+    "w": 6,
+    "h": 6
+   },
+   "style": {
+    "flex-shrink": "0",
+    "background-color": "rgb(74, 78, 64)",
+    "border-radius": "3px"
+   }
+  },
+  {
+   "id": 38,
+   "depth": 6,
+   "sel": "span.bd",
+   "text": "16 min",
+   "rect": {
+    "x": 285.9,
+    "y": 381.5,
+    "w": 51.1,
+    "h": 20
+   },
+   "style": {
+    "flex-shrink": "0",
+    "padding": "2px 8px",
+    "color": "rgb(163, 181, 101)",
+    "background-color": "rgba(163, 181, 101, 0.14)",
+    "border-radius": "8px",
+    "font-size": "11px",
+    "font-weight": "700",
+    "line-height": "16px",
+    "letter-spacing": "0.13px"
+   },
+   "data": [
+    "data-id=modal.step.2.badge"
+   ]
+  },
+  {
+   "id": 39,
+   "depth": 5,
+   "sel": "div.step.cool",
+   "text": null,
+   "rect": {
+    "x": 44,
+    "y": 439.5,
+    "w": 305,
+    "h": 82
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "gap": "12px",
+    "padding": "12px",
+    "background-color": "rgb(22, 25, 17)",
+    "border-radius": "16px",
+    "box-shadow": "rgba(236, 232, 218, 0.18) 0px 0px 0px 1px inset"
+   },
+   "data": [
+    "data-id=modal.step.3",
+    "data-compose=StepRow"
+   ]
+  },
+  {
+   "id": 40,
+   "depth": 6,
+   "sel": "div.ic",
+   "text": null,
+   "rect": {
+    "x": 56,
+    "y": 458.5,
+    "w": 44,
+    "h": 44
+   },
+   "style": {
+    "display": "grid",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "color": "rgb(201, 162, 75)",
+    "background-color": "rgba(201, 162, 75, 0.14)",
+    "border-radius": "22px",
+    "grid-template-columns": "44px"
+   },
+   "data": [
+    "data-id=modal.step.3.icon"
+   ]
+  },
+  {
+   "id": 41,
+   "depth": 7,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 67,
+    "y": 469.5,
+    "w": 22,
+    "h": 22
+   },
+   "style": {
+    "overflow": "hidden"
+   },
+   "data": [
+    "data-id=modal.step.3.icon.glyph",
+    "data-icon=material:SelfImprovement"
+   ],
+   "svg": "<svg data-id=\"modal.step.3.icon.glyph\" data-icon=\"material:SelfImprovement\" aria-hidden=\"true\" viewBox=\"0 0 24 24\" width=\"22\" height=\"22\"><path fill=\"currentColor\" d=\"M12 6c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm9 9v-2c-2.24 0-4.16-.96-5.6-2.68l-1.34-1.6c-.38-.46-.94-.72-1.54-.72h-1.04c-.6 0-1.16.26-1.54.72l-1.34 1.6C7.16 12.04 5.24 13 3 13v2c2.77 0 5.19-1.17 7-3.25V15l-3.88 1.55c-.67.27-1.12.92-1.12 1.64C5 19.18 5.82 20 6.81 20H9v-.5c0-1.38 1.12-2.5 2.5-2.5h3c.28 0 .5.22.5.5s-.22.5-.5.5h-3c-.83 0-1.5.67-1.5 1.5v.5h7.19c.99 0 1.81-.82 1.81-1.81 0-.72-.45-1.37-1.12-1.64L14 15v-3.25c1.81 2.08 4.23 3.25 7 3.25z\"></path></svg>"
+  },
+  {
+   "id": 42,
+   "depth": 6,
+   "sel": "div.tx",
+   "text": null,
+   "rect": {
+    "x": 112,
+    "y": 451.5,
+    "w": 167,
+    "h": 58
+   },
+   "style": {
+    "flex-grow": "1"
+   },
+   "data": [
+    "data-id=modal.step.3.text"
+   ]
+  },
+  {
+   "id": 43,
+   "depth": 7,
+   "sel": "p.ttl",
+   "text": "Desaquecimento",
+   "rect": {
+    "x": 112,
+    "y": 451.5,
+    "w": 167,
+    "h": 20
+   },
+   "style": {
+    "font-size": "14px",
+    "font-weight": "600",
+    "line-height": "20px"
+   },
+   "data": [
+    "data-id=modal.step.3.title"
+   ]
+  },
+  {
+   "id": 44,
+   "depth": 7,
+   "sel": "p.sub",
+   "text": "Caminhada leve e respiração profunda",
+   "rect": {
+    "x": 112,
+    "y": 473.5,
+    "w": 167,
+    "h": 36
+   },
+   "style": {
+    "margin": "2px 0px 0px",
+    "color": "rgb(143, 147, 132)",
+    "font-size": "12.5px",
+    "line-height": "18px"
+   },
+   "data": [
+    "data-id=modal.step.3.sub"
+   ]
+  },
+  {
+   "id": 45,
+   "depth": 6,
+   "sel": "span.bd",
+   "text": "5 min",
+   "rect": {
+    "x": 291,
+    "y": 470.5,
+    "w": 46,
+    "h": 20
+   },
+   "style": {
+    "flex-shrink": "0",
+    "padding": "2px 8px",
+    "color": "rgb(201, 162, 75)",
+    "background-color": "rgba(201, 162, 75, 0.14)",
+    "border-radius": "8px",
+    "font-size": "11px",
+    "font-weight": "700",
+    "line-height": "16px",
+    "letter-spacing": "0.13px"
+   },
+   "data": [
+    "data-id=modal.step.3.badge"
+   ]
+  },
+  {
+   "depth": 4,
+   "sel": "div.list.list-long",
+   "hidden": true
+  },
+  {
+   "depth": 4,
+   "sel": "div.fade",
+   "hidden": true
+  },
+  {
+   "id": 46,
+   "depth": 3,
+   "sel": "div.actions",
+   "text": null,
+   "rect": {
+    "x": 44,
+    "y": 541.5,
+    "w": 305,
+    "h": 54
+   },
+   "style": {
+    "display": "grid",
+    "flex-shrink": "0",
+    "gap": "12px",
+    "margin": "20px 0px 0px",
+    "grid-template-columns": "146.5px 146.5px"
+   },
+   "data": [
+    "data-id=modal.actions"
+   ]
+  },
+  {
+   "id": 47,
+   "depth": 4,
+   "sel": "button.btn.sec",
+   "text": "Pular",
+   "rect": {
+    "x": 44,
+    "y": 541.5,
+    "w": 146.5,
+    "h": 54
+   },
+   "style": {
+    "display": "flex",
+    "position": "relative",
+    "justify-content": "center",
+    "align-items": "center",
+    "padding": "0px 24px",
+    "color": "rgb(163, 181, 101)",
+    "border-radius": "27px",
+    "box-shadow": "rgb(163, 181, 101) 0px 0px 0px 2px inset",
+    "font-weight": "600",
+    "line-height": "22px",
+    "text-align": "center",
+    "transition": "transform 0.1s cubic-bezier(0.4, 0, 0.2, 1)"
+   },
+   "data": [
+    "data-id=modal.actions.skip",
+    "data-compose=EliteButton(Secondary)"
+   ]
+  },
+  {
+   "id": 48,
+   "depth": 4,
+   "sel": "button.btn.pri",
+   "text": "Concluir",
+   "rect": {
+    "x": 202.5,
+    "y": 541.5,
+    "w": 146.5,
+    "h": 54
+   },
+   "style": {
+    "display": "flex",
+    "position": "relative",
+    "justify-content": "center",
+    "align-items": "center",
+    "padding": "0px 24px",
+    "color": "rgb(14, 19, 6)",
+    "background-color": "rgb(163, 181, 101)",
+    "border-radius": "27px",
+    "font-weight": "600",
+    "line-height": "22px",
+    "text-align": "center",
+    "transition": "transform 0.1s cubic-bezier(0.4, 0, 0.2, 1)"
+   },
+   "data": [
+    "data-id=modal.actions.complete",
+    "data-compose=EliteButton(Primary)"
+   ]
+  },
+  {
+   "depth": 3,
+   "sel": "div.actions-done",
+   "hidden": true
+  },
+  {
+   "id": 49,
+   "depth": 3,
+   "sel": "button.btn.txt",
+   "text": "Fechar",
+   "rect": {
+    "x": 44,
+    "y": 599.5,
+    "w": 305,
+    "h": 54
+   },
+   "style": {
+    "display": "flex",
+    "position": "relative",
+    "justify-content": "center",
+    "align-items": "center",
+    "padding": "0px 24px",
+    "margin": "4px 0px 0px",
+    "color": "rgb(163, 181, 101)",
+    "border-radius": "27px",
+    "font-weight": "600",
+    "line-height": "22px",
+    "text-align": "center",
+    "transition": "transform 0.1s cubic-bezier(0.4, 0, 0.2, 1)"
+   },
+   "data": [
+    "data-id=modal.actions.close",
+    "data-compose=EliteButton(Text)"
+   ]
+  }
+ ],
+ "root_selector": "main"
+}

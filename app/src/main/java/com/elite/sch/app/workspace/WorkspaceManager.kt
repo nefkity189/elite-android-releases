@@ -1,5 +1,7 @@
 package com.elite.sch.app.workspace
 
+import androidx.work.await
+
 import android.app.Application
 import com.elite.sch.app.data.local.BaseAppDatabase
 import com.elite.sch.app.data.local.DatabaseProvider
@@ -732,7 +734,7 @@ class WorkspaceManager(
         // Se já está na mesma modalidade com plano ativo e aceite, vai direto para FullPlan
         val currentState = _currentWorkspace.value
         val activePlan = currentState.activePlan
-        if (activePlan != null && currentModality == modality && activePlan.acceptedAt > 0) {
+        if (modality != "livre" && activePlan != null && currentModality == modality && activePlan.acceptedAt > 0) {
             switchTab(AppScreen.FullPlan)
             return
         }
@@ -873,6 +875,8 @@ class WorkspaceManager(
         _uiStateUpdate {
             it.copy(
                 runSummaryData = RunSummaryData(
+                    sessionStartMillis = runState.sessionStartMillis.takeIf { it > 0 },
+                    sessionEndMillis = runState.sessionEndMillis.takeIf { it > 0 },
                     workoutId = workoutId,
                     workoutTitle = workoutTitle,
                     elapsedSeconds = elapsedSeconds,
@@ -1117,6 +1121,15 @@ class WorkspaceManager(
                 } catch (e: Exception) {
                     android.util.Log.e("WorkspaceManager", "Erro ao cancelar lembretes", e)
                 }
+
+                // Cancela primeiro o produtor do histórico e depois os envios já agendados.
+                val healthWork = androidx.work.WorkManager.getInstance(application)
+                healthWork.cancelAllWorkByTag(com.elite.sch.app.worker.HealthHistoryWorker::class.java.name).await()
+                healthWork.cancelAllWorkByTag(com.elite.sch.app.worker.HealthSyncWorker::class.java.name).await()
+                com.elite.sch.app.service.HeartRateSensor.disconnect(application)
+                com.elite.sch.app.data.competition.CompetitionSync.clearLocalData(application)
+                check(application.getSharedPreferences("coach_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit())
+                check(application.getSharedPreferences("health_settings", android.content.Context.MODE_PRIVATE).edit().clear().commit())
 
                 // 2. Limpa todos os 4 bancos de dados de forma transacional
                 val modalities = listOf(

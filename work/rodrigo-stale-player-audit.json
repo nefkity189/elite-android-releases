@@ -1,0 +1,1253 @@
+[
+  {
+    "mission": "ms_5_20261127_1000_utc",
+    "start": {
+      "timestampValue": "2026-11-27T10:00:00Z"
+    },
+    "player": {
+      "lastUpdatedAt": {
+        "timestampValue": "2026-11-27T10:01:21.797Z"
+      },
+      "withdrawnAt": {
+        "timestampValue": "2026-11-27T10:01:29.070Z"
+      },
+      "clientElapsedRealtimeMs": {
+        "integerValue": "82990862"
+      },
+      "timeSec": {
+        "integerValue": "81"
+      },
+      "progressKm": {
+        "doubleValue": 0
+      },
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "finishedAt": {
+        "nullValue": null
+      },
+      "gpsAccuracyMeters": {
+        "doubleValue": 10
+      },
+      "state": {
+        "stringValue": "MS"
+      },
+      "startPeerUid": {
+        "stringValue": "Nd4glLfqUfbUockZDPq41YYtPNj2"
+      },
+      "joinedAt": {
+        "timestampValue": "2026-11-27T09:56:45.608Z"
+      },
+      "startedAt": {
+        "timestampValue": "2026-11-27T10:00:00.228Z"
+      },
+      "readyAt": {
+        "timestampValue": "2026-11-27T09:59:46.622Z"
+      },
+      "sessionId": {
+        "stringValue": "53cacd8a-6b05-49b1-a3ea-79370e195afe"
+      }
+    }
+  },
+  {
+    "mission": "ms_5_20261127_0000_utc",
+    "start": {
+      "timestampValue": "2026-11-27T00:00:00Z"
+    },
+    "player": {
+      "startedAt": {
+        "timestampValue": "2026-11-27T00:00:00.349Z"
+      },
+      "gpsAccuracyMeters": {
+        "doubleValue": 10
+      },
+      "timeSec": {
+        "integerValue": "111"
+      },
+      "clientElapsedRealtimeMs": {
+        "integerValue": "47021114"
+      },
+      "finishedAt": {
+        "nullValue": null
+      },
+      "state": {
+        "stringValue": "MS"
+      },
+      "joinedAt": {
+        "timestampValue": "2026-11-26T23:56:56.742Z"
+      },
+      "readyAt": {
+        "timestampValue": "2026-11-26T23:59:57.779Z"
+      },
+      "withdrawnAt": {
+        "timestampValue": "2026-11-27T00:02:00.737Z"
+      },
+      "sessionId": {
+        "stringValue": "53cacd8a-6b05-49b1-a3ea-79370e195afe"
+      },
+      "startPeerUid": {
+        "stringValue": "ASAFLPLJs6e5B3ppJwVf69MeBcE2"
+      },
+      "progressKm": {
+        "doubleValue": 0
+      },
+      "lastUpdatedAt": {
+        "timestampValue": "2026-11-27T00:01:51.977Z"
+      },
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "eloDelta": {
+        "integerValue": "0"
+      }
+    }
+  },
+  {
+    "mission": "ms_5_20261126_2300_utc",
+    "start": {
+      "timestampValue": "2026-11-26T23:00:00Z"
+    },
+    "player": {
+      "joinedAt": {
+        "timestampValue": "2026-11-26T22:51:48.831Z"
+      },
+      "finishedAt": {
+        "nullValue": null
+      },
+      "timeSec": {
+        "integerValue": "624"
+      },
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "readyAt": {
+        "timestampValue": "2026-11-26T22:59:54.924Z"
+      },
+      "progressKm": {
+        "doubleValue": 0
+      },
+      "startedAt": {
+        "timestampValue": "2026-11-26T23:00:01.876Z"
+      },
+      "lastUpdatedAt": {
+        "timestampValue": "2026-11-26T23:10:25.152Z"
+      },
+      "gpsAccuracyMeters": {
+        "doubleValue": 10
+      },
+      "startPeerUid": {
+        "stringValue": "ASAFLPLJs6e5B3ppJwVf69MeBcE2"
+      },
+      "withdrawnAt": {
+        "timestampValue": "2026-11-26T23:10:29.230Z"
+      },
+      "state": {
+        "stringValue": "MS"
+      },
+      "clientElapsedRealtimeMs": {
+        "integerValue": "43934239"
+      },
+      "sessionId": {
+        "stringValue": "53cacd8a-6b05-49b1-a3ea-79370e195afe"
+      },
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      }
+    }
+  },
+  {
+    "mission": "ms_5_20261126_2200_utc",
+    "start": {
+      "timestampValue": "2026-11-26T22:00:00Z"
+    },
+    "player": {
+      "joinedAt": {
+        "timestampValue": "2026-11-26T21:49:05.132Z"
+      },
+      "withdrawnAt": {
+        "timestampValue": "2026-11-26T22:10:31.337Z"
+      },
+      "gpsAccuracyMeters": {
+        "doubleValue": 10
+      },
+      "state": {
+        "stringValue": "MS"
+      },
+      "progressKm": {
+        "doubleValue": 0
+      },
+      "startedAt": {
+        "timestampValue": "2026-11-26T22:00:00.873Z"
+      },
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "clientElapsedRealtimeMs": {
+        "integerValue": "40333192"
+      },
+      "readyAt": {
+        "timestampValue": "2026-11-26T21:59:53.125Z"
+      },
+      "sessionId": {
+        "stringValue": "53cacd8a-6b05-49b1-a3ea-79370e195afe"
+      },
+      "startPeerUid": {
+        "stringValue": "ASAFLPLJs6e5B3ppJwVf69MeBcE2"
+      },
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "timeSec": {
+        "integerValue": "623"
+      },
+      "finishedAt": {
+        "nullValue": null
+      },
+      "lastUpdatedAt": {
+        "timestampValue": "2026-11-26T22:10:24.037Z"
+      }
+    }
+  },
+  {
+    "mission": "ms_5_20261126_2100_utc",
+    "start": {
+      "timestampValue": "2026-11-26T21:00:00Z"
+    },
+    "player": {
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "lastUpdatedAt": {
+        "timestampValue": "2026-11-26T21:02:02.975Z"
+      },
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "timeSec": {
+        "integerValue": "122"
+      },
+      "state": {
+        "stringValue": "MS"
+      },
+      "progressKm": {
+        "doubleValue": 0
+      },
+      "readyAt": {
+        "timestampValue": "2026-11-26T20:59:59.409Z"
+      },
+      "finishedAt": {
+        "nullValue": null
+      },
+      "withdrawnAt": {
+        "timestampValue": "2026-11-26T21:02:13.059Z"
+      },
+      "startPeerUid": {
+        "stringValue": "ASAFLPLJs6e5B3ppJwVf69MeBcE2"
+      },
+      "gpsAccuracyMeters": {
+        "doubleValue": 10
+      },
+      "joinedAt": {
+        "timestampValue": "2026-11-26T20:30:47.888Z"
+      },
+      "sessionId": {
+        "stringValue": "53cacd8a-6b05-49b1-a3ea-79370e195afe"
+      },
+      "startedAt": {
+        "timestampValue": "2026-11-26T21:00:00.309Z"
+      },
+      "clientElapsedRealtimeMs": {
+        "integerValue": "36232137"
+      }
+    }
+  },
+  {
+    "mission": "ms_5_20261126_2000_utc",
+    "start": {
+      "timestampValue": "2026-11-26T20:00:00Z"
+    },
+    "player": {
+      "timeSec": {
+        "integerValue": "623"
+      },
+      "gpsAccuracyMeters": {
+        "doubleValue": 10
+      },
+      "joinedAt": {
+        "timestampValue": "2026-11-26T19:49:36.496Z"
+      },
+      "withdrawnAt": {
+        "timestampValue": "2026-11-26T20:10:31.102Z"
+      },
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "readyAt": {
+        "timestampValue": "2026-11-26T19:59:59.334Z"
+      },
+      "clientElapsedRealtimeMs": {
+        "integerValue": "33133095"
+      },
+      "sessionId": {
+        "stringValue": "53cacd8a-6b05-49b1-a3ea-79370e195afe"
+      },
+      "lastUpdatedAt": {
+        "timestampValue": "2026-11-26T20:10:23.975Z"
+      },
+      "startPeerUid": {
+        "stringValue": "ASAFLPLJs6e5B3ppJwVf69MeBcE2"
+      },
+      "finishedAt": {
+        "nullValue": null
+      },
+      "progressKm": {
+        "doubleValue": 0
+      },
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "startedAt": {
+        "timestampValue": "2026-11-26T20:00:00.742Z"
+      },
+      "state": {
+        "stringValue": "MS"
+      }
+    }
+  },
+  {
+    "mission": "ms_2_20261125_2100_utc",
+    "start": {
+      "timestampValue": "2026-11-25T21:00:00Z"
+    },
+    "player": {
+      "lastUpdatedAt": {
+        "timestampValue": "2026-11-25T21:20:00.719Z"
+      },
+      "finishedAt": {
+        "timestampValue": "2026-11-25T21:20:00.719Z"
+      },
+      "progressKm": {
+        "doubleValue": 2.5
+      },
+      "clientElapsedRealtimeMs": {
+        "integerValue": "2097887816"
+      },
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "paceSecPerKm": {
+        "doubleValue": 480
+      },
+      "startPeerUid": {
+        "stringValue": "xt2VohxckpgywoiQdIQGbUfxYzu2"
+      },
+      "timeSec": {
+        "integerValue": "1200"
+      },
+      "gpsAccuracyMeters": {
+        "doubleValue": 3.7249999046325684
+      },
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "startedAt": {
+        "timestampValue": "2026-11-25T21:00:01.547Z"
+      },
+      "joinedAt": {
+        "timestampValue": "2026-11-25T20:52:27.408Z"
+      },
+      "sessionId": {
+        "stringValue": "0c625e71-857c-41f8-b12a-64590b59c666"
+      },
+      "readyAt": {
+        "timestampValue": "2026-11-25T20:59:58.024Z"
+      },
+      "state": {
+        "stringValue": "MS"
+      }
+    }
+  },
+  {
+    "mission": "ms_5_20261125_1600_utc",
+    "start": {
+      "timestampValue": "2026-11-25T16:00:00Z"
+    },
+    "player": {
+      "startPeerUid": {
+        "stringValue": "opqegxCJEDMuHqxMC957u4DsZcu1"
+      },
+      "timeSec": {
+        "integerValue": "84"
+      },
+      "startedAt": {
+        "timestampValue": "2026-11-25T16:00:01.852Z"
+      },
+      "state": {
+        "stringValue": "MS"
+      },
+      "readyAt": {
+        "timestampValue": "2026-11-25T15:59:58.011Z"
+      },
+      "gpsAccuracyMeters": {
+        "doubleValue": 1.7660000324249268
+      },
+      "withdrawnAt": {
+        "timestampValue": "2026-11-25T16:01:24.588Z"
+      },
+      "progressKm": {
+        "doubleValue": 0
+      },
+      "joinedAt": {
+        "timestampValue": "2026-11-25T15:58:12.181Z"
+      },
+      "sessionId": {
+        "stringValue": "0c625e71-857c-41f8-b12a-64590b59c666"
+      },
+      "clientElapsedRealtimeMs": {
+        "integerValue": "2078780768"
+      },
+      "lastUpdatedAt": {
+        "timestampValue": "2026-11-25T16:01:24.266Z"
+      },
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "finishedAt": {
+        "nullValue": null
+      }
+    }
+  },
+  {
+    "mission": "ms_5_20261125_1400_utc",
+    "start": {
+      "timestampValue": "2026-11-25T14:00:00Z"
+    },
+    "player": {
+      "finishedAt": {
+        "nullValue": null
+      },
+      "joinedAt": {
+        "timestampValue": "2026-11-25T13:57:15.333Z"
+      },
+      "progressKm": {
+        "doubleValue": 0
+      },
+      "readyAt": {
+        "timestampValue": "2026-11-25T13:59:46.671Z"
+      },
+      "clientElapsedRealtimeMs": {
+        "integerValue": "2071792554"
+      },
+      "withdrawnAt": {
+        "timestampValue": "2026-11-25T14:04:58.864Z"
+      },
+      "startedAt": {
+        "timestampValue": "2026-11-25T14:00:00.484Z"
+      },
+      "sessionId": {
+        "stringValue": "0c625e71-857c-41f8-b12a-64590b59c666"
+      },
+      "startPeerUid": {
+        "stringValue": "opqegxCJEDMuHqxMC957u4DsZcu1"
+      },
+      "gpsAccuracyMeters": {
+        "doubleValue": 3
+      },
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "timeSec": {
+        "integerValue": "295"
+      },
+      "state": {
+        "stringValue": "MS"
+      },
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "lastUpdatedAt": {
+        "timestampValue": "2026-11-25T14:04:56.043Z"
+      }
+    }
+  },
+  {
+    "mission": "ms_5_20261125_1300_utc",
+    "start": {
+      "timestampValue": "2026-11-25T13:00:00Z"
+    },
+    "player": {
+      "gpsAccuracyMeters": {
+        "doubleValue": 5.369999885559082
+      },
+      "timeSec": {
+        "integerValue": "53"
+      },
+      "finishedAt": {
+        "nullValue": null
+      },
+      "startPeerUid": {
+        "stringValue": "ASAFLPLJs6e5B3ppJwVf69MeBcE2"
+      },
+      "withdrawnAt": {
+        "timestampValue": "2026-11-25T13:00:54.865Z"
+      },
+      "clientElapsedRealtimeMs": {
+        "integerValue": "2067949878"
+      },
+      "readyAt": {
+        "timestampValue": "2026-11-25T12:59:56.403Z"
+      },
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "startedAt": {
+        "timestampValue": "2026-11-25T13:00:01.467Z"
+      },
+      "progressKm": {
+        "doubleValue": 0
+      },
+      "state": {
+        "stringValue": "MS"
+      },
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "sessionId": {
+        "stringValue": "0c625e71-857c-41f8-b12a-64590b59c666"
+      },
+      "lastUpdatedAt": {
+        "timestampValue": "2026-11-25T13:00:53.381Z"
+      },
+      "joinedAt": {
+        "timestampValue": "2026-11-25T12:42:23.066Z"
+      }
+    }
+  },
+  {
+    "mission": "ms_5_20261125_1000_utc",
+    "start": {
+      "timestampValue": "2026-11-25T10:00:00Z"
+    },
+    "player": {
+      "joinedAt": {
+        "timestampValue": "2026-11-25T09:55:28.961Z"
+      },
+      "startedAt": {
+        "timestampValue": "2026-11-25T10:00:02.753Z"
+      },
+      "withdrawnAt": {
+        "timestampValue": "2026-11-25T10:01:34.608Z"
+      },
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "readyAt": {
+        "timestampValue": "2026-11-25T10:00:00.636Z"
+      },
+      "gpsAccuracyMeters": {
+        "doubleValue": 3
+      },
+      "lastUpdatedAt": {
+        "timestampValue": "2026-11-25T10:01:25.151Z"
+      },
+      "progressKm": {
+        "doubleValue": 0
+      },
+      "timeSec": {
+        "integerValue": "84"
+      },
+      "state": {
+        "stringValue": "MS"
+      },
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "clientElapsedRealtimeMs": {
+        "integerValue": "2057181578"
+      },
+      "sessionId": {
+        "stringValue": "0c625e71-857c-41f8-b12a-64590b59c666"
+      },
+      "finishedAt": {
+        "nullValue": null
+      },
+      "startPeerUid": {
+        "stringValue": "ASAFLPLJs6e5B3ppJwVf69MeBcE2"
+      }
+    }
+  },
+  {
+    "mission": "ms_5_20261125_0000_utc",
+    "start": {
+      "timestampValue": "2026-11-25T00:00:00Z"
+    },
+    "player": {
+      "lastUpdatedAt": {
+        "timestampValue": "2026-11-25T00:10:29.938Z"
+      },
+      "sessionId": {
+        "stringValue": "0c625e71-857c-41f8-b12a-64590b59c666"
+      },
+      "withdrawnAt": {
+        "timestampValue": "2026-11-25T00:16:00.986Z"
+      },
+      "clientElapsedRealtimeMs": {
+        "integerValue": "2021726380"
+      },
+      "joinedAt": {
+        "timestampValue": "2026-11-24T23:51:12.088Z"
+      },
+      "state": {
+        "stringValue": "MS"
+      },
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "startedAt": {
+        "timestampValue": "2026-11-25T00:00:09.176Z"
+      },
+      "timeSec": {
+        "integerValue": "629"
+      },
+      "readyAt": {
+        "timestampValue": "2026-11-24T23:59:55.752Z"
+      },
+      "gpsAccuracyMeters": {
+        "doubleValue": 3
+      },
+      "finishedAt": {
+        "nullValue": null
+      },
+      "startPeerUid": {
+        "stringValue": "ASAFLPLJs6e5B3ppJwVf69MeBcE2"
+      },
+      "progressKm": {
+        "doubleValue": 0
+      }
+    }
+  },
+  {
+    "mission": "ms_5_20261124_2100_utc",
+    "start": {
+      "timestampValue": "2026-11-24T21:00:00Z"
+    },
+    "player": {
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "readyAt": {
+        "timestampValue": "2026-11-24T20:59:57.130Z"
+      },
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "startPeerUid": {
+        "stringValue": "ASAFLPLJs6e5B3ppJwVf69MeBcE2"
+      },
+      "sessionId": {
+        "stringValue": "0c625e71-857c-41f8-b12a-64590b59c666"
+      },
+      "finishedAt": {
+        "nullValue": null
+      },
+      "timeSec": {
+        "integerValue": "112"
+      },
+      "gpsAccuracyMeters": {
+        "doubleValue": 3.013000011444092
+      },
+      "state": {
+        "stringValue": "MS"
+      },
+      "startedAt": {
+        "timestampValue": "2026-11-24T21:00:00.504Z"
+      },
+      "joinedAt": {
+        "timestampValue": "2026-11-24T20:57:09.695Z"
+      },
+      "lastUpdatedAt": {
+        "timestampValue": "2026-11-24T21:01:54.318Z"
+      },
+      "progressKm": {
+        "doubleValue": 0
+      },
+      "clientElapsedRealtimeMs": {
+        "integerValue": "2010409745"
+      }
+    }
+  },
+  {
+    "mission": "ms_5_20261124_1800_utc",
+    "start": {
+      "timestampValue": "2026-11-24T18:00:00Z"
+    },
+    "player": {
+      "progressKm": {
+        "doubleValue": 0
+      },
+      "clientElapsedRealtimeMs": {
+        "integerValue": "2000117745"
+      },
+      "finishedAt": {
+        "nullValue": null
+      },
+      "timeSec": {
+        "integerValue": "621"
+      },
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "startedAt": {
+        "timestampValue": "2026-11-24T18:00:00.779Z"
+      },
+      "joinedAt": {
+        "timestampValue": "2026-11-24T17:57:02.158Z"
+      },
+      "sessionId": {
+        "stringValue": "0c625e71-857c-41f8-b12a-64590b59c666"
+      },
+      "withdrawnAt": {
+        "timestampValue": "2026-11-24T18:10:31.517Z"
+      },
+      "readyAt": {
+        "timestampValue": "2026-11-24T17:59:59.388Z"
+      },
+      "state": {
+        "stringValue": "MS"
+      },
+      "lastUpdatedAt": {
+        "timestampValue": "2026-11-24T18:10:21.240Z"
+      },
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "startPeerUid": {
+        "stringValue": "xt2VohxckpgywoiQdIQGbUfxYzu2"
+      },
+      "gpsAccuracyMeters": {
+        "doubleValue": 3
+      }
+    }
+  },
+  {
+    "mission": "ms_2_20261124_1600_utc",
+    "start": {
+      "timestampValue": "2026-11-24T16:00:00Z"
+    },
+    "player": {
+      "readyAt": {
+        "timestampValue": "2026-11-24T15:59:49.050Z"
+      },
+      "withdrawnAt": {
+        "timestampValue": "2026-11-24T16:01:39.516Z"
+      },
+      "paceSecPerKm": {
+        "doubleValue": 5054.139562056903
+      },
+      "startPeerUid": {
+        "stringValue": "ASAFLPLJs6e5B3ppJwVf69MeBcE2"
+      },
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "state": {
+        "stringValue": "MS"
+      },
+      "startedAt": {
+        "timestampValue": "2026-11-24T16:00:00.288Z"
+      },
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "sessionId": {
+        "stringValue": "0c625e71-857c-41f8-b12a-64590b59c666"
+      },
+      "clientElapsedRealtimeMs": {
+        "integerValue": "1992389546"
+      },
+      "finishedAt": {
+        "nullValue": null
+      },
+      "joinedAt": {
+        "timestampValue": "2026-11-24T15:51:21.554Z"
+      },
+      "progressKm": {
+        "doubleValue": 0.018202900586812922
+      },
+      "timeSec": {
+        "integerValue": "92"
+      },
+      "lastUpdatedAt": {
+        "timestampValue": "2026-11-24T16:01:33.036Z"
+      },
+      "gpsAccuracyMeters": {
+        "doubleValue": 4.015999794006348
+      }
+    }
+  },
+  {
+    "mission": "ms_2_20261123_2300_utc",
+    "start": {
+      "timestampValue": "2026-11-23T23:00:00Z"
+    },
+    "player": {
+      "clientElapsedRealtimeMs": {
+        "integerValue": "1932176652"
+      },
+      "progressKm": {
+        "doubleValue": 2.5
+      },
+      "startedAt": {
+        "timestampValue": "2026-11-23T23:00:02.806Z"
+      },
+      "finishedAt": {
+        "timestampValue": "2026-11-23T23:18:01.694Z"
+      },
+      "joinedAt": {
+        "timestampValue": "2026-11-23T22:46:06.941Z"
+      },
+      "timeSec": {
+        "integerValue": "1080"
+      },
+      "sessionId": {
+        "stringValue": "0c625e71-857c-41f8-b12a-64590b59c666"
+      },
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "startPeerUid": {
+        "stringValue": "xt2VohxckpgywoiQdIQGbUfxYzu2"
+      },
+      "paceSecPerKm": {
+        "doubleValue": 432
+      },
+      "readyAt": {
+        "timestampValue": "2026-11-23T22:59:48.705Z"
+      },
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "gpsAccuracyMeters": {
+        "doubleValue": 4.686999797821045
+      },
+      "state": {
+        "stringValue": "MS"
+      },
+      "lastUpdatedAt": {
+        "timestampValue": "2026-11-23T23:18:01.694Z"
+      }
+    }
+  },
+  {
+    "mission": "ms_2_20261123_2200_utc",
+    "start": {
+      "timestampValue": "2026-11-23T22:00:00Z"
+    },
+    "player": {
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "finishedAt": {
+        "nullValue": null
+      },
+      "readyAt": {
+        "timestampValue": "2026-11-23T22:00:09.111Z"
+      },
+      "timeSec": {
+        "integerValue": "0"
+      },
+      "withdrawnAt": {
+        "timestampValue": "2026-11-23T22:00:22.982Z"
+      },
+      "progressKm": {
+        "doubleValue": 0
+      },
+      "state": {
+        "stringValue": "MS"
+      },
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "joinedAt": {
+        "timestampValue": "2026-11-23T21:59:38.849Z"
+      }
+    }
+  },
+  {
+    "mission": "ms_5_20261123_0900_utc",
+    "start": {
+      "timestampValue": "2026-11-23T09:00:00Z"
+    },
+    "player": {
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "readyAt": {
+        "timestampValue": "2026-11-23T08:59:57.320Z"
+      },
+      "finishedAt": {
+        "nullValue": null
+      },
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "progressKm": {
+        "doubleValue": 0
+      },
+      "joinedAt": {
+        "timestampValue": "2026-11-23T08:59:42.147Z"
+      },
+      "timeSec": {
+        "integerValue": "0"
+      },
+      "state": {
+        "stringValue": "MS"
+      }
+    }
+  },
+  {
+    "mission": "ms_2_20261122_1600_utc",
+    "start": {
+      "timestampValue": "2026-11-22T16:00:00Z"
+    },
+    "player": {
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "joinedAt": {
+        "timestampValue": "2026-11-22T15:37:20.416Z"
+      },
+      "readyAt": {
+        "timestampValue": "2026-11-22T16:04:47.654Z"
+      },
+      "timeSec": {
+        "integerValue": "0"
+      },
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "withdrawnAt": {
+        "timestampValue": "2026-11-22T16:04:51.803Z"
+      },
+      "state": {
+        "stringValue": "MS"
+      },
+      "progressKm": {
+        "doubleValue": 0
+      },
+      "finishedAt": {
+        "nullValue": null
+      }
+    }
+  },
+  {
+    "mission": "ms_2_20261122_1500_utc",
+    "start": {
+      "timestampValue": "2026-11-22T15:00:00Z"
+    },
+    "player": {
+      "timeSec": {
+        "integerValue": "667"
+      },
+      "lastUpdatedAt": {
+        "timestampValue": "2026-11-22T15:11:08.299Z"
+      },
+      "startPeerUid": {
+        "stringValue": "xt2VohxckpgywoiQdIQGbUfxYzu2"
+      },
+      "clientElapsedRealtimeMs": {
+        "integerValue": "1816557391"
+      },
+      "progressKm": {
+        "doubleValue": 2.5
+      },
+      "readyAt": {
+        "timestampValue": "2026-11-22T14:59:55.247Z"
+      },
+      "startedAt": {
+        "timestampValue": "2026-11-22T15:00:00.448Z"
+      },
+      "gpsAccuracyMeters": {
+        "doubleValue": 1.2000000476837158
+      },
+      "finishedAt": {
+        "timestampValue": "2026-11-22T15:11:08.299Z"
+      },
+      "joinedAt": {
+        "timestampValue": "2026-11-22T14:55:51.334Z"
+      },
+      "eloDelta": {
+        "integerValue": "30"
+      },
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "paceSecPerKm": {
+        "doubleValue": 266.04968603390137
+      },
+      "state": {
+        "stringValue": "MS"
+      },
+      "sessionId": {
+        "stringValue": "e6c82294-b0bb-434e-b289-4a8d879afcfd"
+      }
+    }
+  },
+  {
+    "mission": "ms_2_20261122_1200_utc",
+    "start": {
+      "timestampValue": "2026-11-22T12:00:00Z"
+    },
+    "player": {
+      "lastUpdatedAt": {
+        "timestampValue": "2026-11-22T12:03:32.668Z"
+      },
+      "gpsAccuracyMeters": {
+        "doubleValue": 1.2999999523162842
+      },
+      "withdrawnAt": {
+        "timestampValue": "2026-11-22T12:19:50.797Z"
+      },
+      "timeSec": {
+        "integerValue": "212"
+      },
+      "startPeerUid": {
+        "stringValue": "xt2VohxckpgywoiQdIQGbUfxYzu2"
+      },
+      "paceSecPerKm": {
+        "doubleValue": 12547.2728326973
+      },
+      "joinedAt": {
+        "timestampValue": "2026-11-22T11:46:53.261Z"
+      },
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "startedAt": {
+        "timestampValue": "2026-11-22T12:00:08.790Z"
+      },
+      "state": {
+        "stringValue": "MS"
+      },
+      "sessionId": {
+        "stringValue": "e6c82294-b0bb-434e-b289-4a8d879afcfd"
+      },
+      "progressKm": {
+        "doubleValue": 0.01689610187223658
+      },
+      "finishedAt": {
+        "nullValue": null
+      },
+      "clientElapsedRealtimeMs": {
+        "integerValue": "1805309106"
+      },
+      "readyAt": {
+        "timestampValue": "2026-11-22T12:00:08.248Z"
+      }
+    }
+  },
+  {
+    "mission": "ms_10_20261122_1100_utc",
+    "start": {
+      "timestampValue": "2026-11-22T11:00:00Z"
+    },
+    "player": {
+      "progressKm": {
+        "doubleValue": 0
+      },
+      "finishedAt": {
+        "nullValue": null
+      },
+      "state": {
+        "stringValue": "MS"
+      },
+      "readyAt": {
+        "timestampValue": "2026-11-22T11:01:56.239Z"
+      },
+      "withdrawnAt": {
+        "timestampValue": "2026-11-22T11:02:08.856Z"
+      },
+      "joinedAt": {
+        "timestampValue": "2026-11-22T10:59:11.513Z"
+      },
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "timeSec": {
+        "integerValue": "0"
+      }
+    }
+  },
+  {
+    "mission": "5_20261121_2200_utc",
+    "start": {
+      "timestampValue": "2026-11-21T22:00:00Z"
+    },
+    "player": {
+      "progressKm": {
+        "doubleValue": 0
+      },
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "finishedAt": {
+        "nullValue": null
+      },
+      "withdrawnAt": {
+        "timestampValue": "2026-11-21T23:42:47.587Z"
+      },
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "state": {
+        "stringValue": ""
+      },
+      "readyAt": {
+        "timestampValue": "2026-11-21T23:42:35.323Z"
+      },
+      "joinedAt": {
+        "timestampValue": "2026-11-21T21:51:54.446Z"
+      },
+      "timeSec": {
+        "integerValue": "0"
+      }
+    }
+  },
+  {
+    "mission": "2_20261121_1700",
+    "start": {
+      "timestampValue": "2026-11-21T20:00:00Z"
+    },
+    "player": {
+      "progressKm": {
+        "doubleValue": 0
+      },
+      "withdrawnAt": {
+        "timestampValue": "2026-11-21T23:53:56.040Z"
+      },
+      "finishedAt": {
+        "nullValue": null
+      },
+      "readyAt": {
+        "timestampValue": "2026-11-21T23:53:50.577Z"
+      },
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "state": {
+        "stringValue": ""
+      },
+      "joinedAt": {
+        "timestampValue": "2026-11-21T17:23:24.433Z"
+      },
+      "timeSec": {
+        "integerValue": "0"
+      },
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      }
+    }
+  },
+  {
+    "mission": "10_20261121_2000_utc",
+    "start": {
+      "timestampValue": "2026-11-21T20:00:00Z"
+    },
+    "player": {
+      "progressKm": {
+        "doubleValue": 0
+      },
+      "finishedAt": {
+        "nullValue": null
+      },
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "state": {
+        "stringValue": ""
+      },
+      "timeSec": {
+        "integerValue": "0"
+      },
+      "joinedAt": {
+        "timestampValue": "2026-11-21T19:49:05.325Z"
+      }
+    }
+  },
+  {
+    "mission": "2_20261121_1500",
+    "start": {
+      "timestampValue": "2026-11-21T19:00:00Z"
+    },
+    "player": {
+      "finishedAt": {
+        "nullValue": null
+      },
+      "progressKm": {
+        "doubleValue": 0
+      },
+      "state": {
+        "stringValue": ""
+      },
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "timeSec": {
+        "integerValue": "0"
+      },
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "joinedAt": {
+        "timestampValue": "2026-11-21T18:40:02.381Z"
+      }
+    }
+  },
+  {
+    "mission": "2_20261121_1400",
+    "start": {
+      "timestampValue": "2026-11-21T18:00:00Z"
+    },
+    "player": {
+      "joinedAt": {
+        "timestampValue": "2026-11-21T17:00:59.862Z"
+      },
+      "eloDelta": {
+        "integerValue": "0"
+      },
+      "state": {
+        "stringValue": ""
+      },
+      "finishedAt": {
+        "nullValue": null
+      },
+      "name": {
+        "stringValue": "Rodrigo Schmoeller"
+      },
+      "progressKm": {
+        "doubleValue": 0
+      },
+      "timeSec": {
+        "integerValue": "0"
+      }
+    }
+  }
+]

@@ -1,0 +1,8 @@
+{
+  "tag_name": "v1.0.33",
+  "target_commitish": "main",
+  "name": "v1.0.33 - Build Atualizado (Re-assinado)",
+  "body": "## Novidades - v1.0.33\n\n### Build Atualizado\n- **Re-assinado com nova versao** (versionCode 32, versionName 1.0.33)\n- Mesma base de codigo da v1.0.32 (botao Desistir Hold-to-Abandon funcional)\n- Nenhuma alteracao funcional - apenas atualizacao de versao e re-assinatura\n\n### Funcionalidades Mantidas (da v1.0.32)\n- **Botao Desistir (Hold-to-Abandon)** na tela de corrida competitiva\n- Design pill-shaped (capsula) 64dp altura, preenchimento animado 1.5s\n- Estados: Repouso -> Segurando -> Solto cedo -> Confirmado\n- Haptics: TextHandleMove (iniciar), LongPress (confirmar)\n- Acessibilidade completa + Reduced motion support\n\n### Build\n- versionCode: 32\n- versionName: 1.0.33\n- Assinado com a mesma chave de upload (CN=Elite)\n- Compilado com AGP 9.5.1, Kotlin 2.4.21, Gradle 9.5.1\n\n### Testes\n- Build release compilado com sucesso\n- APK assinado e verificado com apksigner\n- Instalado e testado no emulador",
+  "draft": false,
+  "prerelease": false
+}

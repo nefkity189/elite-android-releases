@@ -269,7 +269,9 @@ class PlanRepository(
         ritmoMedioSegundos: Double?,
         esforcoPercebido: Int,
         anotacoes: String? = null,
-        diagnostics: com.elite.sch.app.tracker.GpsDiagnostics? = null
+        diagnostics: com.elite.sch.app.tracker.GpsDiagnostics? = null,
+        sessionStartMillis: Long? = null,
+        sessionEndMillis: Long? = null
     ): Long {
         val id = workoutLogDao.insertLog(
             WorkoutLogEntity(
@@ -280,6 +282,8 @@ class PlanRepository(
                 esforcoPercebido = esforcoPercebido,
                 anotacoes = anotacoes,
                 finalizadoEm = System.currentTimeMillis(),
+                sessionStartMillis = sessionStartMillis,
+                sessionEndMillis = sessionEndMillis,
                 gpsRecebidas = diagnostics?.received ?: 0,
                 gpsAceitas = diagnostics?.accepted ?: 0,
                 gpsRejPrecisao = diagnostics?.rejectedAccuracy ?: 0,
@@ -648,7 +652,9 @@ class PlanRepository(
         diagnostics: com.elite.sch.app.tracker.GpsDiagnostics?,
         dor: Int,
         regiaoDor: String?,
-        today: LocalDate
+        today: LocalDate,
+        sessionStartMillis: Long? = null,
+        sessionEndMillis: Long? = null
     ): Pair<Long, AdaptiveResult?> {
         return database.withTransaction {
             val logId = finishRunWithLog(
@@ -658,7 +664,9 @@ class PlanRepository(
                 ritmoMedioSegundos = ritmoMedioSegundos,
                 esforcoPercebido = esforcoPercebido,
                 anotacoes = anotacoes,
-                diagnostics = diagnostics
+                diagnostics = diagnostics,
+                sessionStartMillis = sessionStartMillis,
+                sessionEndMillis = sessionEndMillis
             )
             var pendente: AdaptiveResult? = null
             try {

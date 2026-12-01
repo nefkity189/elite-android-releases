@@ -93,6 +93,8 @@ data class WorkspaceState(
  */
 data class RunSummaryData(
     val workoutId: Long,
+    val sessionStartMillis: Long? = null,
+    val sessionEndMillis: Long? = null,
     val workoutTitle: String,
     val elapsedSeconds: Long,
     val totalDistanceMeters: Double,
@@ -116,6 +118,8 @@ sealed interface AppScreen {
     data object FullPlan : AppScreen
     data object Progress : AppScreen
     data object Profile : AppScreen
+    data object CoachSettings : AppScreen
+    data object HealthSettings : AppScreen
     data object PrivacyData : AppScreen
     data object ActiveRun : AppScreen
     data object WorkoutSummary : AppScreen

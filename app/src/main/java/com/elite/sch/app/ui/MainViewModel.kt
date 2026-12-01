@@ -3,6 +3,7 @@ package com.elite.sch.app.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
 import com.elite.sch.app.data.local.AppDatabase
 import com.elite.sch.app.data.local.BaseAppDatabase
 import com.elite.sch.app.data.local.DatabaseProvider
@@ -23,6 +24,9 @@ import com.elite.sch.app.generator.TemplatePlanInput
 import com.elite.sch.app.tracker.PaceCalculator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,7 +59,77 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val accountRepository = FirebaseAccountRepository(AccountStore.get(application))
+    data class PendingHistoryDelete(val modality: String, val log: WorkoutLogEntity)
+    private val _pendingHistoryDelete = MutableStateFlow<PendingHistoryDelete?>(null)
+    val pendingHistoryDelete: StateFlow<PendingHistoryDelete?> = _pendingHistoryDelete.asStateFlow()
+    private var historyDeleteJob: Job? = null
+
+    fun requestHistoryDelete(modality: String, log: WorkoutLogEntity, onError: () -> Unit) {
+        commitPendingHistoryDelete(onError)
+        _pendingHistoryDelete.value = PendingHistoryDelete(modality, log)
+        historyDeleteJob = viewModelScope.launch {
+            delay(6_000)
+            commitPendingHistoryDelete(onError)
+        }
+    }
+
+    fun undoHistoryDelete() {
+        historyDeleteJob?.cancel()
+        historyDeleteJob = null
+        _pendingHistoryDelete.value = null
+    }
+
+    fun commitPendingHistoryDelete(onError: () -> Unit = {}) {
+        val pending = _pendingHistoryDelete.value ?: return
+        historyDeleteJob?.cancel()
+        historyDeleteJob = null
+        _pendingHistoryDelete.value = null
+        deleteHistory(pending.modality, pending.log.id, onError)
+    }
+
+    fun deleteHistory(modality: String, logId: Long, onError: () -> Unit) {
+        viewModelScope.launch {
+            try { deleteHistoryNow(modality, logId) }
+            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (error: Exception) { android.util.Log.e("HistoryDelete", "Falha ao apagar corrida", error); onError() }
+        }
+    }
+
+    private suspend fun deleteHistoryNow(modality: String, logId: Long) {
+                val db = DatabaseProvider.getDatabase(modality, getApplication())
+                val logForHealth = db.workoutLogDao().getLogById(logId) ?: return
+                db.withTransaction {
+                    val log = db.workoutLogDao().getLogById(logId) ?: return@withTransaction
+                    check(db.activeRunDao().getActiveRun()?.workoutId != log.workoutId) { "Treino em andamento" }
+                    db.workoutLogDao().deleteById(logId)
+                    if (db.workoutLogDao().countForWorkout(log.workoutId) == 0) {
+                        db.routePointDao().deletePointsForWorkout(log.workoutId)
+                        val workout = db.workoutDao().getWorkoutById(log.workoutId)
+                        if (workout != null) {
+                            if (modality == DatabaseProvider.MODALIDADE_LIVRE || workout.planId == 0L)
+                                db.workoutDao().deleteWorkouts(listOf(workout))
+                            else db.workoutDao().updateWorkoutStatus(workout.id, WorkoutEntity.STATUS_PLANEJADO, null)
+                        }
+                    }
+                }
+                val context = getApplication<Application>()
+                runCatching { androidx.work.WorkManager.getInstance(context).cancelUniqueWork("health-$modality-$logId") }
+                    .onFailure { android.util.Log.w("HistoryDelete", "Falha ao cancelar envio ao Health Connect", it) }
+                // Health Connect is a separate store; its deletion must not roll back the local transaction.
+                runCatching {
+                    val client = androidx.health.connect.client.HealthConnectClient.getOrCreate(context)
+                    val permissions = client.permissionController.getGrantedPermissions()
+                    val prefix = "elite-$modality-$logId-${logForHealth.finalizadoEm}"
+                    if (androidx.health.connect.client.permission.HealthPermission.getWritePermission(androidx.health.connect.client.records.ExerciseSessionRecord::class) in permissions)
+                        client.deleteRecords(androidx.health.connect.client.records.ExerciseSessionRecord::class, emptyList(), listOf("$prefix-session"))
+                    if (androidx.health.connect.client.permission.HealthPermission.getWritePermission(androidx.health.connect.client.records.DistanceRecord::class) in permissions)
+                        client.deleteRecords(androidx.health.connect.client.records.DistanceRecord::class, emptyList(), listOf("$prefix-distance"))
+                }.onFailure { android.util.Log.w("HistoryDelete", "Health Connect não removeu a atividade", it) }
+                context.getSharedPreferences("health_settings", android.content.Context.MODE_PRIVATE).edit()
+                    .remove("synced-$modality-$logId-${logForHealth.finalizadoEm}").apply()
+    }
+
+    private val accountRepository = FirebaseAccountRepository(AccountStore.get(application), application)
     val accountState: StateFlow<AuthState> = accountRepository.authState
     private val loginPrefs = LoginPrefs(application)
     private val _restoreFinished = MutableStateFlow(false)
@@ -158,7 +232,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             accountRepository.updateUf(uf)
             dismissAccountDialog()
         } catch (error: Exception) {
-            android.widget.Toast.makeText(getApplication(), "Não foi possível salvar o estado. Verifique a conexão e tente novamente.", android.widget.Toast.LENGTH_LONG).show()
+            val message = if (error is IllegalStateException) error.message
+                else "Não foi possível salvar o estado. Verifique a conexão e tente novamente."
+            android.widget.Toast.makeText(getApplication(), message, android.widget.Toast.LENGTH_LONG).show()
         }
     } }
 
@@ -300,7 +376,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 totalSeconds = summary.elapsedSeconds,
                 totalDistanceMeters = summary.totalDistanceMeters
             )
-            val (_, sugestao) = repo.finishRunAndAdjust(
+            val (logId, sugestao) = repo.finishRunAndAdjust(
                 planId = workspaceManager.currentWorkspace.value.activePlan?.id,
                 workoutId = summary.workoutId,
                 duracaoSegundos = summary.elapsedSeconds,
@@ -309,10 +385,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 esforcoPercebido = esforcoPercebido,
                 anotacoes = anotacoes,
                 diagnostics = summary.gpsDiagnostics,
+                sessionStartMillis = summary.sessionStartMillis,
+                sessionEndMillis = summary.sessionEndMillis,
                 dor = dor,
                 regiaoDor = regiaoDor,
                 today = workspaceManager.currentWorkspace.value.currentDate
             )
+            val healthContext = getApplication<Application>()
+            try {
+            if (healthContext.getSharedPreferences("health_settings", android.content.Context.MODE_PRIVATE).getBoolean("saveWorkouts", true) && androidx.health.connect.client.HealthConnectClient.getSdkStatus(healthContext) == androidx.health.connect.client.HealthConnectClient.SDK_AVAILABLE) {
+                val healthClient = androidx.health.connect.client.HealthConnectClient.getOrCreate(healthContext)
+                val required = setOf(androidx.health.connect.client.permission.HealthPermission.getWritePermission(androidx.health.connect.client.records.ExerciseSessionRecord::class), androidx.health.connect.client.permission.HealthPermission.getWritePermission(androidx.health.connect.client.records.DistanceRecord::class))
+                if (runCatching { healthClient.permissionController.getGrantedPermissions().containsAll(required) }.getOrDefault(false)) {
+                    val modality = workspaceManager.currentWorkspace.value.modality
+                    val request = androidx.work.OneTimeWorkRequestBuilder<com.elite.sch.app.worker.HealthSyncWorker>().setInputData(androidx.work.workDataOf("modality" to modality, "logId" to logId, "authorizedWrite" to true)).build()
+                    androidx.work.WorkManager.getInstance(healthContext).enqueueUniqueWork("health-$modality-$logId", androidx.work.ExistingWorkPolicy.KEEP, request)
+                }
+            }
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                android.util.Log.w("MainViewModel", "Treino salvo localmente; não foi possível agendar o Health Connect", error)
+            }
             // Limpa o resumo após salvar (evita salvamento repetido / dados stale)
             workspaceManager.clearRunSummaryData()
         }
@@ -469,6 +563,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val result = previewRegeneration(newEndDate).getOrNull() ?: return
         val repo = workspaceManager.getRepository() ?: return
         viewModelScope.launch {
+            try {
             repo.applyRegeneration(
                 updatedPlan = result.updatedPlan,
                 toDelete = result.toDelete,
@@ -485,6 +580,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             onComplete()
+            android.widget.Toast.makeText(getApplication(), "Plano atualizado. Consulte seu cronograma.", android.widget.Toast.LENGTH_LONG).show()
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                android.util.Log.e("MainViewModel", "Failed to update plan", error)
+                android.widget.Toast.makeText(getApplication(), "Falha ao atualizar o plano. Tente novamente.", android.widget.Toast.LENGTH_LONG).show()
+            }
         }
     }
 
@@ -530,6 +632,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val repo = workspaceManager.getRepository() ?: return
         val plan = workspaceManager.currentWorkspace.value.activePlan ?: return
         viewModelScope.launch {
+            try {
             val adjustment = PlanAdjustmentEntity(
                 planId = plan.id,
                 tipo = tipo,
@@ -555,6 +658,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             onComplete()
+            android.widget.Toast.makeText(getApplication(), "Plano atualizado. Consulte seu cronograma.", android.widget.Toast.LENGTH_LONG).show()
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                android.util.Log.e("MainViewModel", "Failed to update plan", error)
+                android.widget.Toast.makeText(getApplication(), "Falha ao atualizar o plano. Tente novamente.", android.widget.Toast.LENGTH_LONG).show()
+            }
         }
     }
 
@@ -610,9 +720,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * O usuário escolhe onde mandar o arquivo (nuvem, e-mail, outro app) em vez de
      * o app decidir por ele.
      */
-    fun shareBackup(context: android.content.Context): Boolean {
-        val backupManager = BackupManager(getApplication())
-        return backupManager.shareBackupFile(context)
+    private var preparingShareBackup = false
+
+    fun shareBackup(context: android.content.Context, onResult: (Boolean) -> Unit) {
+        if (preparingShareBackup) return
+        preparingShareBackup = true
+        val manager = BackupManager(getApplication())
+        manager.exportBackup { result ->
+            viewModelScope.launch(Dispatchers.Main) {
+                preparingShareBackup = false
+                refreshBackupFileState()
+                onResult(result.isSuccess && manager.shareBackupFile(context))
+            }
+        }
     }
 
     /** Refresh do estado do arquivo de backup ao entrar na tela de perfil. */
@@ -729,6 +849,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun getRepository(): PlanRepository? = workspaceManager.getRepository()
 
     override fun onCleared() {
+        val pending = _pendingHistoryDelete.value
+        historyDeleteJob?.cancel()
+        if (pending != null) CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching { deleteHistoryNow(pending.modality, pending.log.id) }
+                .onFailure { android.util.Log.e("HistoryDelete", "Falha ao confirmar exclusão", it) }
+        }
         super.onCleared()
         workspaceManager.destroy()
     }

@@ -11,7 +11,9 @@ data class RawFix(
     val timeMillis: Long,
     /** Location.elapsedRealtimeNanos / 1_000_000 — relógio monotônico, usado nos filtros. */
     val elapsedRealtimeMillis: Long,
-    val isMock: Boolean = false
+    val isMock: Boolean = false,
+    /** Altitude do GPS do aparelho em metros; null se o aparelho não informou ou a precisão vertical é ruim. */
+    val altitude: Double? = null
 )
 
 enum class RejectReason { ACCURACY, BEFORE_START, WARMUP, SPEED, DISPLACEMENT }
@@ -133,7 +135,7 @@ class GpsSession(private val startElapsedRealtimeMillis: Long, initialDistanceMe
             accepted = true,
             reason = null,
             distanceAddedMeters = added,
-            point = GeoPoint(fix.latitude, fix.longitude, fix.accuracy, fix.timeMillis)
+            point = GeoPoint(fix.latitude, fix.longitude, fix.accuracy, fix.timeMillis, fix.altitude)
         )
     }
 

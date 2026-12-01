@@ -73,6 +73,8 @@ object RunnaTheme {
     val StatsLabelSize = 12.sp
     val StatsDividerHeight = 34.dp
     val StatsRowHeight = 64.dp
+    val ElevationRowHeight = 52.dp
+    val ElevationDividerHeight = 26.dp
 
     // Spacer overlays
     val FollowPillRadius = 15.dp

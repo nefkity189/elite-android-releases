@@ -1,8 +1,8 @@
 {
-  "tag_name": "v1.0.25",
+  "tag_name": "v1.0.56",
   "target_commitish": "main",
-  "name": "v1.0.25 - Anti Toque Acidental no Botão Desistir",
-  "body": "## ✨ Novidades - v1.0.25\n\n### 🛡️ Anti Toque Acidental no Botão Desistir\n- **Confirmação em duas etapas**: Agora ao tocar em \"Desistir\", aparece um diálogo de confirmação antes de encerrar a prova\n- **Prevenção de saídas involuntárias**: Evita que toques acidentais na tela finalizem a corrida prematuramente\n- **Feedback visual claro**: Diálogo com botões \"Cancelar\" e \"Confirmar desistência\" bem destacados\n\n### 🔧 Correções Técnicas\n- `ActiveRunScreen.kt`: Adicionado diálogo de confirmação antes de chamar `onGiveUp()`\n- `RunTrackingService.kt`: Mantida lógica de parada apenas após confirmação do usuário\n\n### 📦 Build\n- **versionCode**: 24\n- **versionName**: 1.0.25\n- Assinado com a mesma chave de upload\n\n### 🧪 Testes\n- ✅ Build release compilado com sucesso\n- ✅ Build debug testado no emulador (sem crashes)\n- ✅ Funcionalidade de confirmação validada manualmente",
+  "name": "Release v1.0.56 - Revert pageUrl to GitHub release page",
+  "body": "## Changes\n- Reverted `pageUrl` in `GitHubReleaseRepository.kt` back to use GitHub release page URL (`release.optString(\"html_url\")`)\n- The \"Ver no site\" button in the update dialog now opens the GitHub release page directly\n\n## Technical Details\n- Modified: `GitHubReleaseRepository.kt` to use `release.optString(\"html_url\")` as the page URL\n- App shows update notification with link to GitHub release page\n- No auto-download - user is redirected to GitHub release page for download\n\n## Build\n- versionCode: 55\n- versionName: 1.0.56\n- Signed release APK",
   "draft": false,
   "prerelease": false
 }

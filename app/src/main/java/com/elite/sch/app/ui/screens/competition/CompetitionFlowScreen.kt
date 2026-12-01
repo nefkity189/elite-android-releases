@@ -1,6 +1,7 @@
 package com.elite.sch.app.ui.screens.competition
 
 import android.content.Intent
+import com.elite.sch.app.data.competition.pointsFor
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -124,6 +126,7 @@ import com.elite.sch.app.ui.competition.CompetitionDemoViewModel
 import com.elite.sch.app.ui.competition.CompetitionDistance
 import com.elite.sch.app.ui.competition.DEMO_LATE_JOIN_WINDOW_MS
 import com.elite.sch.app.ui.competition.canLateJoin
+import com.elite.sch.app.ui.competition.canResume
 import com.elite.sch.app.ui.competition.lateJoinRemainingMs
 import com.elite.sch.app.ui.competition.DemoMission
 import com.elite.sch.app.ui.competition.readyRunners
@@ -155,6 +158,7 @@ import com.elite.sch.app.data.competition.PRESENCE_HEARTBEAT_MS
 import com.elite.sch.app.data.competition.PRESENCE_WINDOW_MS
 import com.elite.sch.app.data.competition.RoomPresenceCoordinator
 import com.elite.sch.app.data.competition.RoomPresencePrefs
+import com.elite.sch.app.data.competition.expired
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -163,18 +167,80 @@ import kotlin.math.roundToLong
 private enum class CompetitionPage { HUB, ROOM, NOT_STARTED, RACE, RESULT, RANKING, SEASON, ACHIEVEMENTS, SHARE, NOTICES, SPECTATE }
 
 @Composable
-fun CompetitionFlowScreen(runState: RunState, onClose: () -> Unit) {
+fun CompetitionFlowScreen(runState: RunState, onClose: () -> Unit, onActiveRun: () -> Unit = onClose, onSignIn: () -> Unit = onClose, onPickState: () -> Unit = onClose) {
     val model: CompetitionDemoViewModel = viewModel()
     val state by model.state.collectAsState()
     var pageName by rememberSaveable { mutableStateOf(CompetitionPage.HUB.name) }
     val page = CompetitionPage.valueOf(pageName)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val connectivity = remember(context) { context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager }
+    fun hasNetwork(): Boolean {
+        val network = connectivity.activeNetwork ?: return false
+        return connectivity.getNetworkCapabilities(network)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    }
+    var networkAvailable by remember { mutableStateOf(hasNetwork()) }
+    androidx.compose.runtime.DisposableEffect(connectivity) {
+        val callback = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) { networkAvailable = hasNetwork() }
+            override fun onLost(network: android.net.Network) { networkAvailable = hasNetwork() }
+            override fun onCapabilitiesChanged(network: android.net.Network, capabilities: android.net.NetworkCapabilities) { networkAvailable = hasNetwork() }
+        }
+        connectivity.registerDefaultNetworkCallback(callback)
+        onDispose { connectivity.unregisterNetworkCallback(callback) }
+    }
     var countdown by remember { mutableStateOf<Int?>(null) }
     var lastCountdownSecond by remember { mutableIntStateOf(-1) }
     var countdownMission by rememberSaveable { mutableStateOf("") }
+    var lastJoinAttempt by remember { mutableStateOf<DemoMission?>(null) }
+    val missionListState = rememberLazyListState()
 
-    fun go(to: CompetitionPage) { pageName = to.name }
+    fun go(to: CompetitionPage) { model.clearNotice(); pageName = to.name }
+    var networkWasUnavailable by remember { mutableStateOf(!networkAvailable) }
+    LaunchedEffect(networkAvailable) {
+        if (networkAvailable && networkWasUnavailable) model.refreshMissions()
+        networkWasUnavailable = !networkAvailable
+    }
+    LaunchedEffect(page, state.selectedMission.distance) {
+        if (page == CompetitionPage.RESULT) model.setRankingDistance(state.selectedMission.distance)
+    }
+
+    fun joinVisible(mission: DemoMission) {
+        lastJoinAttempt = mission
+        val manager = context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+        if (!androidx.core.location.LocationManagerCompat.isLocationEnabled(manager)) {
+            model.reportError("Ative a localização do celular antes de confirmar a inscrição.")
+            return
+        }
+        model.joinMission(mission) { joined ->
+            model.chooseMission(joined)
+            go(if (joined.status == MissionStatus.FINISHED) CompetitionPage.RESULT else CompetitionPage.ROOM)
+        }
+    }
+    var pendingJoin by remember { mutableStateOf<DemoMission?>(null) }
+    val alarmPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) {
+        val mission = pendingJoin
+        pendingJoin = null
+        if (mission != null && com.elite.sch.app.data.competition.LargadaAlarmScheduler.canSchedule(context)) joinVisible(mission)
+        else model.reportError("Permita alarmes e lembretes para receber a largada com a tela bloqueada.")
+    }
+    fun joinAfterLocation(mission: DemoMission) {
+        if (com.elite.sch.app.data.competition.LargadaAlarmScheduler.canSchedule(context)) joinVisible(mission)
+        else {
+            pendingJoin = mission
+            android.widget.Toast.makeText(context,"Permita alarmes e lembretes para ouvir a largada sem abrir a tela.",android.widget.Toast.LENGTH_LONG).show()
+            alarmPermission.launch(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                android.net.Uri.parse("package:${context.packageName}")))
+        }
+    }
+    val locationPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+        val mission = pendingJoin
+        pendingJoin = null
+        if (granted && mission != null) joinAfterLocation(mission)
+        else model.reportError("A localização precisa é necessária para preparar a largada com a tela bloqueada.")
+    }
 
     // The displayed start comes from the mission's absolute start timestamp.
     // The phone clock is not an authoritative server clock.
@@ -206,8 +272,20 @@ fun CompetitionFlowScreen(runState: RunState, onClose: () -> Unit) {
     }
     // Ao voltar para o app (tirou do bolso, saiu de outro app), grava a presença na hora, sem esperar o próximo ciclo.
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { model.setUiActive(false) }
+    }
     androidx.compose.runtime.DisposableEffect(lifecycleOwner, page) {
+        val rankPage = page in listOf(CompetitionPage.RANKING, CompetitionPage.RESULT, CompetitionPage.SHARE)
+        val resumed = lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+        model.setUiActive(resumed)
+        model.setRankingVisible(resumed && rankPage)
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                model.clearNotice()
+                model.setUiActive(true)
+                model.setRankingVisible(rankPage)
+            } else if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) model.setUiActive(false)
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME &&
                 page == CompetitionPage.ROOM &&
                 model.state.value.selectedMission.id.isNotBlank()
@@ -220,7 +298,7 @@ fun CompetitionFlowScreen(runState: RunState, onClose: () -> Unit) {
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer); model.setRankingVisible(false) }
     }
     // Toque na notificação de largada: abre a sala da missão.
     val roomRequest by RoomPresenceCoordinator.openRoomRequest.collectAsState()
@@ -231,9 +309,13 @@ fun CompetitionFlowScreen(runState: RunState, onClose: () -> Unit) {
     }
     // Se o sistema encerrou o app e a tela voltou na sala sem missão carregada, restaura a sala (ou volta ao início).
     LaunchedEffect(page, state.selectedMission.id) {
-        if (page == CompetitionPage.ROOM && state.selectedMission.id.isBlank()) {
+        if ((page == CompetitionPage.ROOM || page == CompetitionPage.RACE) && state.selectedMission.id.isBlank()) {
             val room = RoomPresencePrefs.load(context)
-            if (room == null || !model.openRoomById(room.missionId)) go(CompetitionPage.HUB)
+            val sync = com.elite.sch.app.data.competition.CompetitionSync
+            val id = if (sync.belongsTo(com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid)) sync.activeMission() else null
+            val restored = (id ?: room?.missionId)?.let { model.openRoomById(it) } ?: false
+            if (!restored) go(CompetitionPage.HUB)
+            else go(CompetitionPage.ROOM)
         }
     }
     LaunchedEffect(page, state.selectedMission.id) {
@@ -313,7 +395,7 @@ fun CompetitionFlowScreen(runState: RunState, onClose: () -> Unit) {
     }
     fun publishCard(kind: Int, shouldShare: Boolean) {
         scope.launch {
-            val inviteDistance = state.distance
+            val inviteDistance = if (kind == 3) state.rankingDistance else state.distance
             val mission = state.selectedMission.takeIf { it.id.isNotBlank() && it.distance == inviteDistance }
             val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
             val ownResult = mission?.results?.firstOrNull { it.uid == uid && it.finishedAt != null }
@@ -334,7 +416,7 @@ fun CompetitionFlowScreen(runState: RunState, onClose: () -> Unit) {
             }
             runCatching {
                 withContext(Dispatchers.IO) {
-                    val bitmap = CompetitionShareCardGenerator.render(context, kind, inviteDistance, mission?.time, mission?.participants, runnerName, resultTime, placement, state.onlineUser?.elo, podium, rankingPosition, state.onlineUser?.state.takeIf { state.rankingScope }, neighbors)
+                    val bitmap = CompetitionShareCardGenerator.render(context, kind, inviteDistance, mission?.time, mission?.participants, runnerName, resultTime, placement, state.onlineUser?.pointsFor(state.rankingDistance), podium, rankingPosition, state.onlineUser?.state.takeIf { state.rankingScope }, neighbors)
                     try { ShareCardGenerator.saveShareCard(context, bitmap) } finally { bitmap.recycle() }
                 }
             }.onSuccess { uri ->
@@ -373,20 +455,23 @@ fun CompetitionFlowScreen(runState: RunState, onClose: () -> Unit) {
         when (page) {
             CompetitionPage.HUB -> CompetitionHubScreen(
                 state = state,
+                runState = runState,
+                networkAvailable = networkAvailable,
+                listState = missionListState,
+                onBlock = model::showJoinBlock,
                 onBack = onClose,
                 onDistance = model::chooseDistance,
                 onMission = { mission ->
-                    model.joinMission(mission) { joined ->
-                        model.chooseMission(joined)
-                        when (joined.status) {
-                            MissionStatus.FINISHED -> go(CompetitionPage.RESULT)
-                            MissionStatus.NOT_STARTED -> go(CompetitionPage.NOT_STARTED)
-                            MissionStatus.LIVE -> go(CompetitionPage.ROOM)
-                            else -> go(CompetitionPage.ROOM)
-                        }
-                    }
+                    model.clearNotice()
+                    lastJoinAttempt = mission
+                    val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+                    val reason = com.elite.sch.app.ui.competition.joinBlockFor(mission, uid, com.elite.sch.app.data.competition.ServerTimeSync.nowSync())
+                    if (mission.status == MissionStatus.FINISHED) { model.chooseMission(mission); go(CompetitionPage.RESULT) }
+                    else if (reason != null) model.showJoinBlock(reason)
+                    else if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) joinAfterLocation(mission)
+                    else { pendingJoin = mission; locationPermission.launch(android.Manifest.permission.ACCESS_FINE_LOCATION) }
                 },
-                onRanking = { go(CompetitionPage.RANKING) },
+                onRanking = { model.setRankingDistance(state.distance); go(CompetitionPage.RANKING) },
                 onAchievements = { go(CompetitionPage.ACHIEVEMENTS) },
                 onSeason = { go(CompetitionPage.SEASON) },
                 onNotices = { go(CompetitionPage.NOTICES) },
@@ -404,7 +489,7 @@ fun CompetitionFlowScreen(runState: RunState, onClose: () -> Unit) {
                 onConfirm = model::confirmMission,
                                 onLeave = { model.leaveMission(state.selectedMission, { go(CompetitionPage.HUB) }, { model.confirmAbandonMission(state.selectedMission) { go(CompetitionPage.HUB) } }) },
                                 onConfirmAbandon = { model.confirmAbandonMission(state.selectedMission) { go(CompetitionPage.HUB) } } as () -> Unit,
-                error = state.onlineSyncError
+                error = state.notice ?: state.onlineSyncError
             )
             CompetitionPage.NOT_STARTED -> NotStartedScreen(
                 mission = state.selectedMission,
@@ -461,13 +546,13 @@ fun CompetitionFlowScreen(runState: RunState, onClose: () -> Unit) {
                 val rankingPosition = ranking.indexOfFirst { it.uid == uid }.takeIf { it >= 0 }?.plus(1)
                 ShareScreen(
                     kind = state.shareKind,
-                    distance = state.distance,
+                    distance = if (state.shareKind == 3) state.rankingDistance else state.distance,
                     missionTime = shareMission?.time,
                     participants = shareMission?.participants,
                     runnerName = state.onlineUser?.name ?: ownResult?.name,
                     resultTime = resultTime,
                     placement = placement,
-                    elo = state.onlineUser?.elo,
+                    elo = state.onlineUser?.pointsFor(state.rankingDistance),
                     podium = finishers.take(3).map { com.elite.sch.app.ui.components.SharePodiumEntry(it.name, formatElapsed(it.timeSec)) },
                     rankPosition = rankingPosition,
                     rankState = state.onlineUser?.state.takeIf { state.rankingScope },
@@ -490,13 +575,189 @@ fun CompetitionFlowScreen(runState: RunState, onClose: () -> Unit) {
             )
         }
     }
+    state.joinBlock?.let { block ->
+        JoinBlockedSheet(block, mission = lastJoinAttempt, runState = runState, activeMission = state.onlineMissions.firstOrNull { it.id == com.elite.sch.app.data.competition.CompetitionSync.activeMission() }, onDismiss = model::dismissJoinBlock, onRetry = {
+            model.dismissJoinBlock()
+            lastJoinAttempt?.let { joinVisible(it) } ?: model.refreshMissions()
+        }, onNext = {
+            model.dismissJoinBlock()
+            val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+            val now = com.elite.sch.app.data.competition.ServerTimeSync.nowSync()
+            val index = state.onlineMissions.indexOfFirst { it.status != MissionStatus.FINISHED && com.elite.sch.app.ui.competition.joinBlockFor(it, uid, now) == null }
+            if (index >= 0) scope.launch { missionListState.animateScrollToItem(index) }
+        }, onSignIn = { model.dismissJoinBlock(); onSignIn() }, onPickState = { model.dismissJoinBlock(); onPickState() }, onRefresh = {
+            model.dismissJoinBlock()
+            model.refreshMissions()
+        }, onActiveRun = {
+            model.dismissJoinBlock()
+            onActiveRun()
+        }, onMyRace = {
+            model.dismissJoinBlock()
+            val sync = com.elite.sch.app.data.competition.CompetitionSync
+            val id = sync.activeMission()
+            if (sync.belongsTo(com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid) && id != null) scope.launch {
+                if (model.openRoomById(id)) {
+                    if (model.startRace(context, model.state.value.selectedMission)) go(CompetitionPage.RACE)
+                }
+                else android.widget.Toast.makeText(context, "Não foi possível abrir sua prova. Confira a conexão.", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }, onMyRoom = {
+            model.dismissJoinBlock()
+            val roomId = RoomPresencePrefs.load(context)?.missionId
+            if (roomId != null) scope.launch {
+                if (model.openRoomById(roomId)) go(CompetitionPage.ROOM)
+                else android.widget.Toast.makeText(context, "Não foi possível abrir sua sala. Confira a conexão.", android.widget.Toast.LENGTH_LONG).show()
+            } else android.widget.Toast.makeText(context, "Sua sala não está disponível neste aparelho.", android.widget.Toast.LENGTH_LONG).show()
+        })
+    }
     countdown?.let { StartCountdownOverlay(it) }
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun JoinBlockedSheet(block: com.elite.sch.app.ui.competition.JoinBlock, mission: DemoMission?, runState: RunState, activeMission: DemoMission?, onDismiss: () -> Unit, onRetry: () -> Unit, onNext: () -> Unit, onRefresh: () -> Unit, onMyRoom: () -> Unit, onMyRace: () -> Unit, onActiveRun: () -> Unit, onSignIn: () -> Unit, onPickState: () -> Unit) {
+    val context = LocalContext.current
+    val (titleId, bodyId) = when (block.reason) {
+        com.elite.sch.app.ui.competition.JoinBlockReason.NOT_SIGNED_IN -> com.elite.sch.app.R.string.join_block_not_signed_in_title to com.elite.sch.app.R.string.join_block_not_signed_in_body
+        com.elite.sch.app.ui.competition.JoinBlockReason.STATE_MISSING -> com.elite.sch.app.R.string.join_block_state_missing_title to com.elite.sch.app.R.string.join_block_state_missing_body
+        com.elite.sch.app.ui.competition.JoinBlockReason.OTHER_STATE -> com.elite.sch.app.R.string.join_block_other_state_title to com.elite.sch.app.R.string.join_block_other_state_body
+        com.elite.sch.app.ui.competition.JoinBlockReason.WITHDRAWN -> com.elite.sch.app.R.string.join_block_withdrawn_title to com.elite.sch.app.R.string.join_block_withdrawn_body
+        com.elite.sch.app.ui.competition.JoinBlockReason.LATE_WINDOW -> com.elite.sch.app.R.string.join_block_late_window_title to com.elite.sch.app.R.string.join_block_late_window_body
+        com.elite.sch.app.ui.competition.JoinBlockReason.EMPTY_ROOM_EXPIRED -> com.elite.sch.app.R.string.join_block_empty_room_expired_title to com.elite.sch.app.R.string.join_block_empty_room_expired_body
+        com.elite.sch.app.ui.competition.JoinBlockReason.RUN_IN_PROGRESS -> com.elite.sch.app.R.string.join_block_run_in_progress_title to com.elite.sch.app.R.string.join_block_run_in_progress_body
+        com.elite.sch.app.ui.competition.JoinBlockReason.IN_OTHER_ROOM -> com.elite.sch.app.R.string.join_block_in_other_room_title to com.elite.sch.app.R.string.join_block_in_other_room_body
+        com.elite.sch.app.ui.competition.JoinBlockReason.OTHER_RACE_OPEN -> com.elite.sch.app.R.string.join_block_other_race_open_title to com.elite.sch.app.R.string.join_block_other_race_open_body
+        com.elite.sch.app.ui.competition.JoinBlockReason.OTHER_DEVICE -> com.elite.sch.app.R.string.join_block_other_device_title to com.elite.sch.app.R.string.join_block_other_device_body
+        com.elite.sch.app.ui.competition.JoinBlockReason.ROOM_FULL -> com.elite.sch.app.R.string.join_block_room_full_title to com.elite.sch.app.R.string.join_block_room_full_body
+        com.elite.sch.app.ui.competition.JoinBlockReason.MISSION_INVALID -> com.elite.sch.app.R.string.join_block_mission_invalid_title to com.elite.sch.app.R.string.join_block_mission_invalid_body
+        com.elite.sch.app.ui.competition.JoinBlockReason.OFFLINE -> com.elite.sch.app.R.string.join_block_offline_title to com.elite.sch.app.R.string.join_block_offline_body
+        com.elite.sch.app.ui.competition.JoinBlockReason.PERMISSION_DENIED -> com.elite.sch.app.R.string.join_block_permission_denied_title to com.elite.sch.app.R.string.join_block_permission_denied_body
+    }
+    val title = if (titleId != 0) context.getString(titleId) else "Não foi possível entrar"
+    val primaryText = context.getString(when (block.reason) {
+        com.elite.sch.app.ui.competition.JoinBlockReason.NOT_SIGNED_IN -> com.elite.sch.app.R.string.join_block_not_signed_in_primary
+        com.elite.sch.app.ui.competition.JoinBlockReason.STATE_MISSING -> com.elite.sch.app.R.string.join_block_state_missing_primary
+        com.elite.sch.app.ui.competition.JoinBlockReason.OTHER_STATE -> com.elite.sch.app.R.string.join_block_other_state_primary
+        com.elite.sch.app.ui.competition.JoinBlockReason.WITHDRAWN -> com.elite.sch.app.R.string.join_block_withdrawn_primary
+        com.elite.sch.app.ui.competition.JoinBlockReason.LATE_WINDOW -> com.elite.sch.app.R.string.join_block_late_window_primary
+        com.elite.sch.app.ui.competition.JoinBlockReason.EMPTY_ROOM_EXPIRED -> com.elite.sch.app.R.string.join_block_empty_room_expired_primary
+        com.elite.sch.app.ui.competition.JoinBlockReason.RUN_IN_PROGRESS -> com.elite.sch.app.R.string.join_block_run_in_progress_primary
+        com.elite.sch.app.ui.competition.JoinBlockReason.IN_OTHER_ROOM -> com.elite.sch.app.R.string.join_block_in_other_room_primary
+        com.elite.sch.app.ui.competition.JoinBlockReason.OTHER_RACE_OPEN -> com.elite.sch.app.R.string.join_block_other_race_open_primary
+        com.elite.sch.app.ui.competition.JoinBlockReason.OTHER_DEVICE -> com.elite.sch.app.R.string.join_block_other_device_primary
+        com.elite.sch.app.ui.competition.JoinBlockReason.ROOM_FULL -> com.elite.sch.app.R.string.join_block_room_full_primary
+        com.elite.sch.app.ui.competition.JoinBlockReason.MISSION_INVALID -> com.elite.sch.app.R.string.join_block_mission_invalid_primary
+        com.elite.sch.app.ui.competition.JoinBlockReason.OFFLINE -> com.elite.sch.app.R.string.join_block_offline_primary
+        com.elite.sch.app.ui.competition.JoinBlockReason.PERMISSION_DENIED -> com.elite.sch.app.R.string.join_block_permission_denied_primary
+    })
+    val tone = when (block.reason.tone) {
+        com.elite.sch.app.ui.competition.JoinBlockTone.Go -> Olive
+        com.elite.sch.app.ui.competition.JoinBlockTone.Wait -> com.elite.sch.app.ui.theme.Amber
+        com.elite.sch.app.ui.competition.JoinBlockTone.Closed -> TextMuted
+        com.elite.sch.app.ui.competition.JoinBlockTone.Denied -> Red
+    }
+    val reasonIcon = when (block.reason) {
+        com.elite.sch.app.ui.competition.JoinBlockReason.NOT_SIGNED_IN -> Icons.Default.Person
+        com.elite.sch.app.ui.competition.JoinBlockReason.STATE_MISSING,
+        com.elite.sch.app.ui.competition.JoinBlockReason.OTHER_STATE -> Icons.Default.Place
+        com.elite.sch.app.ui.competition.JoinBlockReason.LATE_WINDOW,
+        com.elite.sch.app.ui.competition.JoinBlockReason.EMPTY_ROOM_EXPIRED -> Icons.Default.Schedule
+        com.elite.sch.app.ui.competition.JoinBlockReason.WITHDRAWN -> Icons.Default.Stop
+        com.elite.sch.app.ui.competition.JoinBlockReason.ROOM_FULL,
+        com.elite.sch.app.ui.competition.JoinBlockReason.IN_OTHER_ROOM -> Icons.Default.Groups
+        com.elite.sch.app.ui.competition.JoinBlockReason.OFFLINE,
+        com.elite.sch.app.ui.competition.JoinBlockReason.PERMISSION_DENIED,
+        com.elite.sch.app.ui.competition.JoinBlockReason.MISSION_INVALID -> Icons.Default.Warning
+        else -> Icons.Default.Flag
+    }
+    val body = if (bodyId == 0) "Tente novamente." else if (block.reason == com.elite.sch.app.ui.competition.JoinBlockReason.LATE_WINDOW)
+        context.getString(bodyId, (com.elite.sch.app.ui.competition.DEMO_LATE_JOIN_WINDOW_MS / 60_000L).toInt()) else context.getString(bodyId)
+    val ownRoom = RoomPresencePrefs.load(context)?.takeIf { it.uid == com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid }
+    val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+    fun localTime(ms: Long, zone: String): String = Instant.ofEpochMilli(ms)
+        .atZone(runCatching { ZoneId.of(zone) }.getOrDefault(ZoneId.systemDefault()))
+        .format(DateTimeFormatter.ofPattern("HH:mm"))
+    val facts = buildList<Pair<String, String>> {
+        when (block.reason) {
+            com.elite.sch.app.ui.competition.JoinBlockReason.OTHER_STATE -> {
+                block.args.roomState?.let { add("Esta sala" to it) }
+                block.args.userState?.let { add("Seu estado" to it) }
+            }
+            com.elite.sch.app.ui.competition.JoinBlockReason.RUN_IN_PROGRESS -> {
+                if (runState.isRunning) add("Treino" to "${runState.workoutTitle.ifBlank { "Corrida" }}, ${String.format(java.util.Locale("pt", "BR"), "%.1f", runState.totalDistanceMeters / 1000)} km")
+            }
+            com.elite.sch.app.ui.competition.JoinBlockReason.OTHER_RACE_OPEN -> {
+                activeMission?.let { add("Sua prova" to "${it.distance.label} às ${it.time}") }
+                add("Situação" to "Em andamento")
+            }
+            com.elite.sch.app.ui.competition.JoinBlockReason.WITHDRAWN -> {
+                mission?.let { add("Prova" to "${it.distance.label} às ${it.time}") }
+                mission?.results?.firstOrNull { it.uid == uid }?.withdrawnAt?.toDate()?.time?.let { add("Abandono" to localTime(it, mission.timeZone)) }
+            }
+            com.elite.sch.app.ui.competition.JoinBlockReason.LATE_WINDOW -> mission?.startsAt?.toDate()?.time?.let {
+                add("Largada" to localTime(it, mission.timeZone))
+                add("Entrada até" to localTime(it + com.elite.sch.app.ui.competition.DEMO_LATE_JOIN_WINDOW_MS, mission.timeZone))
+            }
+            com.elite.sch.app.ui.competition.JoinBlockReason.EMPTY_ROOM_EXPIRED -> mission?.let { add("Horário" to it.time); add("Corredores" to it.participants.toString()) }
+            com.elite.sch.app.ui.competition.JoinBlockReason.IN_OTHER_ROOM -> ownRoom?.let { add("Sua sala" to "${it.distanceLabel} às ${it.timeLabel}") }
+            com.elite.sch.app.ui.competition.JoinBlockReason.ROOM_FULL -> mission?.let { add("Vagas" to (it.maxPlayers - it.participants).coerceAtLeast(0).toString()) }
+            com.elite.sch.app.ui.competition.JoinBlockReason.PERMISSION_DENIED -> block.args.errorCode?.let { add("Código" to it) }
+            else -> Unit
+        }
+    }
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, containerColor = com.elite.sch.app.ui.theme.Surface) {
+        Column(Modifier.fillMaxWidth().testTag("join_block_${block.reason.name.lowercase(java.util.Locale.ROOT)}").navigationBarsPadding().heightIn(max = 720.dp).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                Box(Modifier.size(48.dp).clickable(onClick = onDismiss), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Close, "Fechar", tint = TextMuted)
+                }
+            }
+            Box(Modifier.size(64.dp).clip(CircleShape).background(tone.copy(alpha = .14f)), contentAlignment = Alignment.Center) {
+                Icon(reasonIcon, contentDescription = null, tint = tone, modifier = Modifier.size(30.dp))
+            }
+            androidx.compose.material3.Text(title, color = EliteText, fontSize = 28.sp, fontFamily = com.elite.sch.app.ui.theme.EliteDisplayFont, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            androidx.compose.material3.Text(body, color = TextMuted, fontSize = 15.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            if (facts.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                facts.forEach { (label, value) ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        androidx.compose.material3.Text(label, color = TextMuted, fontSize = 13.sp)
+                        androidx.compose.material3.Text(value, color = EliteText, fontSize = 15.sp)
+                    }
+                }
+            }
+            when (block.reason) {
+                com.elite.sch.app.ui.competition.JoinBlockReason.NOT_SIGNED_IN -> CompetitionAction(primaryText, onSignIn, Modifier.fillMaxWidth())
+                com.elite.sch.app.ui.competition.JoinBlockReason.STATE_MISSING -> CompetitionAction(primaryText, onPickState, Modifier.fillMaxWidth())
+                com.elite.sch.app.ui.competition.JoinBlockReason.OFFLINE,
+                com.elite.sch.app.ui.competition.JoinBlockReason.PERMISSION_DENIED -> CompetitionAction(primaryText, onRetry, Modifier.fillMaxWidth())
+                com.elite.sch.app.ui.competition.JoinBlockReason.IN_OTHER_ROOM -> CompetitionAction(primaryText, onMyRoom, Modifier.fillMaxWidth())
+                com.elite.sch.app.ui.competition.JoinBlockReason.RUN_IN_PROGRESS -> CompetitionAction(primaryText, onActiveRun, Modifier.fillMaxWidth())
+                com.elite.sch.app.ui.competition.JoinBlockReason.OTHER_RACE_OPEN -> CompetitionAction(primaryText, onMyRace, Modifier.fillMaxWidth())
+                com.elite.sch.app.ui.competition.JoinBlockReason.MISSION_INVALID -> CompetitionAction(primaryText, onRefresh, Modifier.fillMaxWidth())
+                com.elite.sch.app.ui.competition.JoinBlockReason.WITHDRAWN,
+                com.elite.sch.app.ui.competition.JoinBlockReason.LATE_WINDOW,
+                com.elite.sch.app.ui.competition.JoinBlockReason.EMPTY_ROOM_EXPIRED,
+                com.elite.sch.app.ui.competition.JoinBlockReason.ROOM_FULL -> CompetitionAction(primaryText, onNext, Modifier.fillMaxWidth())
+                com.elite.sch.app.ui.competition.JoinBlockReason.OTHER_STATE -> CompetitionAction(primaryText, onRefresh, Modifier.fillMaxWidth())
+                else -> CompetitionAction(primaryText, onDismiss, Modifier.fillMaxWidth())
+            }
+            if (block.reason.secondary != null) TextButton(onClick = onDismiss) {
+                val label = if (block.reason == com.elite.sch.app.ui.competition.JoinBlockReason.NOT_SIGNED_IN || block.reason == com.elite.sch.app.ui.competition.JoinBlockReason.STATE_MISSING) com.elite.sch.app.R.string.join_block_not_now else com.elite.sch.app.R.string.join_block_dismiss
+                androidx.compose.material3.Text(context.getString(label), color = TextMuted)
+            }
+        }
     }
 }
 
 @Composable
 private fun CompetitionHubScreen(
     state: com.elite.sch.app.ui.competition.CompetitionDemoState,
+    runState: RunState,
+    networkAvailable: Boolean,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    onBlock: (com.elite.sch.app.ui.competition.JoinBlockReason) -> Unit,
     onBack: () -> Unit,
     onDistance: (CompetitionDistance) -> Unit,
     onMission: (DemoMission) -> Unit,
@@ -535,12 +796,62 @@ private fun CompetitionHubScreen(
                 CompetitionPill(distance.label, Modifier.weight(1f), active = state.distance == distance, color = Olive) { onDistance(distance) }
             }
         }
+        val sync = com.elite.sch.app.data.competition.CompetitionSync
+        val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+        val currentRoom = RoomPresencePrefs.load(LocalContext.current)?.takeIf {
+            it.uid == uid && !it.expired(com.elite.sch.app.data.competition.ServerTimeSync.nowSync(), System.currentTimeMillis())
+        }
+        val globalBlock = when {
+            !networkAvailable -> com.elite.sch.app.ui.competition.JoinBlockReason.OFFLINE
+            sync.belongsTo(uid) && sync.activeMission() != null && !sync.hasConfirmedFinish() -> com.elite.sch.app.ui.competition.JoinBlockReason.OTHER_RACE_OPEN
+            runState.isRunning -> com.elite.sch.app.ui.competition.JoinBlockReason.RUN_IN_PROGRESS
+            currentRoom != null -> com.elite.sch.app.ui.competition.JoinBlockReason.IN_OTHER_ROOM
+            else -> null
+        }
+        if (globalBlock != null) {
+            val notice = when (globalBlock) {
+                com.elite.sch.app.ui.competition.JoinBlockReason.OFFLINE -> "Sem conexão com a internet"
+                com.elite.sch.app.ui.competition.JoinBlockReason.OTHER_RACE_OPEN -> "Você tem uma prova aberta"
+                com.elite.sch.app.ui.competition.JoinBlockReason.RUN_IN_PROGRESS -> "Você tem um treino em andamento"
+                else -> "Você já está inscrito em uma sala"
+            }
+            val description = when (globalBlock) {
+                com.elite.sch.app.ui.competition.JoinBlockReason.OFFLINE -> "Confira sua conexão para atualizar as salas."
+                com.elite.sch.app.ui.competition.JoinBlockReason.OTHER_RACE_OPEN -> "Conclua ou abandone para trocar."
+                com.elite.sch.app.ui.competition.JoinBlockReason.RUN_IN_PROGRESS -> "Encerre o treino para entrar em outra prova."
+                else -> "Abra sua sala ou saia dela para trocar."
+            }
+            val noticeIcon = when (globalBlock) {
+                com.elite.sch.app.ui.competition.JoinBlockReason.OFFLINE -> Icons.Default.Warning
+                com.elite.sch.app.ui.competition.JoinBlockReason.OTHER_RACE_OPEN -> Icons.Default.Flag
+                com.elite.sch.app.ui.competition.JoinBlockReason.RUN_IN_PROGRESS -> Icons.Default.Schedule
+                else -> Icons.Default.Groups
+            }
+            val noticeTone = when (globalBlock.tone) {
+                com.elite.sch.app.ui.competition.JoinBlockTone.Go -> Olive
+                com.elite.sch.app.ui.competition.JoinBlockTone.Wait -> com.elite.sch.app.ui.theme.Amber
+                com.elite.sch.app.ui.competition.JoinBlockTone.Closed -> TextMuted
+                com.elite.sch.app.ui.competition.JoinBlockTone.Denied -> Red
+            }
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card)
+                .clickable { onBlock(globalBlock) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).clip(CircleShape).background(noticeTone.copy(alpha = .14f)), contentAlignment = Alignment.Center) {
+                    Icon(noticeIcon, null, tint = noticeTone)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    CompetitionText(notice, size = 15, bold = true, color = EliteText)
+                    CompetitionText(description, size = 13, color = TextMuted)
+                }
+                Icon(Icons.Default.KeyboardArrowRight, null, tint = TextMuted)
+            }
+        }
         SectionHeading("Missões de hoje", trailing = "02:00 – 21:00")
-        state.onlineSyncError?.let { error ->
-                    CompetitionText("Falha na sincronização com o Firebase: $error", size = 12, color = Red)
+        state.notice?.let { CompetitionText(it, size = 12, color = com.elite.sch.app.ui.theme.Amber) }
+        state.onlineSyncError?.let {
+                    CompetitionText("Não foi possível atualizar as salas. Verifique sua conexão e tente novamente.", size = 12, color = com.elite.sch.app.ui.theme.Amber)
         }
         val missions = state.onlineMissions
-        val listState = rememberLazyListState()
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -577,15 +888,23 @@ private fun ShortcutCard(title: String, subtitle: String, icon: androidx.compose
 
 @Composable
 private fun MissionCard(mission: DemoMission, onClick: () -> Unit, onShare: () -> Unit, onWatch: () -> Unit = {}) {
-    val statusLabel = when (mission.status) {
+    val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+    val block = com.elite.sch.app.ui.competition.joinBlockFor(mission, uid, com.elite.sch.app.data.competition.ServerTimeSync.nowSync())
+    val statusLabel = when (block) {
+        com.elite.sch.app.ui.competition.JoinBlockReason.WITHDRAWN -> "VOCÊ ABANDONOU"
+        com.elite.sch.app.ui.competition.JoinBlockReason.EMPTY_ROOM_EXPIRED -> "SEM CORREDORES"
+        com.elite.sch.app.ui.competition.JoinBlockReason.LATE_WINDOW -> "ENTRADA ENCERRADA"
+        com.elite.sch.app.ui.competition.JoinBlockReason.ROOM_FULL -> "LOTADA"
+        else -> when (mission.status) {
         MissionStatus.NEEDS_ONE -> "FALTA 1 COMPETIDOR"
         MissionStatus.OPEN -> "AGUARDANDO"
         MissionStatus.CONFIRMED -> "CONFIRMADA"
         MissionStatus.LIVE -> "EM ANDAMENTO"
         MissionStatus.FINISHED -> "ENCERRADA"
         MissionStatus.NOT_STARTED -> "NÃO INICIADA"
+        }
     }
-    val statusColor = when (mission.status) {
+    val statusColor = if (block == com.elite.sch.app.ui.competition.JoinBlockReason.WITHDRAWN) Red else if (block != null) TextMuted else when (mission.status) {
         MissionStatus.NEEDS_ONE -> Color(0xFFE0A93A)
         MissionStatus.OPEN -> Olive
         MissionStatus.CONFIRMED -> Color(0xFF7FB069)
@@ -637,6 +956,8 @@ private fun EmptyAvatar() {
 
 @Composable
 private fun CompetitionRoomScreen(mission: DemoMission, confirmed: Boolean, onBack: () -> Unit, onShare: () -> Unit, onRace: () -> Unit, onConfirm: () -> Unit, onLeave: () -> Unit, onConfirmAbandon: () -> Unit, error: String?) {
+    val myUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+    val canResume = mission.canResume(myUid)
     var nowMs by remember(mission.id) { mutableStateOf(com.elite.sch.app.data.competition.ServerTimeSync.nowSync()) }
     LaunchedEffect(mission.id) {
         while (true) {
@@ -758,15 +1079,16 @@ private fun CompetitionRoomScreen(mission: DemoMission, confirmed: Boolean, onBa
         error?.let { CompetitionText(it, size = 12, color = Red) }
         CompetitionAction(
             when {
+                canResume -> "Retomar minha prova"
                 showCountdown -> "Largando em ${secondsToStart}..."
                 isStartTime && confirmed -> "Entrar na prova"
                 isLateJoinActive && !confirmed -> "Correr agora (entrada tardia)"
                 confirmed -> "Aguardando horário da largada"
                 else -> "Aguardando o mínimo de competidores"
             },
-            if ((isStartTime && confirmed) || isLateJoinActive) onRace else onConfirm,
+            if (canResume || (isStartTime && confirmed) || isLateJoinActive) onRace else onConfirm,
             Modifier.fillMaxWidth(),
-            enabled = (isStartTime && confirmed) || isLateJoinActive,
+            enabled = canResume || (isStartTime && confirmed) || isLateJoinActive,
             tag = "btn_entrar_prova"
         )
         CompetitionAction(
@@ -1218,7 +1540,7 @@ private fun MissionResultScreen(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     LobbyMetric("TEMPO TOTAL", myResult?.timeSec?.let(::formatElapsed) ?: "—")
                     LobbyMetric("PACE MÉDIO", averagePace ?: "—")
-                    LobbyMetric("ELO", if (scoreReady) state.onlineUser?.elo?.toString() ?: "—" else "—")
+                    LobbyMetric("ELO ${state.selectedMission.distance.label}", if (scoreReady) state.onlineUser?.pointsFor(state.selectedMission.distance)?.toString() ?: "—" else "—")
                 }
                 if (winner != null) {
                     CompetitionText("Primeira chegada recebida: ${winner.name}", size = 14, bold = true, color = Brass)

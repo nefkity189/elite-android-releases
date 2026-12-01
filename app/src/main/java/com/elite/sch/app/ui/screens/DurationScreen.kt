@@ -365,7 +365,7 @@ fun DurationScreen(
                         ) {
                             Box(
                                 contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(vertical = EliteSpacing.md)
+                                modifier = Modifier.fillMaxWidth().padding(vertical = EliteSpacing.md)
                             ) {
                                 Text(
                                     text = "${weeks} sem",

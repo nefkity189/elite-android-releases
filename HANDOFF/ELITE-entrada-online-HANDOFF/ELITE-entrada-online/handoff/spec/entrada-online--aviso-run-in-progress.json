@@ -1,0 +1,1330 @@
+{
+ "screen": {
+  "w": 393,
+  "h": 851
+ },
+ "tokens": {
+  "--bg": "#0A0B09",
+  "--surface": "#10120D",
+  "--card": "#161911",
+  "--card-elevated": "#1D2116",
+  "--field": "#0D0F0A",
+  "--line": "rgba(236,232,218,.10)",
+  "--line-strong": "rgba(236,232,218,.18)",
+  "--text": "#ECE8DA",
+  "--muted": "#8F9384",
+  "--dim": "#5E6255",
+  "--olive": "#A3B565",
+  "--olive-dark": "#5D6B34",
+  "--olive-soft": "rgba(163,181,101,.14)",
+  "--on-olive": "#0E1306",
+  "--red": "#D12B2B",
+  "--red-soft": "rgba(209,43,43,.15)",
+  "--red-text": "#F0837E",
+  "--amber": "#E0A93A",
+  "--amber-soft": "rgba(224,169,58,.14)",
+  "--scrim": "rgba(0,0,0,.62)",
+  "--radius-card": "16px",
+  "--radius-sheet": "24px",
+  "--gutter": "16px",
+  "--display": "\"Barlow Condensed\",\"Arial Narrow\",sans-serif",
+  "--body": "\"Inter\",system-ui,sans-serif"
+ },
+ "fonts": [
+  {
+   "family": "Inter",
+   "loaded": true
+  },
+  {
+   "family": "Barlow Condensed",
+   "loaded": false
+  }
+ ],
+ "media_queries": [
+  "(max-width: 480px)",
+  "(prefers-reduced-motion: reduce)"
+ ],
+ "animations": [],
+ "elements": [
+  {
+   "id": 0,
+   "depth": 0,
+   "sel": "main.phone",
+   "text": null,
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 393,
+    "h": 851
+   },
+   "style": {
+    "display": "flex",
+    "position": "relative",
+    "flex-direction": "column",
+    "background-color": "rgb(10, 11, 9)",
+    "overflow": "hidden"
+   },
+   "data": [
+    "data-screen=missoes-online",
+    "data-component=CompetitionHub"
+   ]
+  },
+  {
+   "id": 1,
+   "depth": 1,
+   "sel": "header.bar",
+   "text": null,
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 393,
+    "h": 64
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "padding": "0px 16px 0px 4px"
+   }
+  },
+  {
+   "id": 2,
+   "depth": 2,
+   "sel": "button.icon-btn",
+   "text": null,
+   "rect": {
+    "x": 4,
+    "y": 8,
+    "w": 48,
+    "h": 48
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "center",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "border-radius": "24px"
+   },
+   "aria": "Voltar"
+  },
+  {
+   "id": 3,
+   "depth": 3,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 20,
+    "w": 24,
+    "h": 24
+   },
+   "style": {
+    "flex-shrink": "0",
+    "overflow": "hidden"
+   },
+   "svg": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M15 5l-7 7 7 7\"></path></svg>"
+  },
+  {
+   "id": 4,
+   "depth": 2,
+   "sel": "h1",
+   "text": "Corrida online",
+   "rect": {
+    "x": 52,
+    "y": 20,
+    "w": 122.7,
+    "h": 24
+   },
+   "style": {
+    "font-size": "18px",
+    "font-weight": "600",
+    "line-height": "24px"
+   }
+  },
+  {
+   "id": 5,
+   "depth": 1,
+   "sel": "div#dist.segments",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 64,
+    "w": 361,
+    "h": 58
+   },
+   "style": {
+    "display": "flex",
+    "flex-shrink": "0",
+    "gap": "4px",
+    "padding": "4px",
+    "margin": "0px 16px",
+    "background-color": "rgb(22, 25, 17)",
+    "border": "1px solid rgba(236, 232, 218, 0.1)",
+    "border-radius": "16px"
+   },
+   "aria": "Distância"
+  },
+  {
+   "id": 6,
+   "depth": 2,
+   "sel": "button",
+   "text": "2,5 km",
+   "rect": {
+    "x": 21,
+    "y": 69,
+    "w": 114.3,
+    "h": 48
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "center",
+    "align-items": "center",
+    "flex-grow": "1",
+    "color": "rgb(163, 181, 101)",
+    "background-color": "rgba(163, 181, 101, 0.14)",
+    "border-radius": "12px",
+    "box-shadow": "rgba(163, 181, 101, 0.35) 0px 0px 0px 1px inset",
+    "font-size": "15px",
+    "font-weight": "600",
+    "text-align": "center"
+   }
+  },
+  {
+   "id": 7,
+   "depth": 2,
+   "sel": "button",
+   "text": "5 km",
+   "rect": {
+    "x": 139.3,
+    "y": 69,
+    "w": 114.3,
+    "h": 48
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "center",
+    "align-items": "center",
+    "flex-grow": "1",
+    "color": "rgb(143, 147, 132)",
+    "border-radius": "12px",
+    "font-size": "15px",
+    "font-weight": "600",
+    "text-align": "center"
+   }
+  },
+  {
+   "id": 8,
+   "depth": 2,
+   "sel": "button",
+   "text": "10 km",
+   "rect": {
+    "x": 257.7,
+    "y": 69,
+    "w": 114.3,
+    "h": 48
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "center",
+    "align-items": "center",
+    "flex-grow": "1",
+    "color": "rgb(143, 147, 132)",
+    "border-radius": "12px",
+    "font-size": "15px",
+    "font-weight": "600",
+    "text-align": "center"
+   }
+  },
+  {
+   "id": 9,
+   "depth": 1,
+   "sel": "div.scroll",
+   "text": null,
+   "rect": {
+    "x": 0,
+    "y": 122,
+    "w": 393,
+    "h": 729
+   },
+   "style": {
+    "display": "flex",
+    "flex-direction": "column",
+    "flex-grow": "1",
+    "gap": "16px",
+    "padding": "4px 16px 24px"
+   }
+  },
+  {
+   "id": 10,
+   "depth": 2,
+   "sel": "div.heading",
+   "text": null,
+   "rect": {
+    "x": 20,
+    "y": 130,
+    "w": 353,
+    "h": 20
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "space-between",
+    "margin": "4px 4px 0px"
+   }
+  },
+  {
+   "id": 11,
+   "depth": 3,
+   "sel": "h2",
+   "text": "Missões de hoje",
+   "rect": {
+    "x": 20,
+    "y": 130,
+    "w": 109.6,
+    "h": 20
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-weight": "600"
+   }
+  },
+  {
+   "id": 12,
+   "depth": 3,
+   "sel": "span",
+   "text": "02:00 a 21:00",
+   "rect": {
+    "x": 284.3,
+    "y": 131,
+    "w": 88.7,
+    "h": 18
+   },
+   "style": {
+    "color": "rgb(94, 98, 85)",
+    "font-size": "13px",
+    "line-height": "18px",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "depth": 2,
+   "sel": "div.slot",
+   "hidden": true
+  },
+  {
+   "depth": 2,
+   "sel": "div.slot",
+   "hidden": true
+  },
+  {
+   "id": 13,
+   "depth": 2,
+   "sel": "div.slot",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 166,
+    "w": 361,
+    "h": 74
+   },
+   "style": {},
+   "data": [
+    "data-notice=RUN_IN_PROGRESS"
+   ]
+  },
+  {
+   "id": 14,
+   "depth": 3,
+   "sel": "button#notice.notice.tone-wait",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 166,
+    "w": 361,
+    "h": 74
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "gap": "12px",
+    "padding": "12px 8px 12px 16px",
+    "background-color": "rgba(224, 169, 58, 0.14)",
+    "border": "1px solid rgba(224, 169, 58, 0.28)",
+    "border-radius": "16px"
+   },
+   "data": [
+    "data-component=BlockNotice",
+    "data-reason=RUN_IN_PROGRESS"
+   ]
+  },
+  {
+   "id": 15,
+   "depth": 4,
+   "sel": "span.ni",
+   "text": null,
+   "rect": {
+    "x": 33,
+    "y": 183,
+    "w": 40,
+    "h": 40
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "center",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "color": "rgb(224, 169, 58)",
+    "background-color": "rgba(224, 169, 58, 0.2)",
+    "border-radius": "20px"
+   }
+  },
+  {
+   "id": 16,
+   "depth": 5,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 42,
+    "y": 192,
+    "w": 22,
+    "h": 22
+   },
+   "style": {
+    "flex-shrink": "0",
+    "overflow": "hidden"
+   },
+   "svg": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"6\" cy=\"18\" r=\"2\"></circle><circle cx=\"18\" cy=\"6\" r=\"2\"></circle><path d=\"M8 18h6a3 3 0 000-6h-4a3 3 0 010-6h6\"></path></svg>"
+  },
+  {
+   "id": 17,
+   "depth": 4,
+   "sel": "span.nt",
+   "text": null,
+   "rect": {
+    "x": 85,
+    "y": 183,
+    "w": 223,
+    "h": 40
+   },
+   "style": {
+    "flex-grow": "1"
+   }
+  },
+  {
+   "id": 18,
+   "depth": 5,
+   "sel": "div.t",
+   "text": "Treino em andamento",
+   "rect": {
+    "x": 85,
+    "y": 183,
+    "w": 223,
+    "h": 20
+   },
+   "style": {
+    "font-size": "15px",
+    "font-weight": "600"
+   }
+  },
+  {
+   "id": 19,
+   "depth": 5,
+   "sel": "div.d",
+   "text": "Encerre para entrar numa sala.",
+   "rect": {
+    "x": 85,
+    "y": 205,
+    "w": 223,
+    "h": 18
+   },
+   "style": {
+    "margin": "2px 0px 0px",
+    "color": "rgb(143, 147, 132)",
+    "font-size": "13px",
+    "line-height": "18px"
+   }
+  },
+  {
+   "id": 20,
+   "depth": 4,
+   "sel": "span.go",
+   "text": null,
+   "rect": {
+    "x": 320,
+    "y": 179,
+    "w": 48,
+    "h": 48
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "center",
+    "align-items": "center",
+    "color": "rgb(94, 98, 85)"
+   }
+  },
+  {
+   "id": 21,
+   "depth": 5,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 332,
+    "y": 191,
+    "w": 24,
+    "h": 24
+   },
+   "style": {
+    "flex-shrink": "0",
+    "overflow": "hidden"
+   },
+   "svg": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M9 5l7 7-7 7\"></path></svg>"
+  },
+  {
+   "depth": 2,
+   "sel": "div.slot",
+   "hidden": true
+  },
+  {
+   "depth": 2,
+   "sel": "div.slot",
+   "hidden": true
+  },
+  {
+   "depth": 2,
+   "sel": "div.slot",
+   "hidden": true
+  },
+  {
+   "id": 22,
+   "depth": 2,
+   "sel": "div.list",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 256,
+    "w": 361,
+    "h": 506
+   },
+   "style": {
+    "background-color": "rgb(22, 25, 17)",
+    "border": "1px solid rgba(236, 232, 218, 0.1)",
+    "border-radius": "16px",
+    "overflow": "hidden"
+   },
+   "data": [
+    "data-component=MissionList"
+   ]
+  },
+  {
+   "id": 23,
+   "depth": 3,
+   "sel": "button.mission.locked",
+   "text": null,
+   "rect": {
+    "x": 17,
+    "y": 257,
+    "w": 359,
+    "h": 84
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "gap": "14px",
+    "padding": "14px 8px 14px 16px"
+   },
+   "aria": "07:00, 2,5 km, Ninguém entrou",
+   "data": [
+    "data-component=MissionRow",
+    "data-reason=EMPTY_ROOM_EXPIRED"
+   ]
+  },
+  {
+   "id": 24,
+   "depth": 4,
+   "sel": "span.time",
+   "text": "07:00",
+   "rect": {
+    "x": 33,
+    "y": 282,
+    "w": 68,
+    "h": 34
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "30px",
+    "font-weight": "600",
+    "line-height": "34px",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "id": 25,
+   "depth": 4,
+   "sel": "span.mid",
+   "text": null,
+   "rect": {
+    "x": 115,
+    "y": 272,
+    "w": 199,
+    "h": 54
+   },
+   "style": {
+    "flex-grow": "1"
+   }
+  },
+  {
+   "id": 26,
+   "depth": 5,
+   "sel": "div.who",
+   "text": "Ninguém entrou",
+   "rect": {
+    "x": 115,
+    "y": 272,
+    "w": 199,
+    "h": 20
+   },
+   "style": {
+    "margin": "0px 0px 6px",
+    "color": "rgb(143, 147, 132)",
+    "font-size": "15px",
+    "font-weight": "500"
+   }
+  },
+  {
+   "id": 27,
+   "depth": 5,
+   "sel": "span.chip.closed",
+   "text": "Sem corredores",
+   "rect": {
+    "x": 115,
+    "y": 298,
+    "w": 124.2,
+    "h": 28
+   },
+   "style": {
+    "display": "inline-flex",
+    "align-items": "center",
+    "gap": "6px",
+    "padding": "0px 12px",
+    "color": "rgb(143, 147, 132)",
+    "background-color": "rgb(29, 33, 22)",
+    "border-radius": "14px",
+    "font-size": "13px",
+    "font-weight": "600",
+    "line-height": "18px"
+   }
+  },
+  {
+   "id": 28,
+   "depth": 4,
+   "sel": "span.go",
+   "text": null,
+   "rect": {
+    "x": 328,
+    "y": 275,
+    "w": 40,
+    "h": 48
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "center",
+    "align-items": "center",
+    "color": "rgb(94, 98, 85)"
+   }
+  },
+  {
+   "id": 29,
+   "depth": 5,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 338,
+    "y": 289,
+    "w": 20,
+    "h": 20
+   },
+   "style": {
+    "flex-shrink": "0",
+    "overflow": "hidden"
+   },
+   "svg": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"5\" y=\"11\" width=\"14\" height=\"10\" rx=\"2\"></rect><path d=\"M8 11V8a4 4 0 018 0v3\"></path></svg>"
+  },
+  {
+   "id": 30,
+   "depth": 3,
+   "sel": "button.mission.locked",
+   "text": null,
+   "rect": {
+    "x": 17,
+    "y": 341,
+    "w": 359,
+    "h": 84
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "gap": "14px",
+    "padding": "14px 8px 14px 16px"
+   },
+   "aria": "08:00, 2,5 km, 4 corredores",
+   "data": [
+    "data-component=MissionRow",
+    "data-reason=WITHDRAWN"
+   ]
+  },
+  {
+   "id": 31,
+   "depth": 4,
+   "sel": "span.time",
+   "text": "08:00",
+   "rect": {
+    "x": 33,
+    "y": 366.5,
+    "w": 68,
+    "h": 34
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "30px",
+    "font-weight": "600",
+    "line-height": "34px",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "id": 32,
+   "depth": 4,
+   "sel": "span.mid",
+   "text": null,
+   "rect": {
+    "x": 115,
+    "y": 356.5,
+    "w": 199,
+    "h": 54
+   },
+   "style": {
+    "flex-grow": "1"
+   }
+  },
+  {
+   "id": 33,
+   "depth": 5,
+   "sel": "div.who",
+   "text": "4 corredores",
+   "rect": {
+    "x": 115,
+    "y": 356.5,
+    "w": 199,
+    "h": 20
+   },
+   "style": {
+    "margin": "0px 0px 6px",
+    "color": "rgb(143, 147, 132)",
+    "font-size": "15px",
+    "font-weight": "500"
+   }
+  },
+  {
+   "id": 34,
+   "depth": 5,
+   "sel": "span.chip.red",
+   "text": "Você abandonou",
+   "rect": {
+    "x": 115,
+    "y": 382.5,
+    "w": 130.1,
+    "h": 28
+   },
+   "style": {
+    "display": "inline-flex",
+    "align-items": "center",
+    "gap": "6px",
+    "padding": "0px 12px",
+    "color": "rgb(240, 131, 126)",
+    "background-color": "rgba(209, 43, 43, 0.15)",
+    "border-radius": "14px",
+    "font-size": "13px",
+    "font-weight": "600",
+    "line-height": "18px"
+   }
+  },
+  {
+   "id": 35,
+   "depth": 4,
+   "sel": "span.go",
+   "text": null,
+   "rect": {
+    "x": 328,
+    "y": 359.5,
+    "w": 40,
+    "h": 48
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "center",
+    "align-items": "center",
+    "color": "rgb(94, 98, 85)"
+   }
+  },
+  {
+   "id": 36,
+   "depth": 5,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 338,
+    "y": 373.5,
+    "w": 20,
+    "h": 20
+   },
+   "style": {
+    "flex-shrink": "0",
+    "overflow": "hidden"
+   },
+   "svg": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"5\" y=\"11\" width=\"14\" height=\"10\" rx=\"2\"></rect><path d=\"M8 11V8a4 4 0 018 0v3\"></path></svg>"
+  },
+  {
+   "id": 37,
+   "depth": 3,
+   "sel": "button.mission.locked",
+   "text": null,
+   "rect": {
+    "x": 17,
+    "y": 425,
+    "w": 359,
+    "h": 84
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "gap": "14px",
+    "padding": "14px 8px 14px 16px"
+   },
+   "aria": "08:30, 2,5 km, 3 corredores",
+   "data": [
+    "data-component=MissionRow",
+    "data-reason=LATE_WINDOW"
+   ]
+  },
+  {
+   "id": 38,
+   "depth": 4,
+   "sel": "span.time",
+   "text": "08:30",
+   "rect": {
+    "x": 33,
+    "y": 450.5,
+    "w": 68,
+    "h": 34
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "30px",
+    "font-weight": "600",
+    "line-height": "34px",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "id": 39,
+   "depth": 4,
+   "sel": "span.mid",
+   "text": null,
+   "rect": {
+    "x": 115,
+    "y": 440.5,
+    "w": 199,
+    "h": 54
+   },
+   "style": {
+    "flex-grow": "1"
+   }
+  },
+  {
+   "id": 40,
+   "depth": 5,
+   "sel": "div.who",
+   "text": "3 corredores",
+   "rect": {
+    "x": 115,
+    "y": 440.5,
+    "w": 199,
+    "h": 20
+   },
+   "style": {
+    "margin": "0px 0px 6px",
+    "color": "rgb(143, 147, 132)",
+    "font-size": "15px",
+    "font-weight": "500"
+   }
+  },
+  {
+   "id": 41,
+   "depth": 5,
+   "sel": "span.chip.closed",
+   "text": "Largou há 7 min",
+   "rect": {
+    "x": 115,
+    "y": 466.5,
+    "w": 123.5,
+    "h": 28
+   },
+   "style": {
+    "display": "inline-flex",
+    "align-items": "center",
+    "gap": "6px",
+    "padding": "0px 12px",
+    "color": "rgb(143, 147, 132)",
+    "background-color": "rgb(29, 33, 22)",
+    "border-radius": "14px",
+    "font-size": "13px",
+    "font-weight": "600",
+    "line-height": "18px"
+   }
+  },
+  {
+   "id": 42,
+   "depth": 4,
+   "sel": "span.go",
+   "text": null,
+   "rect": {
+    "x": 328,
+    "y": 443.5,
+    "w": 40,
+    "h": 48
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "center",
+    "align-items": "center",
+    "color": "rgb(94, 98, 85)"
+   }
+  },
+  {
+   "id": 43,
+   "depth": 5,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 338,
+    "y": 457.5,
+    "w": 20,
+    "h": 20
+   },
+   "style": {
+    "flex-shrink": "0",
+    "overflow": "hidden"
+   },
+   "svg": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"5\" y=\"11\" width=\"14\" height=\"10\" rx=\"2\"></rect><path d=\"M8 11V8a4 4 0 018 0v3\"></path></svg>"
+  },
+  {
+   "id": 44,
+   "depth": 3,
+   "sel": "button.mission",
+   "text": null,
+   "rect": {
+    "x": 17,
+    "y": 509,
+    "w": 359,
+    "h": 84
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "gap": "14px",
+    "padding": "14px 8px 14px 16px"
+   },
+   "aria": "09:00, 2,5 km, 2 corredores",
+   "data": [
+    "data-component=MissionRow",
+    "data-reason="
+   ]
+  },
+  {
+   "id": 45,
+   "depth": 4,
+   "sel": "span.time",
+   "text": "09:00",
+   "rect": {
+    "x": 33,
+    "y": 534.5,
+    "w": 68,
+    "h": 34
+   },
+   "style": {
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "30px",
+    "font-weight": "600",
+    "line-height": "34px",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "id": 46,
+   "depth": 4,
+   "sel": "span.mid",
+   "text": null,
+   "rect": {
+    "x": 115,
+    "y": 524.5,
+    "w": 199,
+    "h": 54
+   },
+   "style": {
+    "flex-grow": "1"
+   }
+  },
+  {
+   "id": 47,
+   "depth": 5,
+   "sel": "div.who",
+   "text": "2 corredores",
+   "rect": {
+    "x": 115,
+    "y": 524.5,
+    "w": 199,
+    "h": 20
+   },
+   "style": {
+    "margin": "0px 0px 6px",
+    "font-size": "15px",
+    "font-weight": "500"
+   }
+  },
+  {
+   "id": 48,
+   "depth": 5,
+   "sel": "span.chip.ok",
+   "text": "Faltam 26 min",
+   "rect": {
+    "x": 115,
+    "y": 550.5,
+    "w": 112.3,
+    "h": 28
+   },
+   "style": {
+    "display": "inline-flex",
+    "align-items": "center",
+    "gap": "6px",
+    "padding": "0px 12px",
+    "color": "rgb(163, 181, 101)",
+    "background-color": "rgba(163, 181, 101, 0.14)",
+    "border-radius": "14px",
+    "font-size": "13px",
+    "font-weight": "600",
+    "line-height": "18px"
+   }
+  },
+  {
+   "id": 49,
+   "depth": 4,
+   "sel": "span.go",
+   "text": null,
+   "rect": {
+    "x": 328,
+    "y": 527.5,
+    "w": 40,
+    "h": 48
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "center",
+    "align-items": "center",
+    "color": "rgb(94, 98, 85)"
+   }
+  },
+  {
+   "id": 50,
+   "depth": 5,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 338,
+    "y": 541.5,
+    "w": 20,
+    "h": 20
+   },
+   "style": {
+    "flex-shrink": "0",
+    "overflow": "hidden"
+   },
+   "svg": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M9 5l7 7-7 7\"></path></svg>"
+  },
+  {
+   "id": 51,
+   "depth": 3,
+   "sel": "button.mission.locked",
+   "text": null,
+   "rect": {
+    "x": 17,
+    "y": 593,
+    "w": 359,
+    "h": 84
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "gap": "14px",
+    "padding": "14px 8px 14px 16px"
+   },
+   "aria": "09:30, 2,5 km, 100 corredores",
+   "data": [
+    "data-component=MissionRow",
+    "data-reason=ROOM_FULL"
+   ]
+  },
+  {
+   "id": 52,
+   "depth": 4,
+   "sel": "span.time",
+   "text": "09:30",
+   "rect": {
+    "x": 33,
+    "y": 618.5,
+    "w": 68,
+    "h": 34
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "30px",
+    "font-weight": "600",
+    "line-height": "34px",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "id": 53,
+   "depth": 4,
+   "sel": "span.mid",
+   "text": null,
+   "rect": {
+    "x": 115,
+    "y": 608.5,
+    "w": 199,
+    "h": 54
+   },
+   "style": {
+    "flex-grow": "1"
+   }
+  },
+  {
+   "id": 54,
+   "depth": 5,
+   "sel": "div.who",
+   "text": "100 corredores",
+   "rect": {
+    "x": 115,
+    "y": 608.5,
+    "w": 199,
+    "h": 20
+   },
+   "style": {
+    "margin": "0px 0px 6px",
+    "color": "rgb(143, 147, 132)",
+    "font-size": "15px",
+    "font-weight": "500"
+   }
+  },
+  {
+   "id": 55,
+   "depth": 5,
+   "sel": "span.chip.closed",
+   "text": "Lotada",
+   "rect": {
+    "x": 115,
+    "y": 634.5,
+    "w": 67,
+    "h": 28
+   },
+   "style": {
+    "display": "inline-flex",
+    "align-items": "center",
+    "gap": "6px",
+    "padding": "0px 12px",
+    "color": "rgb(143, 147, 132)",
+    "background-color": "rgb(29, 33, 22)",
+    "border-radius": "14px",
+    "font-size": "13px",
+    "font-weight": "600",
+    "line-height": "18px"
+   }
+  },
+  {
+   "id": 56,
+   "depth": 4,
+   "sel": "span.go",
+   "text": null,
+   "rect": {
+    "x": 328,
+    "y": 611.5,
+    "w": 40,
+    "h": 48
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "center",
+    "align-items": "center",
+    "color": "rgb(94, 98, 85)"
+   }
+  },
+  {
+   "id": 57,
+   "depth": 5,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 338,
+    "y": 625.5,
+    "w": 20,
+    "h": 20
+   },
+   "style": {
+    "flex-shrink": "0",
+    "overflow": "hidden"
+   },
+   "svg": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"5\" y=\"11\" width=\"14\" height=\"10\" rx=\"2\"></rect><path d=\"M8 11V8a4 4 0 018 0v3\"></path></svg>"
+  },
+  {
+   "id": 58,
+   "depth": 3,
+   "sel": "button.mission",
+   "text": null,
+   "rect": {
+    "x": 17,
+    "y": 677,
+    "w": 359,
+    "h": 84
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "gap": "14px",
+    "padding": "14px 8px 14px 16px"
+   },
+   "aria": "10:00, 2,5 km, 0 corredores",
+   "data": [
+    "data-component=MissionRow",
+    "data-reason="
+   ]
+  },
+  {
+   "id": 59,
+   "depth": 4,
+   "sel": "span.time",
+   "text": "10:00",
+   "rect": {
+    "x": 33,
+    "y": 702.5,
+    "w": 68,
+    "h": 34
+   },
+   "style": {
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "30px",
+    "font-weight": "600",
+    "line-height": "34px",
+    "font-variant-numeric": "tabular-nums"
+   }
+  },
+  {
+   "id": 60,
+   "depth": 4,
+   "sel": "span.mid",
+   "text": null,
+   "rect": {
+    "x": 115,
+    "y": 692.5,
+    "w": 199,
+    "h": 54
+   },
+   "style": {
+    "flex-grow": "1"
+   }
+  },
+  {
+   "id": 61,
+   "depth": 5,
+   "sel": "div.who",
+   "text": "0 corredores",
+   "rect": {
+    "x": 115,
+    "y": 692.5,
+    "w": 199,
+    "h": 20
+   },
+   "style": {
+    "margin": "0px 0px 6px",
+    "font-size": "15px",
+    "font-weight": "500"
+   }
+  },
+  {
+   "id": 62,
+   "depth": 5,
+   "sel": "span.chip.ok",
+   "text": "Faltam 56 min",
+   "rect": {
+    "x": 115,
+    "y": 718.5,
+    "w": 112.4,
+    "h": 28
+   },
+   "style": {
+    "display": "inline-flex",
+    "align-items": "center",
+    "gap": "6px",
+    "padding": "0px 12px",
+    "color": "rgb(163, 181, 101)",
+    "background-color": "rgba(163, 181, 101, 0.14)",
+    "border-radius": "14px",
+    "font-size": "13px",
+    "font-weight": "600",
+    "line-height": "18px"
+   }
+  },
+  {
+   "id": 63,
+   "depth": 4,
+   "sel": "span.go",
+   "text": null,
+   "rect": {
+    "x": 328,
+    "y": 695.5,
+    "w": 40,
+    "h": 48
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "center",
+    "align-items": "center",
+    "color": "rgb(94, 98, 85)"
+   }
+  },
+  {
+   "id": 64,
+   "depth": 5,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 338,
+    "y": 709.5,
+    "w": 20,
+    "h": 20
+   },
+   "style": {
+    "flex-shrink": "0",
+    "overflow": "hidden"
+   },
+   "svg": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M9 5l7 7-7 7\"></path></svg>"
+  },
+  {
+   "depth": 1,
+   "sel": "div#sheet.sheet-bg",
+   "hidden": true
+  }
+ ],
+ "root_selector": ".phone"
+}

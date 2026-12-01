@@ -1,0 +1,2023 @@
+{
+ "screen": {
+  "w": 393,
+  "h": 851
+ },
+ "tokens": {
+  "--page": "#000000",
+  "--bg": "#0A0B09",
+  "--card": "#161911",
+  "--elevated": "#1D2116",
+  "--line": "rgba(236,232,218,.10)",
+  "--line-strong": "rgba(236,232,218,.18)",
+  "--text": "#ECE8DA",
+  "--muted": "#8F9384",
+  "--olive": "#A3B565",
+  "--olive-soft": "rgba(163,181,101,.12)",
+  "--olive-pill": "rgba(163,181,101,.15)",
+  "--olive-pill-line": "rgba(163,181,101,.55)",
+  "--red-pill-line": "rgba(209,43,43,.55)",
+  "--avatar": "#3B4426",
+  "--on-red-soft": "rgba(255,244,240,.18)",
+  "--red": "#D12B2B",
+  "--red-soft": "rgba(209,43,43,.15)",
+  "--red-line": "rgba(209,43,43,.35)",
+  "--red-fill": "rgba(209,43,43,.30)",
+  "--red-text": "#F0837E",
+  "--on-red": "#FFF4F0",
+  "--num": "\"Barlow Condensed\",\"Arial Narrow\",sans-serif",
+  "--ui": "\"Inter\",sans-serif"
+ },
+ "fonts": [
+  {
+   "family": "Inter",
+   "loaded": true
+  },
+  {
+   "family": "Barlow Condensed",
+   "loaded": true
+  }
+ ],
+ "media_queries": [
+  "(prefers-reduced-motion: reduce)"
+ ],
+ "animations": [],
+ "elements": [
+  {
+   "id": 0,
+   "depth": 0,
+   "sel": "main",
+   "text": null,
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 393,
+    "h": 851
+   },
+   "style": {
+    "position": "relative",
+    "flex-shrink": "0",
+    "background-color": "rgb(10, 11, 9)",
+    "overflow": "hidden"
+   },
+   "data": [
+    "data-id=screen",
+    "data-viewport=393x851",
+    "data-state=repouso"
+   ]
+  },
+  {
+   "id": 1,
+   "depth": 1,
+   "sel": "div.col",
+   "text": null,
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 393,
+    "h": 851
+   },
+   "style": {
+    "display": "flex",
+    "position": "absolute",
+    "flex-direction": "column",
+    "gap": "10px",
+    "padding": "32px 16px 20px"
+   },
+   "data": [
+    "data-id=race.column"
+   ]
+  },
+  {
+   "id": 2,
+   "depth": 2,
+   "sel": "header.pills",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 32,
+    "w": 361,
+    "h": 34
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "space-between",
+    "align-items": "center",
+    "flex-shrink": "0"
+   },
+   "data": [
+    "data-id=race.pills"
+   ]
+  },
+  {
+   "id": 3,
+   "depth": 3,
+   "sel": "span.pill.olive",
+   "text": "5K · 06:30",
+   "rect": {
+    "x": 16,
+    "y": 32,
+    "w": 90.7,
+    "h": 34
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "gap": "6px",
+    "padding": "0px 12px",
+    "color": "rgb(163, 181, 101)",
+    "background-color": "rgba(163, 181, 101, 0.15)",
+    "border-radius": "24px",
+    "box-shadow": "rgba(163, 181, 101, 0.55) 0px 0px 0px 1px inset",
+    "font-size": "13px",
+    "font-weight": "700",
+    "line-height": "16px"
+   },
+   "data": [
+    "data-id=race.pills.mission"
+   ]
+  },
+  {
+   "id": 4,
+   "depth": 3,
+   "sel": "span.pill.red",
+   "text": "●  AO VIVO",
+   "rect": {
+    "x": 113.7,
+    "y": 32,
+    "w": 92.8,
+    "h": 34
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "gap": "6px",
+    "padding": "0px 12px",
+    "color": "rgb(209, 43, 43)",
+    "background-color": "rgba(209, 43, 43, 0.15)",
+    "border-radius": "24px",
+    "box-shadow": "rgba(209, 43, 43, 0.55) 0px 0px 0px 1px inset",
+    "font-size": "13px",
+    "font-weight": "700",
+    "line-height": "16px"
+   },
+   "data": [
+    "data-id=race.pills.live"
+   ]
+  },
+  {
+   "id": 5,
+   "depth": 3,
+   "sel": "span.pill.olive",
+   "text": "1º a concluir vence",
+   "rect": {
+    "x": 213.6,
+    "y": 32,
+    "w": 163.4,
+    "h": 34
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "gap": "6px",
+    "padding": "0px 12px",
+    "color": "rgb(163, 181, 101)",
+    "background-color": "rgba(163, 181, 101, 0.15)",
+    "border-radius": "24px",
+    "box-shadow": "rgba(163, 181, 101, 0.55) 0px 0px 0px 1px inset",
+    "font-size": "13px",
+    "font-weight": "700",
+    "line-height": "16px"
+   },
+   "data": [
+    "data-id=race.pills.rule"
+   ]
+  },
+  {
+   "id": 6,
+   "depth": 4,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 225.6,
+    "y": 42,
+    "w": 14,
+    "h": 14
+   },
+   "style": {
+    "overflow": "hidden"
+   },
+   "data": [
+    "data-id=race.pills.rule.flag",
+    "data-icon=material:Flag"
+   ],
+   "svg": "<svg data-id=\"race.pills.rule.flag\" aria-hidden=\"true\" data-icon=\"material:Flag\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\"><path fill=\"currentColor\" d=\"M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6z\"></path></svg>"
+  },
+  {
+   "id": 7,
+   "depth": 2,
+   "sel": "section.timer",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 76,
+    "w": 361,
+    "h": 138
+   },
+   "style": {
+    "display": "flex",
+    "flex-direction": "column",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "padding": "6px 0px"
+   },
+   "data": [
+    "data-id=race.timer"
+   ]
+  },
+  {
+   "id": 8,
+   "depth": 3,
+   "sel": "p.t-lb",
+   "text": "TEMPO DECORRIDO",
+   "rect": {
+    "x": 124.6,
+    "y": 82,
+    "w": 143.8,
+    "h": 16
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "13px",
+    "font-weight": "700",
+    "line-height": "16px",
+    "letter-spacing": "1.1px"
+   },
+   "data": [
+    "data-id=race.timer.label"
+   ]
+  },
+  {
+   "id": 9,
+   "depth": 3,
+   "sel": "p.t-big",
+   "text": "14:32",
+   "rect": {
+    "x": 92.2,
+    "y": 98,
+    "w": 208.6,
+    "h": 110
+   },
+   "style": {
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "92px",
+    "font-weight": "700",
+    "line-height": "110px",
+    "font-variant-numeric": "tabular-nums"
+   },
+   "data": [
+    "data-id=race.timer.value"
+   ]
+  },
+  {
+   "id": 10,
+   "depth": 2,
+   "sel": "section.card",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 224,
+    "w": 361,
+    "h": 86
+   },
+   "style": {
+    "display": "flex",
+    "flex-direction": "column",
+    "flex-shrink": "0",
+    "gap": "10px",
+    "padding": "14px",
+    "background-color": "rgb(22, 25, 17)",
+    "border-radius": "18px",
+    "box-shadow": "rgba(236, 232, 218, 0.1) 0px 0px 0px 1px inset"
+   },
+   "data": [
+    "data-id=race.progress"
+   ]
+  },
+  {
+   "id": 11,
+   "depth": 3,
+   "sel": "div.prog-row",
+   "text": null,
+   "rect": {
+    "x": 30,
+    "y": 238,
+    "w": 333,
+    "h": 38
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "space-between",
+    "align-items": "flow-end"
+   },
+   "data": [
+    "data-id=race.progress.row"
+   ]
+  },
+  {
+   "id": 12,
+   "depth": 4,
+   "sel": "p.km",
+   "text": "2,41",
+   "rect": {
+    "x": 30,
+    "y": 238,
+    "w": 101.8,
+    "h": 38
+   },
+   "style": {
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "32px",
+    "font-weight": "700",
+    "line-height": "38px"
+   },
+   "data": [
+    "data-id=race.progress.km"
+   ]
+  },
+  {
+   "id": 13,
+   "depth": 5,
+   "sel": "small",
+   "text": "/ 5,0 km",
+   "rect": {
+    "x": 73.6,
+    "y": 251,
+    "w": 58.1,
+    "h": 23
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "19px",
+    "font-weight": "500",
+    "line-height": "23px"
+   },
+   "data": [
+    "data-id=race.progress.target"
+   ]
+  },
+  {
+   "id": 14,
+   "depth": 4,
+   "sel": "p.pct",
+   "text": "48%",
+   "rect": {
+    "x": 324.1,
+    "y": 248,
+    "w": 38.9,
+    "h": 28
+   },
+   "style": {
+    "color": "rgb(163, 181, 101)",
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "23px",
+    "font-weight": "700",
+    "line-height": "28px"
+   },
+   "data": [
+    "data-id=race.progress.pct"
+   ]
+  },
+  {
+   "id": 15,
+   "depth": 3,
+   "sel": "div.bar",
+   "text": null,
+   "rect": {
+    "x": 30,
+    "y": 286,
+    "w": 333,
+    "h": 10
+   },
+   "style": {
+    "background-color": "rgb(29, 33, 22)",
+    "border-radius": "5px",
+    "overflow": "hidden"
+   },
+   "data": [
+    "data-id=race.progress.bar"
+   ]
+  },
+  {
+   "id": 16,
+   "depth": 4,
+   "sel": "div.bar-fill",
+   "text": null,
+   "rect": {
+    "x": 30,
+    "y": 286,
+    "w": 159.8,
+    "h": 10
+   },
+   "style": {
+    "background-color": "rgb(163, 181, 101)",
+    "border-radius": "5px"
+   },
+   "data": [
+    "data-id=race.progress.bar.fill"
+   ]
+  },
+  {
+   "id": 17,
+   "depth": 2,
+   "sel": "div.metrics",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 320,
+    "w": 361,
+    "h": 87
+   },
+   "style": {
+    "display": "flex",
+    "flex-shrink": "0",
+    "gap": "10px"
+   },
+   "data": [
+    "data-id=race.metrics"
+   ]
+  },
+  {
+   "id": 18,
+   "depth": 3,
+   "sel": "section.card",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 320,
+    "w": 175.5,
+    "h": 87
+   },
+   "style": {
+    "display": "flex",
+    "flex-direction": "column",
+    "flex-grow": "1",
+    "gap": "10px",
+    "padding": "14px",
+    "background-color": "rgb(22, 25, 17)",
+    "border-radius": "18px",
+    "box-shadow": "rgba(236, 232, 218, 0.1) 0px 0px 0px 1px inset"
+   },
+   "data": [
+    "data-id=race.metrics.pace"
+   ]
+  },
+  {
+   "id": 19,
+   "depth": 4,
+   "sel": "p.m-lb",
+   "text": "PACE ATUAL",
+   "rect": {
+    "x": 30,
+    "y": 334,
+    "w": 147.5,
+    "h": 13
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "11px",
+    "font-weight": "700",
+    "line-height": "13px",
+    "letter-spacing": "1px"
+   },
+   "data": [
+    "data-id=race.metrics.pace.label"
+   ]
+  },
+  {
+   "id": 20,
+   "depth": 4,
+   "sel": "p.m-v",
+   "text": "6:02",
+   "rect": {
+    "x": 30,
+    "y": 357,
+    "w": 147.5,
+    "h": 36
+   },
+   "style": {
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "30px",
+    "font-weight": "700",
+    "line-height": "36px"
+   },
+   "data": [
+    "data-id=race.metrics.pace.value"
+   ]
+  },
+  {
+   "id": 21,
+   "depth": 3,
+   "sel": "section.card",
+   "text": null,
+   "rect": {
+    "x": 201.5,
+    "y": 320,
+    "w": 175.5,
+    "h": 87
+   },
+   "style": {
+    "display": "flex",
+    "flex-direction": "column",
+    "flex-grow": "1",
+    "gap": "10px",
+    "padding": "14px",
+    "background-color": "rgb(22, 25, 17)",
+    "border-radius": "18px",
+    "box-shadow": "rgba(236, 232, 218, 0.1) 0px 0px 0px 1px inset"
+   },
+   "data": [
+    "data-id=race.metrics.pos"
+   ]
+  },
+  {
+   "id": 22,
+   "depth": 4,
+   "sel": "p.m-lb",
+   "text": "SUA POSIÇÃO",
+   "rect": {
+    "x": 215.5,
+    "y": 334,
+    "w": 147.5,
+    "h": 13
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "11px",
+    "font-weight": "700",
+    "line-height": "13px",
+    "letter-spacing": "1px"
+   },
+   "data": [
+    "data-id=race.metrics.pos.label"
+   ]
+  },
+  {
+   "id": 23,
+   "depth": 4,
+   "sel": "p.m-v.o",
+   "text": "1º",
+   "rect": {
+    "x": 215.5,
+    "y": 357,
+    "w": 147.5,
+    "h": 36
+   },
+   "style": {
+    "color": "rgb(163, 181, 101)",
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "30px",
+    "font-weight": "700",
+    "line-height": "36px"
+   },
+   "data": [
+    "data-id=race.metrics.pos.value"
+   ]
+  },
+  {
+   "id": 24,
+   "depth": 2,
+   "sel": "section.card.board",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 417,
+    "w": 361,
+    "h": 312
+   },
+   "style": {
+    "display": "flex",
+    "flex-direction": "column",
+    "flex-grow": "1",
+    "gap": "10px",
+    "padding": "14px",
+    "background-color": "rgb(22, 25, 17)",
+    "border-radius": "18px",
+    "box-shadow": "rgba(236, 232, 218, 0.1) 0px 0px 0px 1px inset"
+   },
+   "data": [
+    "data-id=race.board"
+   ]
+  },
+  {
+   "id": 25,
+   "depth": 3,
+   "sel": "div.sec",
+   "text": null,
+   "rect": {
+    "x": 30,
+    "y": 431,
+    "w": 333,
+    "h": 19
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "space-between"
+   },
+   "data": [
+    "data-id=race.board.head"
+   ]
+  },
+  {
+   "id": 26,
+   "depth": 4,
+   "sel": "p.sec-t",
+   "text": "Placar ao vivo",
+   "rect": {
+    "x": 30,
+    "y": 431,
+    "w": 109.1,
+    "h": 19
+   },
+   "style": {
+    "font-weight": "700",
+    "line-height": "19px"
+   },
+   "data": [
+    "data-id=race.board.title"
+   ]
+  },
+  {
+   "id": 27,
+   "depth": 4,
+   "sel": "p.sec-r",
+   "text": "Dados do servidor",
+   "rect": {
+    "x": 258.7,
+    "y": 435,
+    "w": 104.3,
+    "h": 14
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-size": "12px",
+    "line-height": "14px"
+   },
+   "data": [
+    "data-id=race.board.sub"
+   ]
+  },
+  {
+   "id": 28,
+   "depth": 3,
+   "sel": "div.rows",
+   "text": null,
+   "rect": {
+    "x": 30,
+    "y": 460,
+    "w": 333,
+    "h": 255
+   },
+   "style": {
+    "display": "flex",
+    "flex-direction": "column",
+    "overflow": "hidden"
+   },
+   "data": [
+    "data-id=race.board.rows"
+   ]
+  },
+  {
+   "id": 29,
+   "depth": 4,
+   "sel": "div.rrow.own",
+   "text": null,
+   "rect": {
+    "x": 30,
+    "y": 460,
+    "w": 333,
+    "h": 60
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "gap": "9px",
+    "padding": "0px 10px",
+    "background-color": "rgba(163, 181, 101, 0.12)",
+    "border-radius": "14px"
+   },
+   "data": [
+    "data-id=race.board.row1",
+    "data-compose=RankingPersonRow"
+   ]
+  },
+  {
+   "id": 30,
+   "depth": 5,
+   "sel": "span.rpos",
+   "text": "—",
+   "rect": {
+    "x": 40,
+    "y": 478.5,
+    "w": 24,
+    "h": 23
+   },
+   "style": {
+    "color": "rgb(163, 181, 101)",
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "19px",
+    "font-weight": "700",
+    "line-height": "23px"
+   },
+   "data": [
+    "data-id=race.board.row1.pos"
+   ]
+  },
+  {
+   "id": 31,
+   "depth": 5,
+   "sel": "span.av.hi",
+   "text": "EU",
+   "rect": {
+    "x": 73,
+    "y": 472,
+    "w": 36,
+    "h": 36
+   },
+   "style": {
+    "display": "grid",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "background-color": "rgb(59, 68, 38)",
+    "border-radius": "18px",
+    "box-shadow": "rgb(163, 181, 101) 0px 0px 0px 2px inset",
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "14px",
+    "font-weight": "700",
+    "line-height": "16px",
+    "grid-template-columns": "36px"
+   },
+   "data": [
+    "data-id=race.board.row1.avatar"
+   ]
+  },
+  {
+   "id": 32,
+   "depth": 5,
+   "sel": "div.rtx",
+   "text": null,
+   "rect": {
+    "x": 118,
+    "y": 473.5,
+    "w": 174.9,
+    "h": 33
+   },
+   "style": {
+    "flex-grow": "1"
+   },
+   "data": [
+    "data-id=race.board.row1.text"
+   ]
+  },
+  {
+   "id": 33,
+   "depth": 6,
+   "sel": "p.rname",
+   "text": "Você",
+   "rect": {
+    "x": 118,
+    "y": 473.5,
+    "w": 174.9,
+    "h": 17
+   },
+   "style": {
+    "font-size": "14px",
+    "font-weight": "700",
+    "line-height": "17px"
+   },
+   "data": [
+    "data-id=race.board.row1.name"
+   ]
+  },
+  {
+   "id": 34,
+   "depth": 6,
+   "sel": "p.rdet",
+   "text": "Tempo: 14:32",
+   "rect": {
+    "x": 118,
+    "y": 490.5,
+    "w": 174.9,
+    "h": 16
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "gap": "4px",
+    "color": "rgb(143, 147, 132)",
+    "font-size": "11px",
+    "line-height": "13px"
+   },
+   "data": [
+    "data-id=race.board.row1.detail"
+   ]
+  },
+  {
+   "id": 35,
+   "depth": 7,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 118,
+    "y": 490.5,
+    "w": 16,
+    "h": 16
+   },
+   "style": {
+    "overflow": "hidden"
+   },
+   "data": [
+    "data-id=race.board.row1.shield",
+    "data-icon=custom:LeagueBadge"
+   ],
+   "svg": "<svg data-id=\"race.board.row1.shield\" aria-hidden=\"true\" data-icon=\"custom:LeagueBadge\" viewBox=\"0 0 24 24\" width=\"16\" height=\"16\"><path fill=\"currentColor\" d=\"M12 2L3 6v6c0 5.25 3.8 10.15 9 11 5.2-.85 9-5.75 9-11V6z\"></path></svg>"
+  },
+  {
+   "id": 36,
+   "depth": 5,
+   "sel": "div.rval",
+   "text": null,
+   "rect": {
+    "x": 301.9,
+    "y": 472,
+    "w": 51.1,
+    "h": 36
+   },
+   "style": {
+    "text-align": "right"
+   },
+   "data": [
+    "data-id=race.board.row1.val"
+   ]
+  },
+  {
+   "id": 37,
+   "depth": 6,
+   "sel": "p.rkm",
+   "text": "2,41 km",
+   "rect": {
+    "x": 301.9,
+    "y": 472,
+    "w": 51.1,
+    "h": 23
+   },
+   "style": {
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "19px",
+    "font-weight": "700",
+    "line-height": "23px"
+   },
+   "data": [
+    "data-id=race.board.row1.km"
+   ]
+  },
+  {
+   "id": 38,
+   "depth": 6,
+   "sel": "p.rmv",
+   "text": "—",
+   "rect": {
+    "x": 301.9,
+    "y": 495,
+    "w": 51.1,
+    "h": 13
+   },
+   "style": {
+    "color": "rgb(163, 181, 101)",
+    "font-size": "11px",
+    "line-height": "13px"
+   },
+   "data": [
+    "data-id=race.board.row1.mv"
+   ]
+  },
+  {
+   "id": 39,
+   "depth": 4,
+   "sel": "div.rrow",
+   "text": null,
+   "rect": {
+    "x": 30,
+    "y": 520,
+    "w": 333,
+    "h": 60
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "gap": "9px",
+    "padding": "0px 10px",
+    "background-color": "rgb(22, 25, 17)",
+    "border-radius": "14px"
+   },
+   "data": [
+    "data-id=race.board.row2",
+    "data-compose=RankingPersonRow"
+   ]
+  },
+  {
+   "id": 40,
+   "depth": 5,
+   "sel": "span.rpos",
+   "text": "—",
+   "rect": {
+    "x": 40,
+    "y": 538.5,
+    "w": 24,
+    "h": 23
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "19px",
+    "font-weight": "700",
+    "line-height": "23px"
+   },
+   "data": [
+    "data-id=race.board.row2.pos"
+   ]
+  },
+  {
+   "id": 41,
+   "depth": 5,
+   "sel": "span.av",
+   "text": "RA",
+   "rect": {
+    "x": 73,
+    "y": 532,
+    "w": 36,
+    "h": 36
+   },
+   "style": {
+    "display": "grid",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "background-color": "rgb(59, 68, 38)",
+    "border-radius": "18px",
+    "box-shadow": "rgba(236, 232, 218, 0.1) 0px 0px 0px 1px inset",
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "14px",
+    "font-weight": "700",
+    "line-height": "16px",
+    "grid-template-columns": "36px"
+   },
+   "data": [
+    "data-id=race.board.row2.avatar"
+   ]
+  },
+  {
+   "id": 42,
+   "depth": 5,
+   "sel": "div.rtx",
+   "text": null,
+   "rect": {
+    "x": 118,
+    "y": 533.5,
+    "w": 171.9,
+    "h": 33
+   },
+   "style": {
+    "flex-grow": "1"
+   },
+   "data": [
+    "data-id=race.board.row2.text"
+   ]
+  },
+  {
+   "id": 43,
+   "depth": 6,
+   "sel": "p.rname",
+   "text": "Rafael Nunes",
+   "rect": {
+    "x": 118,
+    "y": 533.5,
+    "w": 171.9,
+    "h": 17
+   },
+   "style": {
+    "font-size": "14px",
+    "font-weight": "700",
+    "line-height": "17px"
+   },
+   "data": [
+    "data-id=race.board.row2.name"
+   ]
+  },
+  {
+   "id": 44,
+   "depth": 6,
+   "sel": "p.rdet",
+   "text": "Tempo: 14:32",
+   "rect": {
+    "x": 118,
+    "y": 550.5,
+    "w": 171.9,
+    "h": 16
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "gap": "4px",
+    "color": "rgb(143, 147, 132)",
+    "font-size": "11px",
+    "line-height": "13px"
+   },
+   "data": [
+    "data-id=race.board.row2.detail"
+   ]
+  },
+  {
+   "id": 45,
+   "depth": 7,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 118,
+    "y": 550.5,
+    "w": 16,
+    "h": 16
+   },
+   "style": {
+    "overflow": "hidden"
+   },
+   "data": [
+    "data-id=race.board.row2.shield",
+    "data-icon=custom:LeagueBadge"
+   ],
+   "svg": "<svg data-id=\"race.board.row2.shield\" aria-hidden=\"true\" data-icon=\"custom:LeagueBadge\" viewBox=\"0 0 24 24\" width=\"16\" height=\"16\"><path fill=\"currentColor\" d=\"M12 2L3 6v6c0 5.25 3.8 10.15 9 11 5.2-.85 9-5.75 9-11V6z\"></path></svg>"
+  },
+  {
+   "id": 46,
+   "depth": 5,
+   "sel": "div.rval",
+   "text": null,
+   "rect": {
+    "x": 298.9,
+    "y": 532,
+    "w": 54.1,
+    "h": 36
+   },
+   "style": {
+    "text-align": "right"
+   },
+   "data": [
+    "data-id=race.board.row2.val"
+   ]
+  },
+  {
+   "id": 47,
+   "depth": 6,
+   "sel": "p.rkm",
+   "text": "2,36 km",
+   "rect": {
+    "x": 298.9,
+    "y": 532,
+    "w": 54.1,
+    "h": 23
+   },
+   "style": {
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "19px",
+    "font-weight": "700",
+    "line-height": "23px"
+   },
+   "data": [
+    "data-id=race.board.row2.km"
+   ]
+  },
+  {
+   "id": 48,
+   "depth": 6,
+   "sel": "p.rmv",
+   "text": "—",
+   "rect": {
+    "x": 298.9,
+    "y": 555,
+    "w": 54.1,
+    "h": 13
+   },
+   "style": {
+    "color": "rgb(163, 181, 101)",
+    "font-size": "11px",
+    "line-height": "13px"
+   },
+   "data": [
+    "data-id=race.board.row2.mv"
+   ]
+  },
+  {
+   "id": 49,
+   "depth": 4,
+   "sel": "div.rrow",
+   "text": null,
+   "rect": {
+    "x": 30,
+    "y": 580,
+    "w": 333,
+    "h": 60
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "gap": "9px",
+    "padding": "0px 10px",
+    "background-color": "rgb(22, 25, 17)",
+    "border-radius": "14px"
+   },
+   "data": [
+    "data-id=race.board.row3",
+    "data-compose=RankingPersonRow"
+   ]
+  },
+  {
+   "id": 50,
+   "depth": 5,
+   "sel": "span.rpos",
+   "text": "—",
+   "rect": {
+    "x": 40,
+    "y": 598.5,
+    "w": 24,
+    "h": 23
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "19px",
+    "font-weight": "700",
+    "line-height": "23px"
+   },
+   "data": [
+    "data-id=race.board.row3.pos"
+   ]
+  },
+  {
+   "id": 51,
+   "depth": 5,
+   "sel": "span.av",
+   "text": "CA",
+   "rect": {
+    "x": 73,
+    "y": 592,
+    "w": 36,
+    "h": 36
+   },
+   "style": {
+    "display": "grid",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "background-color": "rgb(59, 68, 38)",
+    "border-radius": "18px",
+    "box-shadow": "rgba(236, 232, 218, 0.1) 0px 0px 0px 1px inset",
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "14px",
+    "font-weight": "700",
+    "line-height": "16px",
+    "grid-template-columns": "36px"
+   },
+   "data": [
+    "data-id=race.board.row3.avatar"
+   ]
+  },
+  {
+   "id": 52,
+   "depth": 5,
+   "sel": "div.rtx",
+   "text": null,
+   "rect": {
+    "x": 118,
+    "y": 593.5,
+    "w": 174.7,
+    "h": 33
+   },
+   "style": {
+    "flex-grow": "1"
+   },
+   "data": [
+    "data-id=race.board.row3.text"
+   ]
+  },
+  {
+   "id": 53,
+   "depth": 6,
+   "sel": "p.rname",
+   "text": "Camila Prado",
+   "rect": {
+    "x": 118,
+    "y": 593.5,
+    "w": 174.7,
+    "h": 17
+   },
+   "style": {
+    "font-size": "14px",
+    "font-weight": "700",
+    "line-height": "17px"
+   },
+   "data": [
+    "data-id=race.board.row3.name"
+   ]
+  },
+  {
+   "id": 54,
+   "depth": 6,
+   "sel": "p.rdet",
+   "text": "Tempo: 14:32 - sinal atrasado",
+   "rect": {
+    "x": 118,
+    "y": 610.5,
+    "w": 174.7,
+    "h": 16
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "gap": "4px",
+    "color": "rgb(143, 147, 132)",
+    "font-size": "11px",
+    "line-height": "13px"
+   },
+   "data": [
+    "data-id=race.board.row3.detail"
+   ]
+  },
+  {
+   "id": 55,
+   "depth": 7,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 118,
+    "y": 610.5,
+    "w": 16,
+    "h": 16
+   },
+   "style": {
+    "overflow": "hidden"
+   },
+   "data": [
+    "data-id=race.board.row3.shield",
+    "data-icon=custom:LeagueBadge"
+   ],
+   "svg": "<svg data-id=\"race.board.row3.shield\" aria-hidden=\"true\" data-icon=\"custom:LeagueBadge\" viewBox=\"0 0 24 24\" width=\"16\" height=\"16\"><path fill=\"currentColor\" d=\"M12 2L3 6v6c0 5.25 3.8 10.15 9 11 5.2-.85 9-5.75 9-11V6z\"></path></svg>"
+  },
+  {
+   "id": 56,
+   "depth": 5,
+   "sel": "div.rval",
+   "text": null,
+   "rect": {
+    "x": 301.7,
+    "y": 592,
+    "w": 51.3,
+    "h": 36
+   },
+   "style": {
+    "text-align": "right"
+   },
+   "data": [
+    "data-id=race.board.row3.val"
+   ]
+  },
+  {
+   "id": 57,
+   "depth": 6,
+   "sel": "p.rkm",
+   "text": "2,12 km",
+   "rect": {
+    "x": 301.7,
+    "y": 592,
+    "w": 51.3,
+    "h": 23
+   },
+   "style": {
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "19px",
+    "font-weight": "700",
+    "line-height": "23px"
+   },
+   "data": [
+    "data-id=race.board.row3.km"
+   ]
+  },
+  {
+   "id": 58,
+   "depth": 6,
+   "sel": "p.rmv",
+   "text": "—",
+   "rect": {
+    "x": 301.7,
+    "y": 615,
+    "w": 51.3,
+    "h": 13
+   },
+   "style": {
+    "color": "rgb(163, 181, 101)",
+    "font-size": "11px",
+    "line-height": "13px"
+   },
+   "data": [
+    "data-id=race.board.row3.mv"
+   ]
+  },
+  {
+   "id": 59,
+   "depth": 4,
+   "sel": "div.rrow",
+   "text": null,
+   "rect": {
+    "x": 30,
+    "y": 640,
+    "w": 333,
+    "h": 60
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "gap": "9px",
+    "padding": "0px 10px",
+    "background-color": "rgb(22, 25, 17)",
+    "border-radius": "14px"
+   },
+   "data": [
+    "data-id=race.board.row4",
+    "data-compose=RankingPersonRow"
+   ]
+  },
+  {
+   "id": 60,
+   "depth": 5,
+   "sel": "span.rpos",
+   "text": "—",
+   "rect": {
+    "x": 40,
+    "y": 658.5,
+    "w": 24,
+    "h": 23
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "19px",
+    "font-weight": "700",
+    "line-height": "23px"
+   },
+   "data": [
+    "data-id=race.board.row4.pos"
+   ]
+  },
+  {
+   "id": 61,
+   "depth": 5,
+   "sel": "span.av",
+   "text": "DI",
+   "rect": {
+    "x": 73,
+    "y": 652,
+    "w": 36,
+    "h": 36
+   },
+   "style": {
+    "display": "grid",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "background-color": "rgb(59, 68, 38)",
+    "border-radius": "18px",
+    "box-shadow": "rgba(236, 232, 218, 0.1) 0px 0px 0px 1px inset",
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "14px",
+    "font-weight": "700",
+    "line-height": "16px",
+    "grid-template-columns": "36px"
+   },
+   "data": [
+    "data-id=race.board.row4.avatar"
+   ]
+  },
+  {
+   "id": 62,
+   "depth": 5,
+   "sel": "div.rtx",
+   "text": null,
+   "rect": {
+    "x": 118,
+    "y": 653.5,
+    "w": 174.8,
+    "h": 33
+   },
+   "style": {
+    "flex-grow": "1"
+   },
+   "data": [
+    "data-id=race.board.row4.text"
+   ]
+  },
+  {
+   "id": 63,
+   "depth": 6,
+   "sel": "p.rname",
+   "text": "Diego Salles",
+   "rect": {
+    "x": 118,
+    "y": 653.5,
+    "w": 174.8,
+    "h": 17
+   },
+   "style": {
+    "font-size": "14px",
+    "font-weight": "700",
+    "line-height": "17px"
+   },
+   "data": [
+    "data-id=race.board.row4.name"
+   ]
+  },
+  {
+   "id": 64,
+   "depth": 6,
+   "sel": "p.rdet",
+   "text": "Tempo: 14:32",
+   "rect": {
+    "x": 118,
+    "y": 670.5,
+    "w": 174.8,
+    "h": 16
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "gap": "4px",
+    "color": "rgb(143, 147, 132)",
+    "font-size": "11px",
+    "line-height": "13px"
+   },
+   "data": [
+    "data-id=race.board.row4.detail"
+   ]
+  },
+  {
+   "id": 65,
+   "depth": 7,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 118,
+    "y": 670.5,
+    "w": 16,
+    "h": 16
+   },
+   "style": {
+    "overflow": "hidden"
+   },
+   "data": [
+    "data-id=race.board.row4.shield",
+    "data-icon=custom:LeagueBadge"
+   ],
+   "svg": "<svg data-id=\"race.board.row4.shield\" aria-hidden=\"true\" data-icon=\"custom:LeagueBadge\" viewBox=\"0 0 24 24\" width=\"16\" height=\"16\"><path fill=\"currentColor\" d=\"M12 2L3 6v6c0 5.25 3.8 10.15 9 11 5.2-.85 9-5.75 9-11V6z\"></path></svg>"
+  },
+  {
+   "id": 66,
+   "depth": 5,
+   "sel": "div.rval",
+   "text": null,
+   "rect": {
+    "x": 301.8,
+    "y": 652,
+    "w": 51.2,
+    "h": 36
+   },
+   "style": {
+    "text-align": "right"
+   },
+   "data": [
+    "data-id=race.board.row4.val"
+   ]
+  },
+  {
+   "id": 67,
+   "depth": 6,
+   "sel": "p.rkm",
+   "text": "1,98 km",
+   "rect": {
+    "x": 301.8,
+    "y": 652,
+    "w": 51.2,
+    "h": 23
+   },
+   "style": {
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "19px",
+    "font-weight": "700",
+    "line-height": "23px"
+   },
+   "data": [
+    "data-id=race.board.row4.km"
+   ]
+  },
+  {
+   "id": 68,
+   "depth": 6,
+   "sel": "p.rmv",
+   "text": "—",
+   "rect": {
+    "x": 301.8,
+    "y": 675,
+    "w": 51.2,
+    "h": 13
+   },
+   "style": {
+    "color": "rgb(163, 181, 101)",
+    "font-size": "11px",
+    "line-height": "13px"
+   },
+   "data": [
+    "data-id=race.board.row4.mv"
+   ]
+  },
+  {
+   "id": 69,
+   "depth": 4,
+   "sel": "div.rrow",
+   "text": null,
+   "rect": {
+    "x": 30,
+    "y": 700,
+    "w": 333,
+    "h": 60
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "gap": "9px",
+    "padding": "0px 10px",
+    "background-color": "rgb(22, 25, 17)",
+    "border-radius": "14px"
+   },
+   "data": [
+    "data-id=race.board.row5",
+    "data-compose=RankingPersonRow"
+   ]
+  },
+  {
+   "id": 70,
+   "depth": 5,
+   "sel": "span.rpos",
+   "text": "—",
+   "rect": {
+    "x": 40,
+    "y": 718.5,
+    "w": 24,
+    "h": 23
+   },
+   "style": {
+    "color": "rgb(143, 147, 132)",
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "19px",
+    "font-weight": "700",
+    "line-height": "23px"
+   },
+   "data": [
+    "data-id=race.board.row5.pos"
+   ]
+  },
+  {
+   "id": 71,
+   "depth": 5,
+   "sel": "span.av",
+   "text": "BR",
+   "rect": {
+    "x": 73,
+    "y": 712,
+    "w": 36,
+    "h": 36
+   },
+   "style": {
+    "display": "grid",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "background-color": "rgb(59, 68, 38)",
+    "border-radius": "18px",
+    "box-shadow": "rgba(236, 232, 218, 0.1) 0px 0px 0px 1px inset",
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "14px",
+    "font-weight": "700",
+    "line-height": "16px",
+    "grid-template-columns": "36px"
+   },
+   "data": [
+    "data-id=race.board.row5.avatar"
+   ]
+  },
+  {
+   "id": 72,
+   "depth": 5,
+   "sel": "div.rtx",
+   "text": null,
+   "rect": {
+    "x": 118,
+    "y": 713.5,
+    "w": 176,
+    "h": 33
+   },
+   "style": {
+    "flex-grow": "1"
+   },
+   "data": [
+    "data-id=race.board.row5.text"
+   ]
+  },
+  {
+   "id": 73,
+   "depth": 6,
+   "sel": "p.rname",
+   "text": "Bruna Teles",
+   "rect": {
+    "x": 118,
+    "y": 713.5,
+    "w": 176,
+    "h": 17
+   },
+   "style": {
+    "font-size": "14px",
+    "font-weight": "700",
+    "line-height": "17px"
+   },
+   "data": [
+    "data-id=race.board.row5.name"
+   ]
+  },
+  {
+   "id": 74,
+   "depth": 6,
+   "sel": "p.rdet",
+   "text": "Tempo: 14:32",
+   "rect": {
+    "x": 118,
+    "y": 730.5,
+    "w": 176,
+    "h": 16
+   },
+   "style": {
+    "display": "flex",
+    "align-items": "center",
+    "gap": "4px",
+    "color": "rgb(143, 147, 132)",
+    "font-size": "11px",
+    "line-height": "13px"
+   },
+   "data": [
+    "data-id=race.board.row5.detail"
+   ]
+  },
+  {
+   "id": 75,
+   "depth": 7,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 118,
+    "y": 730.5,
+    "w": 16,
+    "h": 16
+   },
+   "style": {
+    "overflow": "hidden"
+   },
+   "data": [
+    "data-id=race.board.row5.shield",
+    "data-icon=custom:LeagueBadge"
+   ],
+   "svg": "<svg data-id=\"race.board.row5.shield\" aria-hidden=\"true\" data-icon=\"custom:LeagueBadge\" viewBox=\"0 0 24 24\" width=\"16\" height=\"16\"><path fill=\"currentColor\" d=\"M12 2L3 6v6c0 5.25 3.8 10.15 9 11 5.2-.85 9-5.75 9-11V6z\"></path></svg>"
+  },
+  {
+   "id": 76,
+   "depth": 5,
+   "sel": "div.rval",
+   "text": null,
+   "rect": {
+    "x": 303,
+    "y": 712,
+    "w": 50,
+    "h": 36
+   },
+   "style": {
+    "text-align": "right"
+   },
+   "data": [
+    "data-id=race.board.row5.val"
+   ]
+  },
+  {
+   "id": 77,
+   "depth": 6,
+   "sel": "p.rkm",
+   "text": "1,75 km",
+   "rect": {
+    "x": 303,
+    "y": 712,
+    "w": 50,
+    "h": 23
+   },
+   "style": {
+    "font-family": "\"Barlow Condensed\", \"Arial Narrow\", sans-serif",
+    "font-size": "19px",
+    "font-weight": "700",
+    "line-height": "23px"
+   },
+   "data": [
+    "data-id=race.board.row5.km"
+   ]
+  },
+  {
+   "id": 78,
+   "depth": 6,
+   "sel": "p.rmv",
+   "text": "—",
+   "rect": {
+    "x": 303,
+    "y": 735,
+    "w": 50,
+    "h": 13
+   },
+   "style": {
+    "color": "rgb(163, 181, 101)",
+    "font-size": "11px",
+    "line-height": "13px"
+   },
+   "data": [
+    "data-id=race.board.row5.mv"
+   ]
+  },
+  {
+   "id": 79,
+   "depth": 2,
+   "sel": "p.info",
+   "text": "Conclua a distância para registrar o resultado.",
+   "rect": {
+    "x": 16,
+    "y": 739,
+    "w": 361,
+    "h": 18
+   },
+   "style": {
+    "display": "flex",
+    "justify-content": "center",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "gap": "6px",
+    "padding": "2px 0px 0px",
+    "color": "rgb(143, 147, 132)",
+    "font-size": "12px",
+    "line-height": "14px"
+   },
+   "data": [
+    "data-id=race.info"
+   ]
+  },
+  {
+   "id": 80,
+   "depth": 3,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 54.8,
+    "y": 741,
+    "w": 16,
+    "h": 16
+   },
+   "style": {
+    "overflow": "hidden"
+   },
+   "data": [
+    "data-id=race.info.icon",
+    "data-icon=material:Info"
+   ],
+   "svg": "<svg data-id=\"race.info.icon\" aria-hidden=\"true\" data-icon=\"material:Info\" viewBox=\"0 0 24 24\" width=\"16\" height=\"16\"><path fill=\"currentColor\" d=\"M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z\"></path></svg>"
+  },
+  {
+   "id": 81,
+   "depth": 2,
+   "sel": "button.abandon",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 767,
+    "w": 361,
+    "h": 64
+   },
+   "style": {
+    "display": "flex",
+    "position": "relative",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "gap": "12px",
+    "padding": "0px 14px 0px 12px",
+    "background-color": "rgb(22, 25, 17)",
+    "border-radius": "32px",
+    "box-shadow": "rgba(209, 43, 43, 0.35) 0px 0px 0px 1px inset",
+    "font-size": "13.3333px",
+    "overflow": "hidden",
+    "transition": "transform 0.1s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s linear"
+   },
+   "aria": "Abandonar missão. Segure por 1,5 segundos para confirmar.",
+   "data": [
+    "data-id=race.abandon",
+    "data-compose=HoldToAbandonButton",
+    "data-bind=mission.abandon"
+   ]
+  },
+  {
+   "id": 82,
+   "depth": 3,
+   "sel": "span.ab-fill",
+   "text": null,
+   "rect": {
+    "x": 16,
+    "y": 767,
+    "w": 0,
+    "h": 64
+   },
+   "style": {
+    "position": "absolute",
+    "background-color": "rgba(209, 43, 43, 0.3)",
+    "transform": "matrix(0, 0, 0, 1, 0, 0)",
+    "transition": "transform 0.2s cubic-bezier(0.4, 0, 0.2, 1)"
+   },
+   "data": [
+    "data-id=race.abandon.fill"
+   ]
+  },
+  {
+   "id": 83,
+   "depth": 3,
+   "sel": "span.ab-edge",
+   "text": null,
+   "rect": {
+    "x": 14,
+    "y": 767,
+    "w": 2,
+    "h": 64
+   },
+   "style": {
+    "position": "absolute",
+    "background-color": "rgb(209, 43, 43)",
+    "opacity": "0"
+   },
+   "data": [
+    "data-id=race.abandon.edge"
+   ]
+  },
+  {
+   "id": 84,
+   "depth": 3,
+   "sel": "span.ab-ico",
+   "text": null,
+   "rect": {
+    "x": 28,
+    "y": 779,
+    "w": 40,
+    "h": 40
+   },
+   "style": {
+    "display": "grid",
+    "position": "relative",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "color": "rgb(240, 131, 126)",
+    "background-color": "rgba(209, 43, 43, 0.15)",
+    "border-radius": "20px",
+    "grid-template-columns": "40px"
+   },
+   "data": [
+    "data-id=race.abandon.icon"
+   ]
+  },
+  {
+   "id": 85,
+   "depth": 4,
+   "sel": "svg",
+   "text": null,
+   "rect": {
+    "x": 37,
+    "y": 788,
+    "w": 22,
+    "h": 22
+   },
+   "style": {
+    "overflow": "hidden"
+   },
+   "data": [
+    "data-id=race.abandon.icon.glyph",
+    "data-icon=material:ExitToApp"
+   ],
+   "svg": "<svg data-id=\"race.abandon.icon.glyph\" aria-hidden=\"true\" data-icon=\"material:ExitToApp\" viewBox=\"0 0 24 24\" width=\"22\" height=\"22\"><path fill=\"currentColor\" d=\"M10.09 15.59L11.5 17l5-5-5-5-1.41 1.41L12.67 11H3v2h9.67l-2.58 2.59zM19 3H5c-1.11 0-2 .9-2 2v4h2V5h14v14H5v-4H3v4c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z\"></path></svg>"
+  },
+  {
+   "id": 86,
+   "depth": 3,
+   "sel": "span.ab-tx",
+   "text": null,
+   "rect": {
+    "x": 80,
+    "y": 782,
+    "w": 222.3,
+    "h": 34
+   },
+   "style": {
+    "display": "flex",
+    "position": "relative",
+    "flex-direction": "column",
+    "flex-grow": "1"
+   },
+   "data": [
+    "data-id=race.abandon.text"
+   ]
+  },
+  {
+   "id": 87,
+   "depth": 4,
+   "sel": "span.ab-title",
+   "text": "Abandonar missão",
+   "rect": {
+    "x": 80,
+    "y": 782,
+    "w": 222.3,
+    "h": 18
+   },
+   "style": {
+    "font-size": "15px",
+    "font-weight": "700",
+    "line-height": "18px"
+   },
+   "data": [
+    "data-id=race.abandon.title"
+   ]
+  },
+  {
+   "id": 88,
+   "depth": 4,
+   "sel": "span.ab-cap",
+   "text": "Segure para confirmar",
+   "rect": {
+    "x": 80,
+    "y": 802,
+    "w": 222.3,
+    "h": 14
+   },
+   "style": {
+    "margin": "2px 0px 0px",
+    "color": "rgb(143, 147, 132)",
+    "font-size": "12px",
+    "line-height": "14px"
+   },
+   "data": [
+    "data-id=race.abandon.caption"
+   ]
+  },
+  {
+   "id": 89,
+   "depth": 3,
+   "sel": "span.ab-chip",
+   "text": "1,5 s",
+   "rect": {
+    "x": 314.3,
+    "y": 785,
+    "w": 48.7,
+    "h": 28
+   },
+   "style": {
+    "display": "flex",
+    "position": "relative",
+    "align-items": "center",
+    "flex-shrink": "0",
+    "padding": "0px 10px",
+    "color": "rgb(240, 131, 126)",
+    "background-color": "rgba(209, 43, 43, 0.15)",
+    "border-radius": "14px",
+    "box-shadow": "rgba(209, 43, 43, 0.35) 0px 0px 0px 1px inset",
+    "font-size": "12px",
+    "font-weight": "700",
+    "line-height": "14px",
+    "font-variant-numeric": "tabular-nums"
+   },
+   "data": [
+    "data-id=race.abandon.chip"
+   ]
+  }
+ ],
+ "root_selector": "main"
+}

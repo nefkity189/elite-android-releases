@@ -13,5 +13,6 @@ data class ActiveRunEntity(
     val totalDistanceMeters: Double = 0.0,
     val lastUpdatedMillis: Long = System.currentTimeMillis(),
     val modality: String = "plano_5k",
-    val competitionTargetMeters: Int = 0
+    val competitionTargetMeters: Int = 0,
+    val sessionStartMillis: Long? = null
 )

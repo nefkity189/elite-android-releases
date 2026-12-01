@@ -39,30 +39,36 @@ import com.elite.sch.app.ui.theme.Text as TextColor
 @Composable
 fun GoalSelectionScreen(
     onSelectModality: (String) -> Unit,
-    onStartFreeRun: () -> Unit
+    onStartFreeRun: () -> Unit,
+    onOpenCompetition: () -> Unit,
+    isPremium: Boolean
 ) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val compact = maxHeight < 650.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Background)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(EliteSpacing.xl)
+            .then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+
             .testTag("screen_goal_selection"),
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.Bottom
     ) {
+        HomeHero(modifier = if (compact) Modifier.height(220.dp) else Modifier.weight(1f).heightIn(min = 220.dp))
+        Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 16.dp)) {
         Text(
             text = "Escolha seu plano",
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.Bold,
             color = TextColor,
-            modifier = Modifier.padding(bottom = EliteSpacing.xl)
+            modifier = Modifier.padding(bottom = 12.dp)
         )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             GoalCard(
                 title = "Corrida livre",
@@ -80,11 +86,11 @@ fun GoalSelectionScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             GoalCard(
                 title = "Treino 5k",
@@ -101,7 +107,13 @@ fun GoalSelectionScreen(
                 testTag = "btn_goal_treino_10k"
             )
         }
+        Spacer(Modifier.height(16.dp))
+        com.elite.sch.app.ui.components.competition.PremiumCompetitionCard(
+            isPremium = isPremium, onClick = onOpenCompetition, animateSheen = false
+        )
+        }
     }
+}
 }
 
 /**
@@ -118,7 +130,7 @@ private fun RowScope.GoalCard(
     Box(
         modifier = Modifier
             .weight(1f)
-            .heightIn(min = 96.dp)
+            .heightIn(min = 80.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(accentColor)
             .clickable(onClick = onClick)
@@ -126,16 +138,16 @@ private fun RowScope.GoalCard(
     ) {
         Column(
             modifier = Modifier
-                .padding(start = 16.dp)
+                .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp)
                 .align(Alignment.CenterStart)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.size(26.dp)
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,

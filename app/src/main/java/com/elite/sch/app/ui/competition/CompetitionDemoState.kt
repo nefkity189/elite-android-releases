@@ -7,6 +7,7 @@ import com.elite.sch.app.data.competition.OnlineMission
 import com.elite.sch.app.data.competition.OnlineRankedUser
 import com.elite.sch.app.data.competition.OnlineMissionResult
 import com.elite.sch.app.data.competition.ServerTimeSync
+import com.elite.sch.app.data.competition.expired
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.elite.sch.app.service.RunTrackingService
@@ -44,6 +45,7 @@ data class DemoMission(
     val startsAt: Timestamp? = null,
     val timeZone: String = "America/Sao_Paulo",
     val results: List<OnlineMissionResult> = emptyList(),
+    val maxPlayers: Int = Int.MAX_VALUE,
     /** ms restantes para entrada tardia; >0 significa que ainda pode entrar após a largada */
     val lateJoinWindowMs: Long = 0L
 )
@@ -64,6 +66,32 @@ fun DemoMission.lateJoinRemainingMs(nowMs: Long = ServerTimeSync.nowSync()): Lon
 /** Corredores que já largaram, ainda não terminaram e não desistiram. */
 fun DemoMission.racingRunners(): Int =
     results.count { it.startedAt != null && it.finishedAt == null && it.withdrawnAt == null }
+
+fun DemoMission.canResume(uid: String?): Boolean = uid != null && results.any {
+    it.uid == uid && it.startedAt != null && it.finishedAt == null && it.withdrawnAt == null
+}
+
+/** Only block locally when the loaded participant list can establish membership. */
+fun joinBlockFor(mission: DemoMission, uid: String?, nowMs: Long): JoinBlockReason? {
+    if (mission.status == MissionStatus.FINISHED) return null
+    val own = mission.results.firstOrNull { it.uid == uid && uid != null }
+    if (own?.withdrawnAt != null) return JoinBlockReason.WITHDRAWN
+    if (own != null) return null
+    val start = mission.startsAt?.toDate()?.time ?: return null
+    if (nowMs <= 0) return null
+    if (mission.results.size < mission.participants) return null
+    if (nowMs - start > DEMO_LATE_JOIN_WINDOW_MS) return JoinBlockReason.LATE_WINDOW
+    if (mission.participants == 0 && nowMs >= start) return JoinBlockReason.EMPTY_ROOM_EXPIRED
+    if (mission.participants >= mission.maxPlayers) return JoinBlockReason.ROOM_FULL
+    return null
+}
+
+fun DemoMission.canAutoStart(uid: String?, nowMs: Long): Boolean {
+    val start = startsAt?.toDate()?.time ?: return false
+    return uid != null && isInsideLateJoinWindow(start, nowMs) &&
+        results.any { it.uid == uid && it.finishedAt == null && it.withdrawnAt == null } &&
+        (readyRunners(nowMs) >= 2 || racingRunners() >= 1)
+}
 
 /** Pode entrar agora? Só se a prova está EM ANDAMENTO e a janela de 5 min ainda está aberta. */
 fun DemoMission.canLateJoin(nowMs: Long = ServerTimeSync.nowSync()): Boolean {
@@ -87,7 +115,7 @@ data class CompetitionDemoState(
     val distanceMeters: Int = 0,
     val resultTabState: Boolean = false,
     val rankingScope: Boolean = false,
-    val rankingDistance: CompetitionDistance? = null,
+    val rankingDistance: CompetitionDistance = CompetitionDistance.K5,
     val rankingHistory: Boolean = false,
     val achievementLocal: Boolean = false,
     val noticePush: Boolean = false,
@@ -97,6 +125,8 @@ data class CompetitionDemoState(
     val onlineStateRanking: List<OnlineRankedUser> = emptyList(),
     val onlineUser: OnlineRankedUser? = null,
     val userProfileLoaded: Boolean = false,
+    val joinBlock: JoinBlock? = null,
+    val notice: String? = null,
     val onlineSyncError: String? = null,
     val online: Boolean = false
 )
@@ -113,6 +143,8 @@ class CompetitionDemoViewModel : ViewModel() {
     private var progressJob: Job? = null
     private var userJob: Job? = null
     private var observedCompetitionState: String? = null
+    private var uiActive = true
+    private var rankingVisible = false
     private val auth = FirebaseAuth.getInstance()
     private var observedUid: String? = null
     private val authListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
@@ -125,6 +157,11 @@ class CompetitionDemoViewModel : ViewModel() {
 
     init {
         viewModelScope.launch {
+            com.elite.sch.app.data.competition.CompetitionSync.joinBlock.collect { reason ->
+                if (reason != null) _state.update { it.copy(joinBlock = JoinBlock(reason)) }
+            }
+        }
+        viewModelScope.launch {
             com.elite.sch.app.data.competition.CompetitionSync.error.collect { error ->
                 _state.update { it.copy(onlineSyncError = error) }
             }
@@ -132,10 +169,11 @@ class CompetitionDemoViewModel : ViewModel() {
             // Inicializa sincronização de horário com servidor
         viewModelScope.launch {
             while (true) {
-                if (auth.currentUser != null) {
+                if (auth.currentUser != null && uiActive) {
                     try { ServerTimeSync.now() }
+                    catch (timeout: kotlinx.coroutines.TimeoutCancellationException) { reportError("Sincronização de horário demorou; tentaremos novamente.") }
                     catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                    catch (error: Exception) { reportError(error.message ?: "Horario indisponivel.") }
+                    catch (error: Exception) { Log.w("OnlineCompetition", "Falha ao sincronizar horário", error); reportError("Não foi possível sincronizar o horário. Tente novamente.") }
                     com.elite.sch.app.data.competition.CompetitionSync.scoreConfirmedFinish()
                 }
                 kotlinx.coroutines.delay(30_000L)
@@ -159,7 +197,7 @@ class CompetitionDemoViewModel : ViewModel() {
         progressJob?.cancel(); progressJob = null
         observedCompetitionState = null
         if (!com.elite.sch.app.data.competition.CompetitionSync.belongsTo(uid)) {
-            com.elite.sch.app.data.competition.CompetitionSync.stop()
+            com.elite.sch.app.data.competition.CompetitionSync.detach()
             ServerTimeSync.invalidate()
         }
         _state.update { current ->
@@ -178,7 +216,7 @@ class CompetitionDemoViewModel : ViewModel() {
             observeRanking(null)
             userJob = viewModelScope.launch {
                 repository.observeCurrentUser()
-                    .catch { error -> _state.update { it.copy(onlineSyncError = error.message, userProfileLoaded = true) } }
+                    .catch { error -> Log.w("OnlineCompetition", "Falha ao carregar perfil", error); _state.update { it.copy(onlineSyncError = "Não foi possível carregar seu perfil.", userProfileLoaded = true) } }
                     .collect { user ->
                         val newState = user?.state?.trim()?.uppercase()?.takeIf { it.length == 2 }
                         val changed = newState != observedCompetitionState
@@ -202,9 +240,10 @@ class CompetitionDemoViewModel : ViewModel() {
 
     private fun observeRanking(state: String?) {
         if (state == null) rankingJob?.cancel() else stateRankingJob?.cancel()
+        if (!rankingVisible) return
         val job = viewModelScope.launch {
-            repository.observeRanking(state)
-                .catch { error -> _state.update { it.copy(onlineSyncError = error.message) } }
+            repository.observeRanking(state, _state.value.rankingDistance)
+                .catch { error -> Log.w("OnlineCompetition", "Falha ao carregar ranking", error); _state.update { it.copy(onlineSyncError = "Não foi possível carregar o ranking.") } }
                 .collect { ranking -> _state.update {
                     if (state == null) it.copy(onlineRanking = ranking) else it.copy(onlineStateRanking = ranking)
                 } }
@@ -214,21 +253,26 @@ class CompetitionDemoViewModel : ViewModel() {
 
     fun chooseDistance(value: CompetitionDistance) {
         _state.update { it.copy(distance = value) }
+        setRankingDistance(value)
         observeDistance(value)
     }
 
     private fun observeDistance(distance: CompetitionDistance) {
         missionsJob?.cancel()
+        if (!uiActive) return
         missionsJob = viewModelScope.launch {
-            try { ServerTimeSync.now() } catch (error: Exception) {
-                reportError(error.message ?: "Sem conexao com o servidor."); return@launch
+            try { ServerTimeSync.now() } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled
+            } catch (error: Exception) {
+                Log.w("OnlineCompetition", "Falha ao sincronizar horário", error)
+                reportError("Não foi possível sincronizar o horário. Verifique a conexão e tente novamente."); return@launch
             }
             repository.observeMissions(distance, _state.value.selectedMission.id)
                 .combine(flow { while (true) { emit(ServerTimeSync.nowSync()); kotlinx.coroutines.delay(1_000L) } }) { missions, _ -> missions }
                 .catch { error ->
                     // Cancelling the old listener while the profile UF changes is expected.
                     if (error is kotlinx.coroutines.CancellationException) return@catch
-                    _state.update { it.copy(onlineSyncError = error.message, online = false) }
+                    Log.w("OnlineCompetition", "Falha ao carregar missões", error)
+                    _state.update { it.copy(onlineSyncError = "Não foi possível atualizar as salas.", online = false) }
                 }
                 .collect { missions ->
                     val converted = missions.map { it.toDemoMission() }
@@ -253,6 +297,7 @@ class CompetitionDemoViewModel : ViewModel() {
         }
     }
     fun chooseMission(mission: DemoMission) {
+        setRankingDistance(mission.distance)
         val changed = mission.id != _state.value.selectedMission.id
         _state.update {
             it.copy(selectedMission = mission,
@@ -267,9 +312,12 @@ class CompetitionDemoViewModel : ViewModel() {
      * Devolve false se a missão não aparecer em até 20 s.
      */
     suspend fun openRoomById(missionId: String): Boolean {
-        val room = com.elite.sch.app.data.competition.RoomPresencePrefs.load(com.elite.sch.app.data.competition.CompetitionSync.context)
-            ?.takeIf { it.missionId == missionId } ?: return false
-        val distance = CompetitionDistance.entries.firstOrNull { it.meters == room.distanceMeters } ?: return false
+        val sync = com.elite.sch.app.data.competition.CompetitionSync
+        val room = com.elite.sch.app.data.competition.RoomPresencePrefs.load(sync.context)
+            ?.takeIf { it.missionId == missionId && it.uid == auth.currentUser?.uid }
+        val target = room?.distanceMeters ?: if (sync.activeMission() == missionId && sync.belongsTo(auth.currentUser?.uid))
+            sync.activeTargetMeters() else return false
+        val distance = CompetitionDistance.entries.firstOrNull { it.meters == target } ?: return false
         if (_state.value.distance != distance || _state.value.onlineMissions.none { it.id == missionId }) {
             _state.update { it.copy(distance = distance) }
             observeDistance(distance)
@@ -282,50 +330,39 @@ class CompetitionDemoViewModel : ViewModel() {
         return true
     }
 
-    fun reportError(message: String) { _state.update { it.copy(onlineSyncError = message) } }
+    fun reportError(message: String) { _state.update { it.copy(notice = message) } }
+    fun clearNotice() { _state.update { it.copy(notice = null) } }
+
+    fun setUiActive(active: Boolean) {
+        if (uiActive == active) return
+        uiActive = active
+        if (active) observeDistance(_state.value.distance)
+        else { missionsJob?.cancel(); setRankingVisible(false) }
+    }
+
+    fun setRankingVisible(visible: Boolean) {
+        if (rankingVisible == visible) return
+        rankingVisible = visible
+        if (!visible) { rankingJob?.cancel(); stateRankingJob?.cancel(); return }
+        observeRanking(null)
+        observedCompetitionState?.let { observeRanking(it) }
+    }
 
     suspend fun startRace(context: android.content.Context, mission: DemoMission): Boolean = startMutex.withLock {
         val uid = auth.currentUser?.uid ?: return@withLock false
         try {
-            val serverNow = ServerTimeSync.now()
-            val existing = com.elite.sch.app.data.competition.CompetitionSync.activeMission()
-            check(existing == null || existing == mission.id) { "Finalize ou abandone sua outra prova primeiro." }
-            check(serverNow >= (mission.startsAt?.toDate()?.time ?: Long.MAX_VALUE)) { "Aguarde a largada." }
-            if (existing != mission.id) {
-                val elapsedMs = serverNow - mission.startsAt!!.toDate().time
-                check(elapsedMs <= DEMO_LATE_JOIN_WINDOW_MS) {
-                    val remainingMin = ((DEMO_LATE_JOIN_WINDOW_MS - elapsedMs) / 1000L / 60L).coerceAtLeast(0L)
-                    if (remainingMin > 0) "Janela encerrada — resta ${remainingMin}min para entrar." else "Janela de entrada encerrada (5 min)."
-                }
-                check(mission.readyRunners(serverNow) >= 2 || mission.racingRunners() >= 1) { "Aguarde dois corredores presentes." }
-                val permission = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION)
-                check(permission == android.content.pm.PackageManager.PERMISSION_GRANTED) { "Autorize a localizacao precisa antes de correr." }
-                val manager = context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
-                check(androidx.core.location.LocationManagerCompat.isLocationEnabled(manager)) { "Ative a localizacao do celular." }
-                check(!RunTrackingService.runState.value.isRunning) { "Encerre o treino atual antes de iniciar esta prova." }
-                repository.claimStart(mission, com.elite.sch.app.data.competition.CompetitionSync.deviceSessionId())
-                com.elite.sch.app.data.competition.RoomPresenceCoordinator.onRoomLeft(context)
-                val workoutId = System.currentTimeMillis()
-                val intent = android.content.Intent(context, RunTrackingService::class.java).apply {
-                    action = RunTrackingService.ACTION_START
-                    putExtra(RunTrackingService.EXTRA_WORKOUT_ID, workoutId)
-                    putExtra(RunTrackingService.EXTRA_WORKOUT_TITLE, "Missao " + mission.distance.label)
-                    putExtra(RunTrackingService.EXTRA_MODALITY, "livre")
-                    putExtra("COMPETITION_START", true)
-                                    putExtra("COMPETITION_TARGET_METERS", mission.distance.meters)
-                    putExtra(RunTrackingService.EXTRA_USE_GPS, true)
-                }
-                androidx.core.content.ContextCompat.startForegroundService(context, intent)
-                withTimeout(10_000L) {
-                    RunTrackingService.runState.first { it.workoutId == workoutId && it.isRunning && it.startCountdown == null }
-                }
-            }
-            check(auth.currentUser?.uid == uid) { "A conta mudou." }
-            com.elite.sch.app.data.competition.CompetitionSync.start(mission)
+            com.elite.sch.app.data.competition.CompetitionRaceStarter.start(context, mission)
             _state.update { it.copy(onlineSyncError = null) }
             true
+        } catch (timeout: kotlinx.coroutines.TimeoutCancellationException) {
+            reportError("A recuperação da prova demorou. Verifique a conexão e tente retomar novamente.")
+            false
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-        catch (error: Exception) { reportError(error.message ?: "Nao foi possivel largar."); false }
+        catch (error: Exception) {
+            if (generateSequence<Throwable>(error) { it.cause?.takeIf { cause -> cause !== it } }.take(10).any { it is JoinBlockedException }) _state.update { it.copy(joinBlock = error.toJoinBlock()) }
+            else { Log.w("OnlineCompetition", "Falha ao iniciar ou retomar a prova", error); reportError("Não foi possível iniciar ou retomar a prova. Verifique o GPS e a conexão e tente novamente.") }
+            false
+        }
     }
 
     fun stopOnlineProgressSync() {
@@ -335,10 +372,12 @@ class CompetitionDemoViewModel : ViewModel() {
 
     fun joinMission(mission: DemoMission, onDone: (DemoMission) -> Unit) {
         val requestUid = auth.currentUser?.uid
+        _state.update { it.copy(notice = null) }
         viewModelScope.launch {
             runCatching {
+                if (requestUid == null) throw JoinBlockedException(JoinBlockReason.NOT_SIGNED_IN)
                 val currentState = repository.currentUserState()
-                    ?: error("Configure sua UF no perfil antes de entrar na competição.")
+                    ?: throw JoinBlockedException(JoinBlockReason.STATE_MISSING)
                 val candidate = if (mission.id.isBlank()) OnlineCompetitionRepository.nextMission(mission.distance, mission.time, currentState) else OnlineMission(
                     id = mission.id,
                     distance = mission.distance,
@@ -348,6 +387,14 @@ class CompetitionDemoViewModel : ViewModel() {
                     timeZone = com.elite.sch.app.data.competition.competitionTimeZoneIdForState(currentState),
                     maxPlayers = Int.MAX_VALUE
                 )
+                val sync = com.elite.sch.app.data.competition.CompetitionSync
+                sync.reconcileSession()
+                if (RunTrackingService.runState.value.isRunning && sync.activeMission() != candidate.id) throw JoinBlockedException(JoinBlockReason.RUN_IN_PROGRESS)
+                val room = com.elite.sch.app.data.competition.RoomPresencePrefs.load(sync.context)
+                if (room != null && room.uid == requestUid && room.missionId != candidate.id &&
+                    !room.expired(ServerTimeSync.nowSync(), System.currentTimeMillis())) throw JoinBlockedException(JoinBlockReason.IN_OTHER_ROOM)
+                if (sync.belongsTo(requestUid) && sync.activeMission() != null && sync.activeMission() != candidate.id && !sync.hasConfirmedFinish())
+                    throw JoinBlockedException(JoinBlockReason.OTHER_RACE_OPEN)
                 repository.joinMission(candidate)
             }.onSuccess { joined ->
                 if (auth.currentUser?.uid != requestUid) return@onSuccess
@@ -357,15 +404,21 @@ class CompetitionDemoViewModel : ViewModel() {
                 val updated = if (mission.status == MissionStatus.LIVE) joinedDemo.copy(status = MissionStatus.LIVE, results = mission.results) else joinedDemo
                 val serverNow = com.elite.sch.app.data.competition.ServerTimeSync.nowSync()
                 com.elite.sch.app.data.competition.RoomPresenceCoordinator.onRoomEntered(com.elite.sch.app.data.competition.CompetitionSync.context, updated)
-                _state.update { it.copy(selectedMission = updated, confirmed = updated.readyRunners(serverNow) >= 2) }
+                _state.update { it.copy(selectedMission = updated, confirmed = updated.readyRunners(serverNow) >= 2, joinBlock = null) }
                 observeDistance(updated.distance)
                 onDone(updated)
             }.onFailure { error ->
+                if (auth.currentUser?.uid != requestUid) return@onFailure
                 Log.e("OnlineCompetition", "Falha ao entrar na missão online", error)
-                _state.update { it.copy(onlineSyncError = error.message) }
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                _state.update { it.copy(joinBlock = error.toJoinBlock()) }
             }
         }
     }
+
+    fun dismissJoinBlock() { com.elite.sch.app.data.competition.CompetitionSync.clearJoinBlock(); _state.update { it.copy(joinBlock = null) } }
+    fun showJoinBlock(reason: JoinBlockReason) { _state.update { it.copy(joinBlock = JoinBlock(reason)) } }
+    fun refreshMissions() { observeDistance(_state.value.distance) }
     fun confirmMission() = Unit
 
     suspend fun updateRoomPresence(mission: DemoMission) {
@@ -398,7 +451,7 @@ class CompetitionDemoViewModel : ViewModel() {
                 }
                 .onFailure { error ->
                     Log.e("OnlineCompetition", "Falha ao sair da missão", error)
-                    _state.update { it.copy(onlineSyncError = error.message) }
+                    reportError("Não foi possível sair da sala. Tente novamente.")
                 }
         }
     }
@@ -428,7 +481,7 @@ class CompetitionDemoViewModel : ViewModel() {
                     }
                     .onFailure { error ->
                         Log.e("OnlineCompetition", "Falha ao abandonar missão", error)
-                        _state.update { it.copy(onlineSyncError = error.message) }
+                        reportError("Não foi possível registrar o abandono. Tente novamente.")
                     }
             }
         }
@@ -438,15 +491,19 @@ class CompetitionDemoViewModel : ViewModel() {
     fun setRankingScope(state: Boolean) {
         _state.update { it.copy(rankingScope = state) }
     }
-    fun setRankingDistance(value: CompetitionDistance?) = _state.update { it.copy(rankingDistance = value) }
+    fun setRankingDistance(value: CompetitionDistance) {
+        if (_state.value.rankingDistance == value) return
+        _state.update { it.copy(rankingDistance = value, onlineRanking = emptyList(), onlineStateRanking = emptyList()) }
+        observeRanking(null)
+        observedCompetitionState?.let { observeRanking(it) }
+    }
     fun setRankingHistory(value: Boolean) = _state.update { it.copy(rankingHistory = value) }
     fun setAchievementLocal(value: Boolean) = _state.update { it.copy(achievementLocal = value) }
     fun setNoticePush(value: Boolean) = _state.update { it.copy(noticePush = value) }
     fun setShareKind(value: Int) = _state.update { it.copy(shareKind = value.coerceIn(0, 5)) }
 }
 
-private fun OnlineMission.toDemoMission(): DemoMission {
-    val serverNow = com.elite.sch.app.data.competition.ServerTimeSync.nowSync()
+internal fun OnlineMission.toDemoMission(serverNow: Long = com.elite.sch.app.data.competition.ServerTimeSync.nowSync()): DemoMission {
     // A room is shown in the timezone chosen for its UF, never in the
     // emulator's timezone or a runner's manually altered device clock.
     val localTime = startsAt.toDate().toInstant().atZone(
@@ -458,7 +515,7 @@ private fun OnlineMission.toDemoMission(): DemoMission {
     val status = when {
         started && allDone -> if (hasFinisher) MissionStatus.FINISHED else MissionStatus.NOT_STARTED
         started && serverNow > startsAt.toDate().time + 3 * 60 * 60 * 1000L -> if (hasFinisher) MissionStatus.FINISHED else MissionStatus.NOT_STARTED
-        started && results.none { it.startedAt != null } && serverNow > startsAt.toDate().time + 60_000L -> MissionStatus.NOT_STARTED
+        started && results.none { it.startedAt != null } && serverNow > startsAt.toDate().time + DEMO_LATE_JOIN_WINDOW_MS -> MissionStatus.NOT_STARTED
         started && participants < 2 -> if (hasFinisher) MissionStatus.FINISHED else MissionStatus.NOT_STARTED
         started && results.none { it.startedAt != null } -> MissionStatus.CONFIRMED
         started -> MissionStatus.LIVE
@@ -475,6 +532,7 @@ private fun OnlineMission.toDemoMission(): DemoMission {
         startsAt = startsAt,
         timeZone = timeZone,
         results = results,
+        maxPlayers = maxPlayers,
         lateJoinWindowMs = lateJoinWindowMs
     )
 }

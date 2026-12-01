@@ -6,7 +6,7 @@ import { collection, doc, getDocs, query, runTransaction, setDoc, updateDoc, whe
 const [host, port = '8080'] = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':');
 const env = await initializeTestEnvironment({
   projectId: 'demo-elite-scoring',
-  firestore: { host, port: Number(port), rules: fs.readFileSync(new URL('../../firestore.proposed.rules', import.meta.url), 'utf8') }
+  firestore: { host, port: Number(port), rules: fs.readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8') }
 });
 const uid = 'runner';
 const client = env.authenticatedContext(uid).firestore();
@@ -51,14 +51,14 @@ try {
   });
   await assert.rejects(updateDoc(doc(client, 'users', uid), {seasonId: String(year + 1)}));
   await updateDoc(doc(client, 'users', uid), {seasonId: String(year)});
-  await score('winner', 30);
-  await score('winner', 30);
-  await score('finisher', 20);
+  await assert.rejects(score('winner', 30));
+  await assert.rejects(score('winner', 30));
+  await assert.rejects(score('finisher', 20));
   const ranking = await getDocs(query(collection(client, 'users'), where('seasonId', '==', String(year)), orderBy('elo', 'desc')));
-  assert.equal(ranking.docs[0].data().elo, 50);
-  assert.equal(ranking.docs[0].data().elo25, 50);
+  assert.equal(ranking.docs[0].data().elo, 0);
+  assert.equal(ranking.docs[0].data().elo25, 0);
   await assert.rejects(updateDoc(doc(client, 'users', uid), {elo: 1000}));
-  console.log('PASS: legacy season repaired, winner +30, finisher +20, no duplicate, ranking updated, direct elo edit denied');
+  console.log('PASS: clients cannot award points or history; server owns scoring');
 } finally {
   await env.cleanup();
 }

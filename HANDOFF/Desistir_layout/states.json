@@ -1,0 +1,7 @@
+[
+  {"name": "repouso", "eval": "__setHold('repouso', 0)", "wait": 400},
+  {"name": "segurando_30", "eval": "__setHold('segurando', 0.3)", "wait": 400},
+  {"name": "segurando_75", "eval": "__setHold('segurando', 0.75)", "wait": 400},
+  {"name": "soltou_cedo", "eval": "__setHold('soltou_cedo', 0)", "wait": 400},
+  {"name": "confirmado", "eval": "__setHold('confirmado', 1)", "wait": 400}
+]

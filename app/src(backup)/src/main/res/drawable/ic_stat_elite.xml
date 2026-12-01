@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Ícone pequeno de notificação: silhueta do "E" Elite, uma cor só (o Android pinta). Substitui ic_app_logo (um "A" antigo). -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M6.63,2.00 L21.63,2.00 L20.83,5.75 L10.08,5.75 L9.19,9.92 L17.44,9.92 L16.65,13.67 L8.40,13.67 L7.42,18.25 L18.17,18.25 L17.37,22.00 L2.37,22.00 Z"/>
-</vector>

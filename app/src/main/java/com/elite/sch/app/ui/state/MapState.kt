@@ -7,14 +7,14 @@ package com.elite.sch.app.ui.state
 /**
  * Modo de câmera do mapa.
  * - FollowUser: câmera segue o marcador do usuário (centro na posição atual, zoom ~17, bearing = 0)
- * - FollowUserWithBearing: câmera segue o usuário e gira conforme heading do movimento (bearing dinâmico)
+ * - FollowUserWithBearing: segue o usuário com norte fixo; somente o feixe indica a direção do aparelho.
  * - ShowFullRoute: câmera enquadra toda a rota (LatLngBounds englobando todos os pontos + padding)
  * - Free: usuário arrasta/zoom manual; botão "Recentralizar" volta para FollowUserWithBearing
  */
 sealed interface CameraMode {
     /** Câmera centralizada no usuário com bearing fixo em 0 (norte no topo). */
     data object FollowUser : CameraMode
-    /** Câmera centralizada no usuário com bearing dinâmico = heading do movimento. */
+    /** Norte fixo e direção atualizada no marcador, sem girar a câmera. */
     data object FollowUserWithBearing : CameraMode
     /** Câmera enquadra toda a rota (LatLngBounds englobando todos os pontos + padding). */
     data object ShowFullRoute : CameraMode
@@ -53,7 +53,9 @@ data class MapPoint(
     val latitude: Double,
     val longitude: Double,
     val accuracy: Float,
-    val timestampMillis: Long
+    val timestampMillis: Long,
+    /** Altitude do GPS em metros (null quando o aparelho não informou). */
+    val altitude: Double? = null
 )
 
 /**
@@ -80,7 +82,7 @@ enum class MapBaseStyle(val label: String, val url: String) {
  */
 fun CameraMode.pillLabel(): String = when (this) {
     CameraMode.FollowUser -> "Seguindo você"
-    CameraMode.FollowUserWithBearing -> "Seguindo com direção"
+    CameraMode.FollowUserWithBearing -> "Norte fixo, direção no ponto"
     CameraMode.ShowFullRoute -> "Rota completa"
     CameraMode.Free -> "Mapa livre"
 }

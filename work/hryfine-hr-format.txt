@@ -1,0 +1,661 @@
+
+CLASS Lcom/lianhezhuli/hyfit/ble/bean/DevBaseDataUtils;
+
+    private DevBaseDataUtils()
+    {
+        return;
+    }
+
+
+    public static java.util.List getBloodBean(byte[] p15)
+    {
+        java.util.ArrayList v0_1 = new java.util.ArrayList();
+        int v4_1 = new byte[1];
+        v4_1[0] = p15[3];
+        int v2_1 = com.lianhezhuli.hyfit.ble.utils.HexUtil.byte2IntLR(v4_1);
+        int v4_0 = 0;
+        while (v4_0 < v2_1) {
+            com.lianhezhuli.hyfit.ble.bean.DevBloodBean v6_1 = new com.lianhezhuli.hyfit.ble.bean.DevBloodBean();
+            int v8_0 = p15[1];
+            byte[] v10_0 = new byte[2];
+            v10_0[0] = p15[int v5];
+            v10_0[1] = v8_0;
+            int v7_4 = com.lianhezhuli.hyfit.ble.bean.DevBaseDataUtils.getDateBean(v10_0).getFormatDate();
+            v6_1.setDateStr(v7_4);
+            int v8_2 = new StringBuilder(v7_4);
+            byte[] v10_1 = new byte[8];
+            System.arraycopy(p15, ((v4_0 * 8) + 4), v10_1, 0, 8);
+            String v11_2 = v10_1[1];
+            byte v13 = v10_1[2];
+            byte v14 = v10_1[3];
+            String v12_1 = new byte[4];
+            v12_1[0] = v10_1[0];
+            v12_1[1] = v11_2;
+            v12_1[2] = v13;
+            v12_1[3] = v14;
+            int v7_7 = com.lianhezhuli.hyfit.ble.utils.HexUtil.byte2IntLR(v12_1);
+            v8_2.append(" ").append(com.lianhezhuli.hyfit.utils.StringUtils.formatStr("%02d", new Object[] {Integer.valueOf((v7_7 / 3600))}))).append(":");
+            v8_2.append(com.lianhezhuli.hyfit.utils.StringUtils.formatStr("%02d", new Object[] {Integer.valueOf(((v7_7 / 60) % 60))}))).append(":");
+            v8_2.append(com.lianhezhuli.hyfit.utils.StringUtils.formatStr("%02d", new Object[] {Integer.valueOf((v7_7 % 60))})));
+            v6_1.setDateTimeStr(v8_2.toString());
+            int v8_3 = new byte[1];
+            v8_3[0] = v10_1[6];
+            int v7_15 = com.lianhezhuli.hyfit.ble.utils.HexUtil.byte2IntLR(v8_3);
+            int v9_10 = new byte[1];
+            v9_10[0] = v10_1[7];
+            int v8_6 = com.lianhezhuli.hyfit.ble.utils.HexUtil.byte2IntLR(v9_10);
+            v6_1.setBpH(v7_15);
+            v6_1.setBpL(v8_6);
+            if ((v7_15 <= 300) && ((v7_15 >= 50) && ((v8_6 <= 200) && (v8_6 >= 30)))) {
+                v0_1.add(v6_1);
+            }
+            v4_0++;
+        }
+        return v0_1;
+    }
+
+
+    public static com.lianhezhuli.hyfit.ble.bean.DevDateBean getDateBean(byte[] p4)
+    {
+        com.lianhezhuli.hyfit.ble.bean.DevDateBean v0_1 = new com.lianhezhuli.hyfit.ble.bean.DevDateBean();
+        int v1_3 = p4[0];
+        int v4_2 = p4[1];
+        v0_1.setYear(((v1_3 & 127) >> 1));
+        v0_1.setMonth((((v1_3 & 1) << 3) + ((v4_2 & 224) >> 5)));
+        v0_1.setDay((v4_2 & 31));
+        return v0_1;
+    }
+
+
+    public static java.util.List getSleepBean(byte[] p13)
+    {
+        java.util.ArrayList v0_1 = new java.util.ArrayList();
+        StringBuilder v4_2 = p13[1];
+        int v6_11 = new byte[2];
+        v6_11[0] = p13[0];
+        v6_11[1] = v4_2;
+        int v2_0 = com.lianhezhuli.hyfit.ble.bean.DevBaseDataUtils.getDateBean(v6_11);
+        StringBuilder v4_1 = new StringBuilder();
+        v4_1.append((v2_0.getYear() + 2000)).append("-");
+        v4_1.append(com.lianhezhuli.hyfit.utils.StringUtils.formatStr("%02d", new Object[] {Integer.valueOf(v2_0.getMonth())}))).append("-");
+        v4_1.append(com.lianhezhuli.hyfit.utils.StringUtils.formatStr("%02d", new Object[] {Integer.valueOf(v2_0.getDay())}))).append("");
+        int v7_1 = new byte[1];
+        v7_1[0] = p13[3];
+        int v6_10 = com.lianhezhuli.hyfit.ble.utils.HexUtil.byte2IntLR(v7_1);
+        int v7_2 = 0;
+        while (v7_2 < v6_10) {
+            com.lianhezhuli.hyfit.ble.bean.DevSleepBean v8_2 = new com.lianhezhuli.hyfit.ble.bean.DevSleepBean();
+            v8_2.setDateTimeStr(v4_1.toString());
+            String v10_0 = new byte[4];
+            System.arraycopy(p13, ((v7_2 * 4) + 4), v10_0, 0, 4);
+            byte[] v11_2 = v10_0[1];
+            byte[] v12 = new byte[2];
+            v12[0] = v10_0[0];
+            v12[1] = v11_2;
+            String v9_3 = com.lianhezhuli.hyfit.ble.utils.HexUtil.byte2IntLR(v12);
+            byte[] v11_3 = new byte[1];
+            v11_3[0] = v10_0[3];
+            String v10_3 = (com.lianhezhuli.hyfit.ble.utils.HexUtil.byte2IntLR(v11_3) & 15);
+            if ((v10_3 == 1) || ((v10_3 == 2) || (v10_3 == 3))) {
+                if (v10_3 != 1) {
+                    if (v10_3 != 2) {
+                        if (v10_3 == 3) {
+                            v8_2.setWakeMinute(v9_3);
+                        }
+                    } else {
+                        v8_2.setLightMinute(v9_3);
+                    }
+                } else {
+                    v8_2.setDeepMinute(v9_3);
+                }
+                com.ys.module.log.LogUtils.e(new StringBuilder("debug===\u7761\u7720\u6570\u636e==>").append(v8_2.toString()).toString());
+            }
+            v0_1.add(v8_2);
+            v7_2++;
+        }
+        return v0_1;
+    }
+
+
+    public static java.util.List getSportModeData(byte[] p20)
+    {
+        String v0_0 = p20;
+        java.util.ArrayList v1_1 = new java.util.ArrayList();
+        String v4_15 = 1;
+        com.lianhezhuli.hyfit.databaseMoudle.sportmode.SportModeEntity v5_1 = new byte[1];
+        v5_1[0] = p20[3];
+        int v3_0 = com.lianhezhuli.hyfit.ble.utils.HexUtil.byte2IntLR(v5_1);
+        com.lianhezhuli.hyfit.databaseMoudle.sportmode.SportModeEntity v5_0 = 0;
+        com.lianhezhuli.hyfit.databaseMoudle.sportmode.SportModeEntity v7 = 0;
+        com.lianhezhuli.hyfit.databaseMoudle.sportmode.SportModeEntity v8 = 0;
+        com.lianhezhuli.hyfit.databaseMoudle.sportmode.SportModeEntity v9 = 0;
+        int v10 = 0;
+        while (v10 < v3_0) {
+            com.lianhezhuli.hyfit.databaseMoudle.sportmode.SportModeEntity v11_1 = new com.lianhezhuli.hyfit.databaseMoudle.sportmode.SportModeEntity();
+            byte v13_12 = v0_0[v4_15];
+            byte[] v15_0 = new byte[2];
+            v15_0[0] = v0_0[0];
+            v15_0[v4_15] = v13_12;
+            int v12_16 = com.lianhezhuli.hyfit.ble.bean.DevBaseDataUtils.getDateBean(v15_0).getFormatDate();
+            v11_1.setDateStr(v12_16);
+            byte[] v15_1 = new byte[30];
+            System.arraycopy(v0_0, ((v10 * 30) + 4), v15_1, 0, 30);
+            byte[] v14_7 = v15_1[v4_15];
+            byte v18 = v15_1[2];
+            byte v19 = v15_1[3];
+            String v0_41 = new byte[4];
+            v0_41[0] = v15_1[0];
+            v0_41[v4_15] = v14_7;
+            v0_41[2] = v18;
+            v0_41[3] = v19;
+            String v0_42 = com.lianhezhuli.hyfit.ble.utils.HexUtil.byte2IntLR(v0_41);
+            v11_1.setTime(new StringBuilder().append(v12_16).append(" ").append(com.lianhezhuli.hyfit.utils.StringUtils.formatStr("%02d", new Object[] {Integer.valueOf((v0_42 / 3600))}))).append(":").append(com.lianhezhuli.hyfit.utils.StringUtils.formatStr("%02d", new Object[] {Integer.valueOf(((v0_42 / 60) % 60)), Integer.valueOf(((v0_42 / 60) % 60))}))).append(":").append(com.lianhezhuli.hyfit.utils.StringUtils.formatStr("%02d", new Object[] {Integer.valueOf((v0_42 % 60))}))).toString());
+            v11_1.setStartTime(v0_42);
+            String v4_3 = v15_1[5];
+            int v12_2 = v15_1[6];
+            byte v13_1 = v15_1[7];
+            byte[] v14_0 = new byte[4];
+            v14_0[0] = v15_1[4];
+            v14_0[1] = v4_3;
+            v14_0[2] = v12_2;
+            v14_0[3] = v13_1;
+            v11_1.setEndTime(com.lianhezhuli.hyfit.ble.utils.HexUtil.byte2IntLR(v14_0));
+            String v4_5 = v15_1[9];
+            int v12_4 = v15_1[10];
+            byte v13_3 = v15_1[11];
+            byte[] v14_1 = new byte[4];
+            v14_1[0] = v15_1[8];
+            v14_1[1] = v4_5;
+            v14_1[2] = v12_4;
+            v14_1[3] = v13_3;
+            v11_1.setDuration(com.lianhezhuli.hyfit.ble.utils.HexUtil.byte2IntLR(v14_1));
+            v11_1.setMode(v15_1[12]);
+            v11_1.setHeartRate(v15_1[13]);
+            String v4_7 = v15_1[15];
+            int v12_6 = v15_1[16];
+            byte v13_5 = v15_1[17];
+            byte[] v14_2 = new byte[4];
+            v14_2[0] = v15_1[14];
+            v14_2[1] = v4_7;
+            v14_2[2] = v12_6;
+            v14_2[3] = v13_5;
+            v11_1.setCalorie(com.lianhezhuli.hyfit.ble.utils.HexUtil.byte2IntLR(v14_2));
+            String v4_9 = v15_1[19];
+            int v12_8 = v15_1[20];
+            byte v13_7 = v15_1[21];
+            byte[] v14_3 = new byte[4];
+            v14_3[0] = v15_1[18];
+            v14_3[1] = v4_9;
+            v14_3[2] = v12_8;
+            v14_3[3] = v13_7;
+            v11_1.setModeData1(com.lianhezhuli.hyfit.ble.utils.HexUtil.byte2IntLR(v14_3));
+            String v4_11 = v15_1[23];
+            int v12_10 = v15_1[24];
+            byte v13_9 = v15_1[25];
+            byte[] v14_4 = new byte[4];
+            v14_4[0] = v15_1[22];
+            v14_4[1] = v4_11;
+            v14_4[2] = v12_10;
+            v14_4[3] = v13_9;
+            v11_1.setModeData2(com.lianhezhuli.hyfit.ble.utils.HexUtil.byte2IntLR(v14_4));
+            String v4_13 = v15_1[27];
+            int v12_12 = v15_1[28];
+            byte v13_11 = v15_1[29];
+            int v2_0 = new byte[4];
+            v2_0[0] = v15_1[26];
+            v2_0[1] = v4_13;
+            v2_0[2] = v12_12;
+            v2_0[3] = v13_11;
+            v11_1.setModeData3(com.lianhezhuli.hyfit.ble.utils.HexUtil.byte2IntLR(v2_0));
+            v1_1.add(v11_1);
+            int v2_2 = v11_1.getMode();
+            if (v2_2 == 0) {
+                v5_0 = v11_1;
+            } else {
+                if (v2_2 == 1) {
+                    v7 = v11_1;
+                } else {
+                    if (v2_2 == 2) {
+                        v8 = v11_1;
+                    } else {
+                        if (v2_2 == 3) {
+                            v9 = v11_1;
+                        }
+                    }
+                }
+            }
+            v10++;
+            v4_15 = 1;
+            v0_0 = p20;
+        }
+        if (v5_0 != null) {
+            com.lianhezhuli.hyfit.sharedpreferences.SpUtils.saveJsonData("key_last_run_data", v5_0);
+        }
+        if (v7 != null) {
+            com.lianhezhuli.hyfit.sharedpreferences.SpUtils.saveJsonData("key_last_rope_skipping_data", v7);
+        }
+        if (v8 != null) {
+            com.lianhezhuli.hyfit.sharedpreferences.SpUtils.saveJsonData("key_last_situp_data", v8);
+        }
+        if (v9 != null) {
+            com.lianhezhuli.hyfit.sharedpreferences.SpUtils.saveJsonData("key_last_cycling_data", v9);
+        }
+        return v1_1;
+    }
+
+
+    public static String getTimeByOffset15Minute(int p2)
+    {
+        String v2_1 = (p2 * 15);
+        String v0_0 = (v2_1 / 60);
+        return com.lianhezhuli.hyfit.utils.StringUtils.formatStr("%02d:%02d:00", new Object[] {Integer.valueOf(v0_0), Integer.valueOf(((v2_1 - (v0_0 * 60)) % 60))}));
+    }
+
+
+CLASS Lcom/lianhezhuli/hyfit/ble/utils/HexUtil;
+Lcom/lianhezhuli/hyfit/ble/utils/HexUtil;->DIGITS_LOWER [C [access_flags=private static final]
+ VALUE None
+Lcom/lianhezhuli/hyfit/ble/utils/HexUtil;->DIGITS_UPPER [C [access_flags=private static final]
+ VALUE None
+
+    static HexUtil()
+    {
+        char[] v1 = new char[16];
+        v1 = {48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 97, 98, 99, 100, 101, 102};
+        com.lianhezhuli.hyfit.ble.utils.HexUtil.DIGITS_LOWER = v1;
+        char[] v0_1 = new char[16];
+        v0_1 = {48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 65, 66, 67, 68, 69, 70};
+        com.lianhezhuli.hyfit.ble.utils.HexUtil.DIGITS_UPPER = v0_1;
+        return;
+    }
+
+
+    public HexUtil()
+    {
+        return;
+    }
+
+
+    public static varargs int byte2IntLR(byte[] p5)
+    {
+        int v0 = p5.length;
+        int v1 = 0;
+        int v2 = 0;
+        while (v1 < v0) {
+            v2 |= ((p5[v1] & 255) << (((v0 - v1) - 1) * 8));
+            v1++;
+        }
+        return v2;
+    }
+
+
+    public static byte charToByte(char p1)
+    {
+        return ((byte) "0123456789ABCDEF".indexOf(p1));
+    }
+
+
+    public static byte[] decodeHex(char[] p7)
+    {
+        String v0_0 = p7.length;
+        if ((v0_0 & 1) != 0) {
+            throw new RuntimeException("Odd number of characters.");
+        } else {
+            byte[] v1_2 = new byte[(v0_0 >> 1)];
+            int v2 = 0;
+            int v3 = 0;
+            while (v2 < v0_0) {
+                byte v4_2 = (com.lianhezhuli.hyfit.ble.utils.HexUtil.toDigit(p7[v2], v2) << 4);
+                int v5_0 = (v2 + 1);
+                v2 += 2;
+                v1_2[v3] = ((byte) ((v4_2 | com.lianhezhuli.hyfit.ble.utils.HexUtil.toDigit(p7[v5_0], v5_0)) & 255));
+                v3++;
+            }
+            return v1_2;
+        }
+    }
+
+
+    public static char[] encodeHex(byte[] p1)
+    {
+        return com.lianhezhuli.hyfit.ble.utils.HexUtil.encodeHex(p1, 1);
+    }
+
+
+    public static char[] encodeHex(byte[] p0, boolean p1)
+    {
+        char[] v1_1;
+        if (p1 == null) {
+            v1_1 = com.lianhezhuli.hyfit.ble.utils.HexUtil.DIGITS_UPPER;
+        } else {
+            v1_1 = com.lianhezhuli.hyfit.ble.utils.HexUtil.DIGITS_LOWER;
+        }
+        return com.lianhezhuli.hyfit.ble.utils.HexUtil.encodeHex(p0, v1_1);
+    }
+
+
+    private static char[] encodeHex(byte[] p7, char[] p8)
+    {
+        if (p7 != 0) {
+            int v0 = p7.length;
+            char[] v1_1 = new char[(v0 << 1)];
+            int v2 = 0;
+            int v3 = 0;
+            while (v2 < v0) {
+                int v4 = (v3 + 1);
+                char v5_2 = p7[v2];
+                v1_1[v3] = p8[((v5_2 & 240) >> 4)];
+                v3 += 2;
+                v1_1[v4] = p8[(v5_2 & 15)];
+                v2++;
+            }
+            return v1_1;
+        } else {
+            return 0;
+        }
+    }
+
+
+    public static String encodeHexStr(byte[] p1)
+    {
+        return com.lianhezhuli.hyfit.ble.utils.HexUtil.encodeHexStr(p1, 1);
+    }
+
+
+    public static String encodeHexStr(byte[] p0, boolean p1)
+    {
+        char[] v1_1;
+        if (p1 == null) {
+            v1_1 = com.lianhezhuli.hyfit.ble.utils.HexUtil.DIGITS_UPPER;
+        } else {
+            v1_1 = com.lianhezhuli.hyfit.ble.utils.HexUtil.DIGITS_LOWER;
+        }
+        return com.lianhezhuli.hyfit.ble.utils.HexUtil.encodeHexStr(p0, v1_1);
+    }
+
+
+    private static String encodeHexStr(byte[] p1, char[] p2)
+    {
+        return new String(com.lianhezhuli.hyfit.ble.utils.HexUtil.encodeHex(p1, p2));
+    }
+
+
+    public static String formatHexString(int p2)
+    {
+        String v2_3 = Integer.toHexString((p2 & 255));
+        if (v2_3.length() == 1) {
+            v2_3 = new StringBuilder("0").append(v2_3).toString();
+        }
+        return v2_3;
+    }
+
+
+    public static String formatHexString(byte[] p1)
+    {
+        return com.lianhezhuli.hyfit.ble.utils.HexUtil.formatHexString(p1, 1);
+    }
+
+
+    public static String formatHexString(byte[] p7, boolean p8)
+    {
+        if ((p7 != null) && (p7.length >= 1)) {
+            StringBuilder v0_2 = new StringBuilder();
+            int v2 = p7.length;
+            int v3 = 0;
+            while (v3 < v2) {
+                String v4_2 = Integer.toHexString((p7[v3] & 255));
+                if (v4_2.length() == 1) {
+                    v4_2 = new StringBuilder("0").append(v4_2).toString();
+                }
+                v0_2.append(v4_2);
+                if (p8) {
+                    v0_2.append(" ");
+                }
+                v3++;
+            }
+            return v0_2.toString().trim();
+        } else {
+            return 0;
+        }
+    }
+
+
+    public static byte[] hexStringToBytes(String p5)
+    {
+        if ((p5 != null) && (!p5.equals(""))) {
+            char[] v5_4 = p5.trim().toUpperCase();
+            int v0_2 = (v5_4.length() / 2);
+            char[] v5_1 = v5_4.toCharArray();
+            byte[] v1 = new byte[v0_2];
+            int v2 = 0;
+            while (v2 < v0_2) {
+                byte v3_0 = (v2 * 2);
+                v1[v2] = ((byte) (com.lianhezhuli.hyfit.ble.utils.HexUtil.charToByte(v5_1[(v3_0 + 1)]) | (com.lianhezhuli.hyfit.ble.utils.HexUtil.charToByte(v5_1[v3_0]) << 4)));
+                v2++;
+            }
+            return v1;
+        } else {
+            return 0;
+        }
+    }
+
+
+    private static int toDigit(char p3, int p4)
+    {
+        RuntimeException v0_2 = Character.digit(p3, 16);
+        if (v0_2 == -1) {
+            throw new RuntimeException(new StringBuilder("Illegal hexadecimal character ").append(p3).append(" at index ").append(p4).toString());
+        } else {
+            return v0_2;
+        }
+    }
+
+
+    public static String toHexString(byte p2)
+    {
+        String v2_4 = Integer.toHexString((p2 & 255));
+        if (v2_4.length() != 1) {
+            return v2_4.toUpperCase();
+        } else {
+            return new StringBuilder("0").append(v2_4).toString();
+        }
+    }
+
+
+    public static String toHexString(int p2)
+    {
+        String v2_3 = Integer.toHexString((p2 & 255));
+        if (v2_3.length() == 1) {
+            v2_3 = new StringBuilder("0").append(v2_3).toString();
+        }
+        return v2_3;
+    }
+
+
+    public static String toHexString(byte[] p4)
+    {
+        String v0_1 = new StringBuilder();
+        int v2 = 0;
+        while (v2 < p4.length) {
+            v0_1.append(com.lianhezhuli.hyfit.ble.utils.HexUtil.toHexString(p4[v2]));
+            v0_1.append(":");
+            v2++;
+        }
+        String v4_4 = v0_1.toString();
+        return v4_4.toUpperCase().substring(0, (v4_4.length() - 1));
+    }
+
+
+CLASS Lcom/lianhezhuli/hyfit/databaseMoudle/hr/DayHrEntity;
+Lcom/lianhezhuli/hyfit/databaseMoudle/hr/DayHrEntity;->count I [access_flags=private]
+ VALUE None
+Lcom/lianhezhuli/hyfit/databaseMoudle/hr/DayHrEntity;->dataId Ljava/lang/String; [access_flags=private]
+ VALUE None
+Lcom/lianhezhuli/hyfit/databaseMoudle/hr/DayHrEntity;->dateStr Ljava/lang/String; [access_flags=private]
+ VALUE None
+Lcom/lianhezhuli/hyfit/databaseMoudle/hr/DayHrEntity;->isSync Z [access_flags=private]
+ VALUE None
+Lcom/lianhezhuli/hyfit/databaseMoudle/hr/DayHrEntity;->time Ljava/lang/String; [access_flags=private]
+ VALUE None
+Lcom/lianhezhuli/hyfit/databaseMoudle/hr/DayHrEntity;->type I [access_flags=private]
+ VALUE None
+Lcom/lianhezhuli/hyfit/databaseMoudle/hr/DayHrEntity;->userId Ljava/lang/String; [access_flags=private]
+ VALUE None
+
+    public DayHrEntity()
+    {
+        return;
+    }
+
+
+    public int getCount()
+    {
+        return this.count;
+    }
+
+
+    public String getDataId()
+    {
+        return this.dataId;
+    }
+
+
+    public String getDateStr()
+    {
+        return this.dateStr;
+    }
+
+
+    public String getTime()
+    {
+        return this.time;
+    }
+
+
+    public int getType()
+    {
+        return this.type;
+    }
+
+
+    public String getUserId()
+    {
+        return this.userId;
+    }
+
+
+    public boolean isSync()
+    {
+        return this.isSync;
+    }
+
+
+    public void setCount(int p1)
+    {
+        this.count = p1;
+        return;
+    }
+
+
+    public void setDataId(String p1)
+    {
+        this.dataId = p1;
+        return;
+    }
+
+
+    public void setDateStr(String p1)
+    {
+        this.dateStr = p1;
+        return;
+    }
+
+
+    public void setSync(boolean p1)
+    {
+        this.isSync = p1;
+        return;
+    }
+
+
+    public void setTime(String p1)
+    {
+        this.time = p1;
+        return;
+    }
+
+
+    public void setType(int p1)
+    {
+        this.type = p1;
+        return;
+    }
+
+
+    public void setUserId(String p1)
+    {
+        this.userId = p1;
+        return;
+    }
+
+
+    public String toString()
+    {
+        return new StringBuilder("DevHrBean{dataId=\'").append(this.dataId).append("\', dateStr=\'").append(this.dateStr).append("\', time=\'").append(this.time).append("\', userId=\'").append(this.userId).append("\', count=").append(this.count).append(", type=").append(this.type).append(", isSync=").append(this.isSync).append(125).toString();
+    }
+
+
+CLASS Lcom/lianhezhuli/hyfit/databaseMoudle/hr/HrUtils;
+
+    private HrUtils()
+    {
+        return;
+    }
+
+
+    public static java.util.List getHrDataList(byte[] p17)
+    {
+        java.util.ArrayList v1_1 = new java.util.ArrayList();
+        int v5_4 = p17[1];
+        int v6_2 = 2;
+        int v7_2 = new byte[2];
+        v7_2[0] = p17[0];
+        v7_2[1] = v5_4;
+        String v3_1 = com.lianhezhuli.hyfit.ble.bean.DevBaseDataUtils.getDateBean(v7_2).getFormatDate();
+        int v5_1 = 3;
+        int v8_1 = new byte[1];
+        v8_1[0] = p17[3];
+        int v7_1 = com.lianhezhuli.hyfit.ble.utils.HexUtil.byte2IntLR(v8_1);
+        int v8_0 = 0;
+        while (v8_0 < v7_1) {
+            com.lianhezhuli.hyfit.databaseMoudle.hr.DayHrEntity v9_1 = new com.lianhezhuli.hyfit.databaseMoudle.hr.DayHrEntity();
+            v9_1.setDateStr(v3_1);
+            byte[] v11 = new byte[8];
+            System.arraycopy(p17, ((v8_0 * 8) + 4), v11, 0, 8);
+            StringBuilder v12_2 = v11[1];
+            String v14_0 = v11[v6_2];
+            String v15_0 = v11[v5_1];
+            int v5_2 = new byte[4];
+            v5_2[0] = v11[0];
+            v5_2[1] = v12_2;
+            v5_2[v6_2] = v14_0;
+            v5_2[3] = v15_0;
+            int v5_3 = com.lianhezhuli.hyfit.ble.utils.HexUtil.byte2IntLR(v5_2);
+            v9_1.setTime(new StringBuilder().append(v3_1).append(" ").append(com.lianhezhuli.hyfit.utils.StringUtils.formatStr("%02d", new Object[] {Integer.valueOf((v5_3 / 3600))}))).append(":").append(com.lianhezhuli.hyfit.utils.StringUtils.formatStr("%02d", new Object[] {Integer.valueOf(((v5_3 / 60) % 60)), Integer.valueOf(((v5_3 / 60) % 60))}))).append(":").append(com.lianhezhuli.hyfit.utils.StringUtils.formatStr("%02d", new Object[] {Integer.valueOf((v5_3 % 60))}))).toString());
+            int v6_7 = new byte[1];
+            v6_7[0] = v11[4];
+            v9_1.setType(com.lianhezhuli.hyfit.ble.utils.HexUtil.byte2IntLR(v6_7));
+            int v6_8 = new byte[1];
+            v6_8[0] = v11[7];
+            int v5_0 = com.lianhezhuli.hyfit.ble.utils.HexUtil.byte2IntLR(v6_8);
+            v9_1.setCount(v5_0);
+            if ((v5_0 <= 160) && (v5_0 >= 40)) {
+                v1_1.add(v9_1);
+            }
+            v8_0++;
+            v5_1 = 3;
+            v6_2 = 2;
+        }
+        return v1_1;
+    }
+

@@ -1,6 +1,7 @@
 package com.elite.sch.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -63,6 +64,7 @@ fun MapOverlay(
                     .align(Alignment.BottomEnd)
                     .padding(end = 16.dp, bottom = 10.dp)
                     .size(RunnaTheme.LocateSize)
+                    .clickable(onClick = onRecenter)
                     .semantics { contentDescription = "Centralizar no mapa" }
                     .testTag("btn_map_recenter")
             ) {

@@ -83,6 +83,8 @@ import com.elite.sch.app.ui.components.EliteButton
 import com.elite.sch.app.ui.components.EliteButtonVariant
 import com.elite.sch.app.ui.components.EliteCard
 import com.elite.sch.app.ui.components.EliteTopBar
+import com.elite.sch.app.ui.components.SwipeToDeleteRow
+import com.elite.sch.app.ui.theme.rememberReducedMotion
 import com.elite.sch.app.ui.components.ProgressRing
 import com.elite.sch.app.ui.theme.EliteChartColors
 import java.time.LocalDate
@@ -112,8 +114,11 @@ fun ProgressScreen(
     onRequestRoutePoints: suspend (workoutId: Long) -> List<RoutePointEntity> = { emptyList() },
     onViewTodayClick: () -> Unit = {},
     onViewRunDetail: (WorkoutLogEntity, WorkoutEntity?) -> Unit = { _, _ -> },
+    onDeleteHistory: (WorkoutLogEntity) -> Unit = {},
+    onConfirmDeleteHistory: (WorkoutLogEntity) -> Unit = onDeleteHistory,
     modifier: Modifier = Modifier
 ) {
+    val reducedMotion = rememberReducedMotion()
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -194,6 +199,8 @@ fun ProgressScreen(
                         }
                     }
                 }
+                Text("Segure uma corrida e arraste para o lado para apagar.",
+                    style = MaterialTheme.typography.bodySmall, color = TextMuted)
             }
 
             // 5. ESTADO VAZIO ou LISTA DE CORRIDAS
@@ -206,6 +213,9 @@ fun ProgressScreen(
                     val workout = remember(log.workoutId, workouts) {
                         workouts.find { it.id == log.workoutId }
                     }
+                    SwipeToDeleteRow(onDelete = { onDeleteHistory(log) },
+                        onRequestConfirm = { onConfirmDeleteHistory(log) }, reducedMotion = reducedMotion,
+                        modifier = if (reducedMotion) Modifier else Modifier.animateItem()) {
                     CompletedRunCard(
                         log = log,
                         workout = workout,
@@ -214,6 +224,7 @@ fun ProgressScreen(
                             onViewRunDetail(log, workout)
                         }
                     )
+                    }
                 }
             }
 

@@ -8,6 +8,7 @@ const base={name:'Audit',state:'MS',joinedAt:new Date(),progressKm:0,finishedAt:
 let count=0;
 async function ok(label,task,allowed=true){await (allowed?assertSucceeds(task):assertFails(task));console.log('PASS '+(++count)+' '+label);}
 try {
+ await env.clearFirestore();
  await env.withSecurityRulesDisabled(async ctx=>{
   const db=ctx.firestore();
   for(const id of ['a','b']) {
@@ -23,6 +24,13 @@ try {
  await ok('own server clock',setDoc(doc(a,'_timeSync/a'),{serverTime:serverTimestamp()}));
  await ok('cannot spoof clock',setDoc(doc(a,'_timeSync/a'),{serverTime:new Date(0)}),false);
  await ok('cannot write another clock',setDoc(doc(b,'_timeSync/a'),{serverTime:serverTimestamp()}),false);
+ await env.withSecurityRulesDisabled(async ctx=>{ await updateDoc(doc(ctx.firestore(),'users/a'),{state:'SP'}); });
+ await ok('owner can abandon after changing state',updateDoc(doc(a,'missions/withdraw/players/a'),{withdrawnAt:serverTimestamp()}));
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore();
+  await updateDoc(doc(db,'users/a'),{state:'MS'});
+  await setDoc(doc(db,'missions/withdraw/players/a'),base);
+ });
  await ok('abandon canonical field',updateDoc(doc(a,'missions/withdraw/players/a'),{withdrawnAt:serverTimestamp()}));
  await ok('withdrawn cannot renew presence',updateDoc(doc(a,'missions/withdraw/players/a'),{readyAt:serverTimestamp()}),false);
  const ps=doc(a,'missions/start/players/a');
@@ -35,6 +43,7 @@ try {
  const batch=writeBatch(a);
  batch.update(pf,finish);
  batch.set(doc(a,'missions/finish/gpsPrivate/a'),{points:[{latitude:-20.4,longitude:-54.6,accuracy:5,capturedAtMs:Date.now()}],updatedAt:serverTimestamp()});
+ batch.set(doc(a,'missions/finish/finishRequests/a'),{finishedAt:serverTimestamp()});
  await ok('finish with valid evidence and session',batch.commit());
  await ok('retry of application final transaction is read-only',runTransaction(a,async tx=>{
    const snap=await tx.get(pf);
@@ -43,6 +52,16 @@ try {
  await ok('direct second finish denied',updateDoc(pf,finish),false);
  await ok('cannot read another route',getDoc(doc(b,'missions/finish/gpsPrivate/a')),false);
  await ok('cannot self-award achievement',setDoc(doc(a,'users/a/achievements/fake'),{progress:999}),false);
+ await ok('cannot create finish request without finishing',setDoc(doc(b,'missions/finish/finishRequests/b'),{finishedAt:serverTimestamp()}),false);
+ await ok('cannot repeat finish request',setDoc(doc(a,'missions/finish/finishRequests/a'),{finishedAt:serverTimestamp()}),false);
+ await ok('cannot self-award ranking history',setDoc(doc(a,'users/a/competitionHistory/fake'),{points:30,distanceKm:2.5}),false);
+ const legacyFinish=new Date(Date.now()-20_000);
+ await env.withSecurityRulesDisabled(async ctx=>{
+   const admin=ctx.firestore();
+   await updateDoc(doc(admin,'missions/finish/players/b'),{finishedAt:legacyFinish});
+   await setDoc(doc(admin,'missions/finish/gpsPrivate/b'),{updatedAt:legacyFinish,points:[{latitude:-20,longitude:-54,accuracy:5,capturedAtMs:legacyFinish.getTime()}]});
+ });
+ await ok('owner may request server processing of an existing confirmed finish',setDoc(doc(b,'missions/finish/finishRequests/b'),{finishedAt:legacyFinish}));
  const winnerPlayer=doc(a,'missions/winner/players/a');
  const winnerBatch=writeBatch(a);
  winnerBatch.update(winnerPlayer,finish);

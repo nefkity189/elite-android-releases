@@ -1,5 +1,9 @@
 package com.elite.sch.app.ui.components
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -290,7 +294,8 @@ fun EliteDialog(
     dismissTestTag: String? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null,
     // Screen 4 specific: fixed dimensions 343x303dp, 24dp radius, red icon
-    isFinishDialog: Boolean = false
+    isFinishDialog: Boolean = false,
+    confirmEnabled: Boolean = true
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -299,13 +304,15 @@ fun EliteDialog(
         Column(
             modifier = modifier
                 .padding(24.dp)
-                .widthIn(max = 360.dp)
+                .widthIn(max = 560.dp)
+                .heightIn(max = (LocalConfiguration.current.screenHeightDp - 48).coerceAtLeast(120).dp)
+                .verticalScroll(rememberScrollState())
                 .fillMaxWidth()
                 .clip(if (isFinishDialog) RoundedCornerShape(24.dp) else EliteShape.lg)
                 .background(if (isFinishDialog) RunnaTheme.Card else EliteCardBottom)
                 .border(if (isFinishDialog) BorderStroke(1.dp, RunnaTheme.Line) else BorderStroke(1.dp, EliteBorder), if (isFinishDialog) RoundedCornerShape(24.dp) else EliteShape.lg)
                 .padding(if (isFinishDialog) 24.dp else 24.dp)
-                .size(if (isFinishDialog) 343.dp else Dp.Unspecified, if (isFinishDialog) 303.dp else Dp.Unspecified)
+
         ) {
             if (icon != null) {
                 Icon(
@@ -351,6 +358,7 @@ fun EliteDialog(
                 if (confirmLabel != null && onConfirm != null) {
                     EliteButton(
                         text = confirmLabel,
+                        enabled = confirmEnabled,
                         onClick = onConfirm,
                         variant = if (destructive || isFinishDialog) EliteButtonVariant.Destructive
                         else EliteButtonVariant.Primary,

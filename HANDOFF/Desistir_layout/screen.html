@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Abandonar missão - botão segure (v1)</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:dark;
+  --page:#000000; --bg:#0A0B09; --card:#161911; --elevated:#1D2116;
+  --line:rgba(236,232,218,.10); --line-strong:rgba(236,232,218,.18);
+  --text:#ECE8DA; --muted:#8F9384;
+  --olive:#A3B565; --olive-soft:rgba(163,181,101,.12);
+  --olive-pill:rgba(163,181,101,.15); --olive-pill-line:rgba(163,181,101,.55); --red-pill-line:rgba(209,43,43,.55); --avatar:#3B4426; --on-red-soft:rgba(255,244,240,.18);
+  --red:#D12B2B; --red-soft:rgba(209,43,43,.15); --red-line:rgba(209,43,43,.35); --red-fill:rgba(209,43,43,.30); --red-text:#F0837E; --on-red:#FFF4F0;
+  --num:"Barlow Condensed","Arial Narrow",sans-serif; --ui:"Inter",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--page);font-family:var(--ui);color:var(--text);display:flex;justify-content:center;padding:0}
+button{font-family:var(--ui);color:inherit;background:none;border:0}
+[data-id="screen"]{flex:none;position:relative;width:393px;height:851px;overflow:hidden;background:var(--bg)}
+.col{position:absolute;inset:0;padding:32px 16px 20px;display:flex;flex-direction:column;gap:10px}
+
+/* contexto (não alterar) */
+.pills{flex:none;display:flex;justify-content:space-between;align-items:center}
+.pill{height:34px;border-radius:24px;padding:0 12px;display:flex;align-items:center;gap:6px;font:700 13px/16px var(--ui);white-space:nowrap}
+.pill.olive{color:var(--olive);background:var(--olive-pill);box-shadow:inset 0 0 0 1px var(--olive-pill-line)}
+.pill.red{color:var(--red);background:var(--red-soft);box-shadow:inset 0 0 0 1px var(--red-pill-line)}
+.timer{flex:none;padding:6px 0;display:flex;flex-direction:column;align-items:center}
+.t-lb{font:700 13px/16px var(--ui);letter-spacing:1.1px;color:var(--muted)}
+.t-big{font:700 92px/110px var(--num);font-variant-numeric:tabular-nums}
+.card{flex:none;border-radius:18px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);padding:14px;display:flex;flex-direction:column;gap:10px}
+.prog-row{display:flex;justify-content:space-between;align-items:flex-end}
+.km{font:700 32px/38px var(--num)} .km small{font:500 19px/23px var(--num);color:var(--muted)}
+.pct{font:700 23px/28px var(--num);color:var(--olive)}
+.bar{height:10px;border-radius:5px;background:var(--elevated);overflow:hidden}
+.bar-fill{height:100%;width:48%;border-radius:5px;background:var(--olive)}
+.metrics{flex:none;display:flex;gap:10px}
+.metrics .card{flex:1}
+.m-lb{font:700 11px/13px var(--ui);letter-spacing:1px;color:var(--muted)}
+.m-v{font:700 30px/36px var(--num)} .m-v.o{color:var(--olive)}
+.board{flex:1;min-height:0}
+.sec{display:flex;justify-content:space-between;align-items:baseline}
+.sec-t{font:700 16px/19px var(--ui)} .sec-r{font:400 12px/14px var(--ui);color:var(--muted)}
+.rows{display:flex;flex-direction:column;gap:0;overflow:hidden;min-height:0}
+.rrow{flex:none;height:60px;border-radius:14px;background:var(--card);padding:0 10px;display:flex;align-items:center;gap:9px}
+.rrow.own{background:var(--olive-soft)}
+.rpos{width:24px;font:700 19px/23px var(--num);color:var(--muted)} .own .rpos{color:var(--olive)}
+.av{flex:none;width:36px;height:36px;border-radius:18px;background:var(--avatar);box-shadow:inset 0 0 0 1px var(--line);display:grid;place-items:center;font:700 14px/16px var(--num)}
+.av.hi{box-shadow:inset 0 0 0 2px var(--olive)}
+.rtx{flex:1;min-width:0} .rname{font:700 14px/17px var(--ui)}
+.rdet{display:flex;align-items:center;gap:4px;font:400 11px/13px var(--ui);color:var(--muted);white-space:nowrap} .rdet svg{color:var(--muted)}
+.rval{text-align:right} .rkm{font:700 19px/23px var(--num)} .rmv{font:400 11px/13px var(--ui);color:var(--olive)}
+.info{flex:none;display:flex;justify-content:center;align-items:center;gap:6px;padding-top:2px;font:400 12px/14px var(--ui);color:var(--muted)}
+
+/* === BOTÃO NOVO: segure para abandonar === */
+.abandon{position:relative;flex:none;width:100%;height:64px;border-radius:32px;background:var(--card);box-shadow:inset 0 0 0 1px var(--red-line);overflow:hidden;display:flex;align-items:center;gap:12px;padding:0 14px 0 12px;text-align:left;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;transition:transform 100ms cubic-bezier(.4,0,.2,1),box-shadow 150ms linear}
+.ab-fill{position:absolute;left:0;top:0;bottom:0;width:100%;background:var(--red-fill);transform-origin:left center;transform:scaleX(var(--p,0));transition:transform 200ms cubic-bezier(.4,0,.2,1)}
+.ab-edge{position:absolute;top:0;bottom:0;width:2px;background:var(--red);left:calc(var(--p,0) * 100% - 2px);opacity:0}
+.ab-ico{position:relative;flex:none;width:40px;height:40px;border-radius:20px;background:var(--red-soft);color:var(--red-text);display:grid;place-items:center}
+.ab-tx{position:relative;flex:1;min-width:0;display:flex;flex-direction:column}
+.ab-title{font:700 15px/18px var(--ui);color:var(--text)}
+.ab-cap{font:400 12px/14px var(--ui);color:var(--muted);margin-top:2px}
+.ab-chip{position:relative;flex:none;height:28px;padding:0 10px;border-radius:14px;background:var(--red-soft);box-shadow:inset 0 0 0 1px var(--red-line);display:flex;align-items:center;font:700 12px/14px var(--ui);color:var(--red-text);font-variant-numeric:tabular-nums}
+.abandon:active{transform:scale(.98)}
+.hold-off{display:none}
+[data-state="segurando"] .abandon,[data-state="confirmado"] .abandon{box-shadow:inset 0 0 0 1px var(--red)}
+[data-state="segurando"] .ab-edge{opacity:1}
+[data-state="segurando"] .ab-cap,[data-state="confirmado"] .ab-cap{color:var(--text)}
+[data-state="soltou_cedo"] .ab-cap{color:var(--red-text)}
+[data-state="confirmado"] .abandon{background:var(--red)}
+[data-state="confirmado"] .ab-fill{opacity:0}
+[data-state="confirmado"] .ab-title,[data-state="confirmado"] .ab-cap{color:var(--on-red)}
+[data-state="confirmado"] .ab-ico{background:var(--on-red-soft);color:var(--on-red)}
+[data-state="confirmado"] .ab-chip{background:var(--on-red-soft);box-shadow:none;color:var(--on-red)}
+@media (prefers-reduced-motion:reduce){.abandon{transition:none}.ab-fill{transition:none}}
+</style>
+</head>
+<body>
+<main data-id="screen" data-viewport="393x851" data-state="repouso">
+  <div data-id="race.column" class="col">
+    <header data-id="race.pills" class="pills" aria-hidden="true">
+      <span data-id="race.pills.mission" class="pill olive">5K · 06:30</span>
+      <span data-id="race.pills.live" class="pill red">●&nbsp; AO VIVO</span>
+      <span data-id="race.pills.rule" class="pill olive"><svg data-id="race.pills.rule.flag" aria-hidden="true" data-icon="material:Flag" viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6z"/></svg>1º a concluir vence</span>
+    </header>
+    <section data-id="race.timer" class="timer" aria-hidden="true"><p data-id="race.timer.label" class="t-lb">TEMPO DECORRIDO</p><p data-id="race.timer.value" class="t-big">14:32</p></section>
+    <section data-id="race.progress" class="card" aria-hidden="true">
+      <div data-id="race.progress.row" class="prog-row"><p data-id="race.progress.km" class="km">2,41<small data-id="race.progress.target"> / 5,0 km</small></p><p data-id="race.progress.pct" class="pct">48%</p></div>
+      <div data-id="race.progress.bar" class="bar"><div data-id="race.progress.bar.fill" class="bar-fill"></div></div>
+    </section>
+    <div data-id="race.metrics" class="metrics" aria-hidden="true">
+      <section data-id="race.metrics.pace" class="card"><p data-id="race.metrics.pace.label" class="m-lb">PACE ATUAL</p><p data-id="race.metrics.pace.value" class="m-v">6:02</p></section>
+      <section data-id="race.metrics.pos" class="card"><p data-id="race.metrics.pos.label" class="m-lb">SUA POSIÇÃO</p><p data-id="race.metrics.pos.value" class="m-v o">1º</p></section>
+    </div>
+    <section data-id="race.board" class="card board" aria-hidden="true">
+      <div data-id="race.board.head" class="sec"><p data-id="race.board.title" class="sec-t">Placar ao vivo</p><p data-id="race.board.sub" class="sec-r">Dados do servidor</p></div>
+      <div data-id="race.board.rows" class="rows">
+<div data-id="race.board.row1" data-compose="RankingPersonRow" class="rrow own">
+  <span data-id="race.board.row1.pos" class="rpos">—</span>
+  <span data-id="race.board.row1.avatar" class="av hi">EU</span>
+  <div data-id="race.board.row1.text" class="rtx"><p data-id="race.board.row1.name" class="rname">Você</p><p data-id="race.board.row1.detail" class="rdet"><svg data-id="race.board.row1.shield" aria-hidden="true" data-icon="custom:LeagueBadge" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 2L3 6v6c0 5.25 3.8 10.15 9 11 5.2-.85 9-5.75 9-11V6z"/></svg>Tempo: 14:32</p></div>
+  <div data-id="race.board.row1.val" class="rval"><p data-id="race.board.row1.km" class="rkm">2,41 km</p><p data-id="race.board.row1.mv" class="rmv">—</p></div>
+</div>
+<div data-id="race.board.row2" data-compose="RankingPersonRow" class="rrow">
+  <span data-id="race.board.row2.pos" class="rpos">—</span>
+  <span data-id="race.board.row2.avatar" class="av">RA</span>
+  <div data-id="race.board.row2.text" class="rtx"><p data-id="race.board.row2.name" class="rname">Rafael Nunes</p><p data-id="race.board.row2.detail" class="rdet"><svg data-id="race.board.row2.shield" aria-hidden="true" data-icon="custom:LeagueBadge" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 2L3 6v6c0 5.25 3.8 10.15 9 11 5.2-.85 9-5.75 9-11V6z"/></svg>Tempo: 14:32</p></div>
+  <div data-id="race.board.row2.val" class="rval"><p data-id="race.board.row2.km" class="rkm">2,36 km</p><p data-id="race.board.row2.mv" class="rmv">—</p></div>
+</div>
+<div data-id="race.board.row3" data-compose="RankingPersonRow" class="rrow">
+  <span data-id="race.board.row3.pos" class="rpos">—</span>
+  <span data-id="race.board.row3.avatar" class="av">CA</span>
+  <div data-id="race.board.row3.text" class="rtx"><p data-id="race.board.row3.name" class="rname">Camila Prado</p><p data-id="race.board.row3.detail" class="rdet"><svg data-id="race.board.row3.shield" aria-hidden="true" data-icon="custom:LeagueBadge" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 2L3 6v6c0 5.25 3.8 10.15 9 11 5.2-.85 9-5.75 9-11V6z"/></svg>Tempo: 14:32 - sinal atrasado</p></div>
+  <div data-id="race.board.row3.val" class="rval"><p data-id="race.board.row3.km" class="rkm">2,12 km</p><p data-id="race.board.row3.mv" class="rmv">—</p></div>
+</div>
+<div data-id="race.board.row4" data-compose="RankingPersonRow" class="rrow">
+  <span data-id="race.board.row4.pos" class="rpos">—</span>
+  <span data-id="race.board.row4.avatar" class="av">DI</span>
+  <div data-id="race.board.row4.text" class="rtx"><p data-id="race.board.row4.name" class="rname">Diego Salles</p><p data-id="race.board.row4.detail" class="rdet"><svg data-id="race.board.row4.shield" aria-hidden="true" data-icon="custom:LeagueBadge" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 2L3 6v6c0 5.25 3.8 10.15 9 11 5.2-.85 9-5.75 9-11V6z"/></svg>Tempo: 14:32</p></div>
+  <div data-id="race.board.row4.val" class="rval"><p data-id="race.board.row4.km" class="rkm">1,98 km</p><p data-id="race.board.row4.mv" class="rmv">—</p></div>
+</div>
+<div data-id="race.board.row5" data-compose="RankingPersonRow" class="rrow">
+  <span data-id="race.board.row5.pos" class="rpos">—</span>
+  <span data-id="race.board.row5.avatar" class="av">BR</span>
+  <div data-id="race.board.row5.text" class="rtx"><p data-id="race.board.row5.name" class="rname">Bruna Teles</p><p data-id="race.board.row5.detail" class="rdet"><svg data-id="race.board.row5.shield" aria-hidden="true" data-icon="custom:LeagueBadge" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 2L3 6v6c0 5.25 3.8 10.15 9 11 5.2-.85 9-5.75 9-11V6z"/></svg>Tempo: 14:32</p></div>
+  <div data-id="race.board.row5.val" class="rval"><p data-id="race.board.row5.km" class="rkm">1,75 km</p><p data-id="race.board.row5.mv" class="rmv">—</p></div>
+</div>
+      </div>
+    </section>
+    <p data-id="race.info" class="info" aria-hidden="true"><svg data-id="race.info.icon" aria-hidden="true" data-icon="material:Info" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg>Conclua a distância para registrar o resultado.</p>
+
+    <button data-id="race.abandon" data-compose="HoldToAbandonButton" data-bind="mission.abandon" class="abandon" aria-label="Abandonar missão. Segure por 1,5 segundos para confirmar.">
+      <span data-id="race.abandon.fill" class="ab-fill"></span>
+      <span data-id="race.abandon.edge" class="ab-edge"></span>
+      <span data-id="race.abandon.icon" class="ab-ico"><svg data-id="race.abandon.icon.glyph" aria-hidden="true" data-icon="material:ExitToApp" viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M10.09 15.59L11.5 17l5-5-5-5-1.41 1.41L12.67 11H3v2h9.67l-2.58 2.59zM19 3H5c-1.11 0-2 .9-2 2v4h2V5h14v14H5v-4H3v4c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/></svg></span>
+      <span data-id="race.abandon.text" class="ab-tx"><span data-id="race.abandon.title" class="ab-title">Abandonar missão</span><span data-id="race.abandon.caption" class="ab-cap">Segure para confirmar</span></span>
+      <span data-id="race.abandon.chip" class="ab-chip">1,5 s</span>
+    </button>
+  </div>
+</main>
+<script>
+(function(){
+  var root=document.querySelector('[data-id="screen"]'),btn=document.querySelector('[data-id="race.abandon"]'),
+      cap=document.querySelector('[data-id="race.abandon.caption"]'),chip=document.querySelector('[data-id="race.abandon.chip"]'),
+      title=document.querySelector('[data-id="race.abandon.title"]'),DUR=1500,raf=0,t0=0,timer=0;
+  function fmt(s){return s.toFixed(1).replace('.',',')+' s'}
+  function set(state,p){
+    root.setAttribute('data-state',state);btn.style.setProperty('--p',p);
+    var rest=Math.max(0,(1-p)*DUR/1000);
+    if(state==='repouso'){cap.textContent='Segure para confirmar';chip.textContent='1,5 s';title.textContent='Abandonar missão'}
+    if(state==='segurando'){cap.textContent='Solte para cancelar';chip.textContent=fmt(rest);title.textContent='Abandonar missão'}
+    if(state==='soltou_cedo'){cap.textContent='Segure até completar';chip.textContent='1,5 s'}
+    if(state==='confirmado'){title.textContent='Abandonando…';cap.textContent='Registrando desistência';chip.textContent='0,0 s'}
+  }
+  window.__setHold=function(state,p){cancelAnimationFrame(raf);clearTimeout(timer);set(state,p)};
+  function tick(now){var p=Math.min(1,(now-t0)/DUR);if(p>=1){set('confirmado',1);return}set('segurando',p);raf=requestAnimationFrame(tick)}
+  btn.addEventListener('pointerdown',function(e){if(root.getAttribute('data-state')==='confirmado')return;clearTimeout(timer);t0=performance.now();raf=requestAnimationFrame(tick)});
+  function up(){if(root.getAttribute('data-state')==='confirmado')return;cancelAnimationFrame(raf);set('soltou_cedo',0);timer=setTimeout(function(){set('repouso',0)},1800)}
+  btn.addEventListener('pointerup',up);btn.addEventListener('pointercancel',up);btn.addEventListener('pointerleave',function(){if(root.getAttribute('data-state')==='segurando')up()});
+})();
+</script>
+</body>
+</html>

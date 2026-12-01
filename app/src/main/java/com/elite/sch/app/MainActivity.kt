@@ -14,9 +14,7 @@ import android.provider.Settings
 import java.io.File
 import java.io.FileOutputStream
 import android.content.ContentResolver
-import android.app.DownloadManager
 import android.net.Uri
-import android.os.Environment
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -98,6 +96,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -106,7 +106,6 @@ import com.elite.sch.app.data.local.entities.RoutePointEntity
 import com.elite.sch.app.data.local.entities.WorkoutEntity
 import com.elite.sch.app.data.local.entities.WorkoutLogEntity
 import com.elite.sch.app.service.RunTrackingService
-import com.elite.sch.app.update.AppRelease
 import com.elite.sch.app.update.AppUpdatePrompt
 import com.elite.sch.app.workspace.AppScreen
 import com.elite.sch.app.ui.MainViewModel
@@ -161,19 +160,21 @@ class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
     private lateinit var voiceCommander: VoiceCommander
 
-    private fun downloadAppUpdate(release: AppRelease) {
+    
+
+    private fun downloadAppUpdate(release: com.elite.sch.app.update.AppRelease) {
         runCatching {
-            val request = DownloadManager.Request(Uri.parse(release.apkUrl))
+            val request = android.app.DownloadManager.Request(Uri.parse(release.apkUrl))
                 .setTitle("Atualização do ELITE ${release.versionName}")
                 .setDescription("O Android avisará quando o download terminar.")
                 .setMimeType("application/vnd.android.package-archive")
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setDestinationInExternalFilesDir(
                     this,
-                    Environment.DIRECTORY_DOWNLOADS,
+                    android.os.Environment.DIRECTORY_DOWNLOADS,
                     "elite-${release.versionName}.apk",
                 )
-            (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+            (getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager).enqueue(request)
             android.widget.Toast.makeText(
                 this,
                 "Download iniciado. Toque na notificação ao terminar para instalar.",
@@ -247,7 +248,7 @@ class MainActivity : ComponentActivity() {
                             .semantics { testTagsAsResourceId = true },
                         color = MaterialTheme.colorScheme.background
                     ) {
-                        AppNavigation(
+                        if (accountState is AuthState.SignedIn) AppNavigation(
                             viewModel = viewModel,
                             onPlayMission = voiceCommander::playMission,
                             onGoogleSignIn = { launchGoogleSignIn(viewModel::onGoogleSignIn) }
@@ -356,6 +357,22 @@ fun AppNavigation(
     var showQuickLauncher by remember { mutableStateOf(false) }
     var showCompetition by rememberSaveable { mutableStateOf(false) }
     var awaitingCompetitionUf by rememberSaveable { mutableStateOf(false) }
+    var competitionAccountBlock by rememberSaveable { mutableStateOf<String?>(null) }
+    competitionAccountBlock?.let { reason ->
+        val missingState = reason == "state"
+        AlertDialog(
+            onDismissRequest = { competitionAccountBlock = null },
+            title = { Text(if (missingState) "Escolha seu estado" else "Entre na sua conta") },
+            text = { Text(if (missingState) "As salas são separadas por estado. Escolha o seu no perfil para participar." else "Entre na sua conta para registrar sua prova e seu resultado no ranking.") },
+            confirmButton = { TextButton(onClick = {
+                competitionAccountBlock = null
+                if (missingState) awaitingCompetitionUf = true
+                viewModel.switchTab(AppScreen.Profile)
+                if (missingState) viewModel.openAccountDialog(com.elite.sch.app.account.AccountDialog.UfSheet)
+            }) { Text(if (missingState) "Escolher meu estado" else "Entrar na conta") } },
+            dismissButton = { TextButton(onClick = { competitionAccountBlock = null }) { Text("Agora não") } }
+        )
+    }
     LaunchedEffect(awaitingCompetitionUf, accountState) {
         val account = (accountState as? AuthState.SignedIn)?.account
         if (awaitingCompetitionUf && account?.uf in com.elite.sch.app.account.BRAZIL_UFS) {
@@ -378,27 +395,52 @@ fun AppNavigation(
         }
     }
     var selectedDetailLog by remember { mutableStateOf<Pair<WorkoutLogEntity, WorkoutEntity?>?>(null) }
+    val pendingHistoryDelete by viewModel.pendingHistoryDelete.collectAsStateWithLifecycle()
+    val historyDeleteError = { android.widget.Toast.makeText(context, "Não foi possível apagar a corrida.", android.widget.Toast.LENGTH_LONG).show() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.commitPendingHistoryDelete(historyDeleteError) }
+    LaunchedEffect(pendingHistoryDelete, state.currentScreen, state.modality) {
+        if (pendingHistoryDelete != null && (pendingHistoryDelete?.modality != state.modality ||
+            state.currentScreen !is AppScreen.Today && state.currentScreen !is AppScreen.Progress))
+            viewModel.commitPendingHistoryDelete(historyDeleteError)
+    }
+    var historyToDelete by remember { mutableStateOf<Pair<String, WorkoutLogEntity>?>(null) }
+    historyToDelete?.let { (modality, log) ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { historyToDelete = null },
+            title = { androidx.compose.material3.Text("Apagar esta corrida?") },
+            text = { androidx.compose.material3.Text("A atividade e o percurso serão apagados deste aparelho. Você terá 6 segundos para desfazer. A remoção no Health Connect depende da permissão; resultados de competições não serão alterados.") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = {
+                historyToDelete = null
+                viewModel.requestHistoryDelete(modality, log, historyDeleteError)
+            }) { androidx.compose.material3.Text("Apagar") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { historyToDelete = null }) { androidx.compose.material3.Text("Cancelar") } }
+        )
+    }
+    var sharingBackup by remember { mutableStateOf(false) }
 
     // Launcher para seleção de arquivo de backup (importação)
     val backupContext = LocalContext.current
     val backupFilePickerLauncher = rememberLauncherForActivityResult(OpenDocument()) { uri: Uri? ->
         uri?.let { selectedUri ->
             val contentResolver: ContentResolver = backupContext.getContentResolver()
-            contentResolver.openInputStream(selectedUri).use { inputStream ->
-                inputStream?.let { input ->
-                    val tempFile = File(backupContext.cacheDir, "backup_import_${System.currentTimeMillis()}.json")
-                    FileOutputStream(tempFile).use { output ->
-                        input.copyTo(output)
-                    }
+            appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                val tempFile = File(backupContext.cacheDir, "backup_import_${System.currentTimeMillis()}.json")
+                try {
+                    val input = contentResolver.openInputStream(selectedUri)
+                        ?: throw java.io.IOException("Source unavailable")
+                    input.use { stream -> FileOutputStream(tempFile).use { stream.copyTo(it) } }
                     viewModel.importBackup(tempFile) { result ->
-                        appScope.launch {
-                            val msg = if (result.isSuccess) {
-                                "Backup restaurado com sucesso"
-                            } else {
-                                "Erro ao restaurar backup: ${result.exceptionOrNull()?.message ?: "desconhecido"}"
-                            }
-                            android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+                        tempFile.delete()
+                        appScope.launch(kotlinx.coroutines.Dispatchers.Main) {
+                            val message = if (result.isSuccess) "Backup restaurado com sucesso"
+                                else "Falha ao restaurar: ${result.exceptionOrNull()?.message.orEmpty()}"
+                            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
                         }
+                    }
+                } catch (error: Exception) {
+                    tempFile.delete()
+                    appScope.launch(kotlinx.coroutines.Dispatchers.Main) {
+                        android.widget.Toast.makeText(context, "Falha ao abrir o arquivo de backup. Escolha outro arquivo.", android.widget.Toast.LENGTH_LONG).show()
                     }
                 }
             }
@@ -413,24 +455,16 @@ fun AppNavigation(
             val contentResolver: ContentResolver = backupContext.getContentResolver()
             val tempFile = File(backupContext.cacheDir, "backup_export_${System.currentTimeMillis()}.json")
             viewModel.exportBackupToFile(tempFile) { result ->
-                // Callback roda em Dispatchers.IO - faz a cópia aqui mesmo (thread background OK)
-                if (result.isSuccess) {
-                    try {
-                        contentResolver.openOutputStream(selectedUri)?.use { output ->
-                            tempFile.inputStream().use { it.copyTo(output) }
-                        }
-                    } catch (e: Exception) {
-                        android.util.Log.e("MainActivity", "Erro ao copiar backup para destino", e)
-                    }
+                val saved = result.mapCatching {
+                    val output = contentResolver.openOutputStream(selectedUri)
+                        ?: throw java.io.IOException("Destination unavailable")
+                    output.use { stream -> tempFile.inputStream().use { it.copyTo(stream) } }
                 }
-                // Toast precisa da thread principal
-                val handler = android.os.Handler(android.os.Looper.getMainLooper())
-                handler.post {
-                    if (result.isSuccess) {
-                        android.widget.Toast.makeText(context, "Backup exportado com sucesso", android.widget.Toast.LENGTH_LONG).show()
-                    } else {
-                        android.widget.Toast.makeText(context, "Erro ao exportar backup: ${result.exceptionOrNull()?.message ?: "desconhecido"}", android.widget.Toast.LENGTH_LONG).show()
-                    }
+                tempFile.delete()
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    val message = if (saved.isSuccess) "Backup exportado com sucesso"
+                        else "Falha ao salvar o backup. Escolha outro destino e tente novamente."
+                    android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -548,13 +582,14 @@ fun AppNavigation(
     }
 
     // Menu rápido do ícone central "A": escolha Corrida Livre, Treino de Hoje ou troque de plano.
+    val competitionAccessEnabled = true // Acesso aberto enquanto o pagamento não está disponível.
     val quickLauncherScope = rememberCoroutineScope()
     EliteQuickLauncherBottomSheet(
         isOpen = showQuickLauncher,
         todayWorkout = state.todayWorkout,
         activeModality = state.modality,
         onDismiss = { showQuickLauncher = false },
-        onStartFreeRun = { viewModel.startFreeRun { workout, useGps -> startRunServiceAndNavigate(context = context, viewModel = viewModel, workout = workout, useGps = useGps, voiceEnabled = state.voiceEnabled, vibrationEnabled = state.vibrationEnabled, avisoDistanciaAtivo = state.avisoDistanciaAtivo, avisoDistanciaMetros = state.avisoDistanciaMetros, modality = "livre") } },
+        onStartFreeRun = { appScope.launch { viewModel.selectModality("livre") } },
         onStartTodayWorkout = { workout -> viewModel.openPreWorkoutCheckin(workout) },
         onSelectModality = { modality ->
             appScope.launch {
@@ -565,15 +600,13 @@ fun AppNavigation(
             }
         },
         // Acesso temporariamente aberto enquanto Billing e paywall ficam para a próxima etapa.
-        isPremium = true,
+        isPremium = competitionAccessEnabled,
         onOpenCompetition = {
             val account = (accountState as? AuthState.SignedIn)?.account
             if (account == null) {
-                viewModel.switchTab(AppScreen.Profile)
+                competitionAccountBlock = "login"
             } else if (account.uf !in com.elite.sch.app.account.BRAZIL_UFS) {
-                awaitingCompetitionUf = true
-                viewModel.switchTab(AppScreen.Profile)
-                viewModel.openAccountDialog(com.elite.sch.app.account.AccountDialog.UfSheet)
+                competitionAccountBlock = "state"
             } else {
                 showCompetition = true
             }
@@ -584,6 +617,8 @@ fun AppNavigation(
             state.currentScreen is AppScreen.FullPlan ||
             state.currentScreen is AppScreen.Progress ||
             state.currentScreen is AppScreen.Profile ||
+            state.currentScreen is AppScreen.CoachSettings ||
+            state.currentScreen is AppScreen.HealthSettings ||
             state.currentScreen is AppScreen.PrivacyData ||
             state.currentScreen is AppScreen.PlanAdjustments
 
@@ -601,6 +636,8 @@ fun AppNavigation(
                         is AppScreen.FullPlan -> 1
                         is AppScreen.Progress -> 3
                         is AppScreen.Profile -> 4
+                        is AppScreen.CoachSettings -> 4
+                        is AppScreen.HealthSettings -> 4
                         is AppScreen.PrivacyData -> 4
                         is AppScreen.PlanAdjustments -> 4
                         else -> -1
@@ -614,7 +651,8 @@ fun AppNavigation(
                         }
                     },
                     onCoachClick = { showQuickLauncher = true },
-                    showCoach = showCenterFab
+                    showCoach = showCenterFab,
+                    showPlan = state.modality != "livre"
                 )
                 }
             }
@@ -627,7 +665,22 @@ fun AppNavigation(
                 EliteResponsiveFrame {
                 when (state.currentScreen) {
                     is AppScreen.Today -> {
-                        TodayScreen(
+                        if (state.modality == "livre") {
+                            com.elite.sch.app.ui.screens.FreeRunHomeScreen(
+                                logs = state.workoutLogs.filterNot { pendingHistoryDelete?.modality == "livre" && pendingHistoryDelete?.log?.id == it.id },
+                                hasActiveRun = state.activeRunToRecover != null,
+                                onStart = { viewModel.startFreeRun { workout, useGps ->
+                                    startRunServiceAndNavigate(context, viewModel, workout, useGps,
+                                        state.voiceEnabled, state.vibrationEnabled,
+                                        state.avisoDistanciaAtivo, state.avisoDistanciaMetros, "livre")
+                                } },
+                                onResume = { viewModel.navigateTo(AppScreen.ActiveRun) },
+                                onOpenHistory = { log -> selectedDetailLog = log to state.workouts.find { it.id == log.workoutId } },
+                                onOpenProfile = { viewModel.switchTab(AppScreen.Profile) },
+                                onDeleteHistory = { viewModel.requestHistoryDelete("livre", it, historyDeleteError) },
+                                onConfirmDeleteHistory = { historyToDelete = "livre" to it }
+                            )
+                        } else TodayScreen(
                             todayWorkout = state.todayWorkout,
                             nextWorkout = state.nextWorkout,
                             allWorkouts = state.workouts,
@@ -674,19 +727,7 @@ fun AppNavigation(
                                 )
                             },
                             onDismissSuggestion = { viewModel.dismissAdaptiveSuggestion() },
-                            onStartFreeRun = { viewModel.startFreeRun { workout, useGps ->
-                                startRunServiceAndNavigate(
-                                    context = context,
-                                    viewModel = viewModel,
-                                    workout = workout,
-                                    useGps = useGps,
-                                    voiceEnabled = state.voiceEnabled,
-                                    vibrationEnabled = state.vibrationEnabled,
-                                    avisoDistanciaAtivo = state.avisoDistanciaAtivo,
-                                    avisoDistanciaMetros = state.avisoDistanciaMetros,
-                                    modality = "livre"
-                                )
-                            } },
+                            onStartFreeRun = { appScope.launch { viewModel.selectModality("livre") } },
                             isLoading = state.isLoading,
                             isEmpty = state.activePlan == null && state.workouts.isEmpty(),
                             // P12: Check-in pré-treino
@@ -766,11 +807,7 @@ fun AppNavigation(
                             },
                             onDeletePlan = { callback -> viewModel.deleteCurrentPlan(callback) },
                             onBackClick = { viewModel.switchTab(AppScreen.Today) },
-                            onOpenChangePlan = {
-                                appScope.launch {
-                                    viewModel.deleteCurrentPlan()
-                                }
-                            },
+                            onOpenChangePlan = { viewModel.navigateTo(AppScreen.GoalSelection) },
                             onCreatePlanClick = { viewModel.navigateTo(AppScreen.DaysSelection) },
                             isLoading = state.isLoading,
                             isEmpty = state.workouts.isEmpty(),
@@ -781,7 +818,7 @@ fun AppNavigation(
                     is AppScreen.Progress -> {
                         ProgressScreen(
                             workouts = state.workouts,
-                            logs = state.workoutLogs,
+                            logs = state.workoutLogs.filterNot { pendingHistoryDelete?.modality == state.modality && pendingHistoryDelete?.log?.id == it.id },
                             currentDate = state.currentDate,
                             onSaveAnotacoes = { logId, notes ->
                                 appScope.launch { viewModel.saveAnotacoes(logId, notes) }
@@ -794,7 +831,9 @@ fun AppNavigation(
                             },
                             onViewRunDetail = { log, workout ->
                                 selectedDetailLog = log to workout
-                            }
+                            },
+                            onDeleteHistory = { viewModel.requestHistoryDelete(state.modality, it, historyDeleteError) },
+                            onConfirmDeleteHistory = { historyToDelete = state.modality to it }
                         )
                     }
 
@@ -825,6 +864,8 @@ fun AppNavigation(
                             onDefaultCameraModeChange = { viewModel.setDefaultCameraMode(it) },
                             ajustesAutomaticos = state.ajustesAutomaticos,
                             onOpenAdjustments = { viewModel.navigateTo(AppScreen.PlanAdjustments) },
+                            onOpenCoach = { viewModel.navigateTo(AppScreen.CoachSettings) },
+                            onOpenHealth = { viewModel.navigateTo(AppScreen.HealthSettings) },
                             onOpenPrivacyData = { viewModel.navigateTo(AppScreen.PrivacyData) },
                             accountState = accountState,
                             accountDialog = accountDialog,
@@ -840,6 +881,22 @@ fun AppNavigation(
                         )
                     }
 
+                    is AppScreen.HealthSettings -> {
+                        com.elite.sch.app.ui.screens.HealthSettingsScreen(onBack = viewModel::navigateBack)
+                    }
+
+                    is AppScreen.CoachSettings -> {
+                        com.elite.sch.app.ui.screens.CoachSettingsScreen(
+                            voiceEnabled = state.voiceEnabled,
+                            distanceEnabled = state.avisoDistanciaAtivo,
+                            distanceMeters = state.avisoDistanciaMetros,
+                            onVoiceChange = viewModel::setVoiceEnabled,
+                            onDistanceChange = viewModel::setAvisoDistanciaAtivo,
+                            onIntervalChange = viewModel::setAvisoDistanciaMetros,
+                            onBack = viewModel::navigateBack
+                        )
+                    }
+
                     is AppScreen.PrivacyData -> {
                         val backupFileExists by viewModel.backupFileExists.collectAsStateWithLifecycle()
                         LaunchedEffect(true) {
@@ -847,15 +904,19 @@ fun AppNavigation(
                         }
                         PrivacyDataScreen(
                             hasBackupFile = backupFileExists,
+                            isSharingBackup = sharingBackup,
                             onExportBackup = { backupExportLauncher.launch("elite_backup.json") },
                             onShareBackup = {
-                                val ok = viewModel.shareBackup(context)
+                                sharingBackup = true
+                                viewModel.shareBackup(context) { ok ->
+                                sharingBackup = false
                                 if (!ok) {
                                     android.widget.Toast.makeText(
                                         context,
-                                        "Nenhum backup para compartilhar",
+                                        "Não foi possível preparar o backup. Tente novamente.",
                                         android.widget.Toast.LENGTH_SHORT
                                     ).show()
+                                }
                                 }
                             },
                             onImportBackup = { backupFilePickerLauncher.launch(arrayOf("application/json")) },
@@ -882,7 +943,31 @@ fun AppNavigation(
                 }
 
                 if (showCompetition && (accountState as? AuthState.SignedIn)?.account?.uf in com.elite.sch.app.account.BRAZIL_UFS) {
-                    CompetitionFlowScreen(runState = runState, onClose = { showCompetition = false })
+                    CompetitionFlowScreen(runState = runState, onClose = { showCompetition = false }, onActiveRun = { showCompetition = false; viewModel.navigateTo(AppScreen.ActiveRun) }, onSignIn = { showCompetition = false; viewModel.switchTab(AppScreen.Profile) }, onPickState = { showCompetition = false; awaitingCompetitionUf = true; viewModel.switchTab(AppScreen.Profile); viewModel.openAccountDialog(com.elite.sch.app.account.AccountDialog.UfSheet) })
+                }
+                AnimatedVisibility(visible = pendingHistoryDelete != null,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    val progress = remember(pendingHistoryDelete) { androidx.compose.animation.core.Animatable(1f) }
+                    LaunchedEffect(pendingHistoryDelete) {
+                        if (pendingHistoryDelete != null) progress.animateTo(0f, androidx.compose.animation.core.tween(6_000))
+                    }
+                    Surface(shape = RoundedCornerShape(16.dp), color = com.elite.sch.app.ui.theme.CardElevated,
+                        border = BorderStroke(1.dp, com.elite.sch.app.ui.theme.LineStrong), shadowElevation = 8.dp) {
+                        Column {
+                            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Corrida apagada", style = MaterialTheme.typography.bodyMedium)
+                                    if (pendingHistoryDelete?.modality != "livre")
+                                        Text("O treino voltou para o plano.", style = MaterialTheme.typography.bodySmall)
+                                }
+                                TextButton(onClick = { viewModel.undoHistoryDelete() }) { Text("Desfazer") }
+                            }
+                            androidx.compose.material3.LinearProgressIndicator(progress = { progress.value },
+                                modifier = Modifier.fillMaxWidth().height(3.dp),
+                                color = com.elite.sch.app.ui.theme.Olive)
+                        }
+                    }
                 }
             }
         }
@@ -903,23 +988,21 @@ fun AppNavigation(
             }
 
             is AppScreen.GoalSelection -> {
-                GoalSelectionScreen(
+                if (showCompetition && (accountState as? AuthState.SignedIn)?.account?.uf in com.elite.sch.app.account.BRAZIL_UFS) {
+                    CompetitionFlowScreen(runState = runState, onClose = { showCompetition = false }, onActiveRun = { showCompetition = false; viewModel.navigateTo(AppScreen.ActiveRun) }, onSignIn = { showCompetition = false; viewModel.switchTab(AppScreen.Profile) }, onPickState = { showCompetition = false; awaitingCompetitionUf = true; viewModel.switchTab(AppScreen.Profile); viewModel.openAccountDialog(com.elite.sch.app.account.AccountDialog.UfSheet) })
+                } else GoalSelectionScreen(
                     onSelectModality = { modality ->
                         appScope.launch { viewModel.selectModality(modality) }
                     },
-                    onStartFreeRun = { viewModel.startFreeRun { workout, useGps ->
-                        startRunServiceAndNavigate(
-                            context = context,
-                            viewModel = viewModel,
-                            workout = workout,
-                            useGps = useGps,
-                            voiceEnabled = state.voiceEnabled,
-                            vibrationEnabled = state.vibrationEnabled,
-                            avisoDistanciaAtivo = state.avisoDistanciaAtivo,
-                            avisoDistanciaMetros = state.avisoDistanciaMetros,
-                            modality = "livre"
-                        )
-                    } }
+                    onStartFreeRun = { appScope.launch { viewModel.selectModality("livre") } },
+                    isPremium = competitionAccessEnabled,
+                    onOpenCompetition = {
+                        val account = (accountState as? AuthState.SignedIn)?.account
+                        if (account == null) competitionAccountBlock = "login"
+                        else if (account.uf !in com.elite.sch.app.account.BRAZIL_UFS) {
+                            competitionAccountBlock = "state"
+                        } else showCompetition = true
+                    }
                 )
             }
 
@@ -1114,7 +1197,8 @@ fun AppNavigation(
                                 latitude = mp.latitude,
                                 longitude = mp.longitude,
                                 accuracy = mp.accuracy,
-                                timestampMillis = mp.timestampMillis
+                                timestampMillis = mp.timestampMillis,
+                                altitude = mp.altitude
                             )
                         }
                         summaryRoutePoints = if (dbPoints.isNotEmpty()) dbPoints else viewModel.getRoutePointsForWorkout(summary.workoutId)

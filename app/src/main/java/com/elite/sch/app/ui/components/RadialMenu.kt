@@ -18,6 +18,10 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material3.Text
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -50,12 +54,16 @@ fun RadialMenu(
     soundEnabled: Boolean,
     vibrationEnabled: Boolean,
     gpsKeepAliveEnabled: Boolean,
+    coachEnabled: Boolean,
     onSoundToggle: (Boolean) -> Unit,
     onVibrationToggle: (Boolean) -> Unit,
     onGpsKeepAliveToggle: (Boolean) -> Unit,
+    onCoachToggle: (Boolean) -> Unit,
+    onHealthClick: () -> Unit,
     open: Boolean,
     onOpenChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    coachAvailable: Boolean = true,
     testTag: String = "radial_menu"
 ) {
     val context = LocalContext.current
@@ -67,11 +75,12 @@ fun RadialMenu(
     val arcP = animateFloatAsState(if (open) 1f else 0f, tween(ms(250)), label = "arc")
     val fabRotation = animateFloatAsState(if (open) 90f else 0f, tween(ms(300)), label = "fab")
 
-    val r = 80f
-    val d = r * 0.7071f
-    val items = listOf(
+    val r = 140f
+    val items = listOfNotNull(
         RadialItem(Icons.AutoMirrored.Filled.VolumeUp, Icons.AutoMirrored.Filled.VolumeOff, soundEnabled, "Som", -r, 0f) { onSoundToggle(!soundEnabled) },
-        RadialItem(Icons.Default.Vibration, Icons.Default.Vibration, vibrationEnabled, "Vibração", -d, d) { onVibrationToggle(!vibrationEnabled) },
+        if (coachAvailable) RadialItem(Icons.Default.RecordVoiceOver, Icons.Default.RecordVoiceOver, coachEnabled, "Coach por voz", -129.3f, 53.6f) { onCoachToggle(!coachEnabled) } else null,
+        RadialItem(Icons.Default.Bluetooth, Icons.Default.Bluetooth, true, "Saúde e sensores", -99f, 99f) { onHealthClick() },
+        RadialItem(Icons.Default.Vibration, Icons.Default.Vibration, vibrationEnabled, "Vibração", -53.6f, 129.3f) { onVibrationToggle(!vibrationEnabled) },
         RadialItem(Icons.Default.GpsFixed, Icons.Default.GpsFixed, gpsKeepAliveEnabled, "Manter GPS ativo", 0f, r) { onGpsKeepAliveToggle(!gpsKeepAliveEnabled) }
     )
 
@@ -94,6 +103,9 @@ fun RadialMenu(
         )
 
         items.forEachIndexed { index, item -> RadialButton(item, index, open, ::ms) }
+        if (open && coachAvailable && coachEnabled && !soundEnabled) {
+            Text("Coach sem som", color = com.elite.sch.app.ui.theme.Brass, fontSize = 12.sp, modifier = Modifier.align(Alignment.BottomEnd))
+        }
 
         // FAB âncora
         Box(
@@ -119,7 +131,7 @@ fun RadialMenu(
     }
 }
 
-private val RadialBox = 160.dp
+private val RadialBox = 224.dp
 
 private data class RadialItem(
     val iconOn: ImageVector,
@@ -139,7 +151,7 @@ private fun BoxScope.RadialButton(item: RadialItem, index: Int, open: Boolean, m
         label = "item$index"
     ).value
     // Centro do FAB = (136, 24) dentro do contêiner de 160dp; o botão tem 44dp -> canto = centro - 22
-    val x = (114f + item.dx * p).dp
+    val x = (178f + item.dx * p).dp
     val y = (2f + item.dy * p).dp
     Box(
         modifier = Modifier

@@ -198,7 +198,6 @@ object HeartRateSensor {
                 if (status == BluetoothGatt.GATT_SUCCESS && hryFineMode) {
                             mutable.value = mutable.value.copy(status = "HryFine conectado. Solicitando medição no relógio...", showHryFineHelp = false)
                     queueHryFine(HryFineProtocol.startMeasurement())
-                            // Show help message after 60s if no BPM received
                             hryFineHelpTimer?.let { handler.removeCallbacks(it) }
                             val expected = generation
                             hryFineHelpTimer = Runnable { synchronized(HeartRateSensor) {
@@ -206,7 +205,12 @@ object HeartRateSensor {
                                     mutable.value = mutable.value.copy(status = "Abra a medição de batimento no relógio", showHryFineHelp = true)
                                 }
                             } }.also { handler.postDelayed(it, 60_000) }
-                        } else if (status == BluetoothGatt.GATT_SUCCESS && !hryFineMode) {
+                } else if (status == BluetoothGatt.GATT_SUCCESS && fitProMode) {
+                    mutable.value = mutable.value.copy(status = "FitPro conectado. Sincronizando relógio...", showHryFineHelp = false)
+                    // Envia comando de sincronização de tempo / ativar HR (CD 00 10 12 01 11 ...)
+                    val syncBytes = byteArrayOf(0xCD.toByte(), 0x00, 0x10, 0x12, 0x01, 0x11, 0x00, 0x0B, 0x01, 0x00, 0xE8.toByte(), 0xAE.toByte(), 0xB8.toByte(), 0xE6.toByte(), 0x9C.toByte(), 0x9D.toByte(), 0xE4.toByte(), 0xBC.toByte(), 0x9F.toByte())
+                    queueFitPro(syncBytes)
+                } else if (status == BluetoothGatt.GATT_SUCCESS && !hryFineMode && !fitProMode) {
                             // Standard HR service (0x180D) - show help after 60s if no BPM received
                             hryFineHelpTimer?.let { handler.removeCallbacks(it) }
                             val expected = generation
@@ -262,10 +266,33 @@ object HeartRateSensor {
         }
         if (fitProMode && uuid == UUID.fromString(FitProProtocol.NOTIFY)) {
             val now = System.currentTimeMillis()
+            if (BuildConfig.DEBUG) {
+                val hex = value.joinToString(" ") { String.format("%02X", it) }
+                Log.d("FitPro", "Frame received: len=${value.size}, hex=$hex, now=$now")
+            }
             for (frame in fitPro.accept(value)) {
-                val bpm = fitPro.heartRate(frame) ?: continue
+                if (BuildConfig.DEBUG) {
+                    val fhex = frame.joinToString(" ") { String.format("%02X", it) }
+                    Log.d("FitPro", "Parsed frame: len=${frame.size}, hex=$fhex")
+                }
+                val bpm = fitPro.heartRate(frame)
+                if (BuildConfig.DEBUG) {
+                    Log.d("FitPro", "Parsed BPM: $bpm")
+                }
+                if (bpm == null) continue
                 reconnectPolicy.reset()
                 mutable.value = mutable.value.copy(status = "Conectado", bpm = bpm, measuredAt = SystemClock.elapsedRealtime(), showHryFineHelp = false)
+                
+                // Força medição a cada 5s, semelhante ao HryFine
+                measurementTimer?.let { handler.removeCallbacks(it) }
+                val expected = generation
+                measurementTimer = Runnable { synchronized(HeartRateSensor) {
+                    if (expected == generation && fitProMode && gatt != null) {
+                        // Envia comando para forçar atualização (usando a mesma sync bytes do init)
+                        val syncBytes = byteArrayOf(0xCD.toByte(), 0x00, 0x10, 0x12, 0x01, 0x11, 0x00, 0x0B, 0x01, 0x00, 0xE8.toByte(), 0xAE.toByte(), 0xB8.toByte(), 0xE6.toByte(), 0x9C.toByte(), 0x9D.toByte(), 0xE4.toByte(), 0xBC.toByte(), 0x9F.toByte())
+                        queueFitPro(syncBytes)
+                    }
+                } }.also { handler.postDelayed(it, 5_000) }
             }
             return
         }
@@ -300,6 +327,28 @@ object HeartRateSensor {
                 val hex = bytes.joinToString(" ") { String.format("%02X", it) }
                 Log.d("HryFine", "Write queued: len=${bytes.size}, hex=$hex")
             }
+        try {
+            @Suppress("DEPRECATION")
+            characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+            @Suppress("DEPRECATION")
+            characteristic.value = bytes
+            writing = true
+            @Suppress("DEPRECATION")
+            if (!connection.writeCharacteristic(characteristic)) { writing = false; writeQueue.clear() }
+        } catch (_: SecurityException) { writing = false; writeQueue.clear() }
+    }
+
+    @Synchronized private fun queueFitPro(bytes: ByteArray) {
+        if (writeQueue.size >= 16) return
+        writeQueue.addLast(bytes)
+        sendNextFitPro()
+    }
+
+    @SuppressLint("MissingPermission") private fun sendNextFitPro() {
+        if (writing || writeQueue.isEmpty()) return
+        val connection = gatt ?: return
+        val characteristic = connection.getService(UUID.fromString(FitProProtocol.SERVICE))?.getCharacteristic(UUID.fromString(FitProProtocol.WRITE)) ?: return
+        val bytes = writeQueue.removeFirst()
         try {
             @Suppress("DEPRECATION")
             characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE

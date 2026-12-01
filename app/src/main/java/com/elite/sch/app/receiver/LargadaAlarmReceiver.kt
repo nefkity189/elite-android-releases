@@ -42,7 +42,14 @@ class LargadaAlarmReceiver : BroadcastReceiver() {
         if (missionId == null || room.missionId != missionId) return
         // Se o aparelho atrasou o alarme até a largada, não adianta mais avisar.
         val wallNow = System.currentTimeMillis()
-        if (wallNow >= room.startWallMs) return
+        val serverNow = com.elite.sch.app.data.competition.ServerTimeSync.nowSync()
+        if (if (room.startsAtServerMs > 0 && serverNow > 0) serverNow >= room.startsAtServerMs else wallNow >= room.startWallMs) return
+        try {
+            androidx.core.content.ContextCompat.startForegroundService(context,
+                Intent(context, com.elite.sch.app.service.RunTrackingService::class.java).apply {
+                    action = com.elite.sch.app.service.RunTrackingService.ACTION_ARM_COMPETITION
+                })
+        } catch (error: RuntimeException) { Log.w("LargadaAlarm", "Não foi possível reativar a sala", error) }
         if (!RoomPresencePrefs.markAlarmPlayed(context, room.missionId)) return
         // Garante a presença nos últimos 60 s (um alarme tem isenção para iniciar serviço em primeiro plano).
         runCatching { RoomPresenceCoordinator.ensureService(context) }

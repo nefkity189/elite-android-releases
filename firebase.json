@@ -1,5 +1,6 @@
 {
   "hosting": {
+    "site": "elitesch",
     "public": "HANDOFF/Site/site",
     "ignore": [
       "firebase.json",
@@ -22,7 +23,7 @@
   },
   "functions": {
     "source": "functions",
-    "runtime": "nodejs20",
+    "runtime": "nodejs22",
     "region": "southamerica-east1"
   },
   "firestore": {

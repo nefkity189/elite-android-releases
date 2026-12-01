@@ -24,6 +24,12 @@ interface WorkoutLogDao {
     @Query("SELECT * FROM workout_log WHERE id = :id LIMIT 1")
     suspend fun getLogById(id: Long): WorkoutLogEntity?
 
+    @Query("DELETE FROM workout_log WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("SELECT COUNT(*) FROM workout_log WHERE workoutId = :workoutId")
+    suspend fun countForWorkout(workoutId: Long): Int
+
     @Query("UPDATE workout_log SET anotacoes = :anotacoes WHERE id = :id")
     suspend fun updateAnotacoes(id: Long, anotacoes: String?)
 

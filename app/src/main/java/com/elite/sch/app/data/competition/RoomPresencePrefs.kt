@@ -28,8 +28,13 @@ data class ActiveRoom(
     val distanceMeters: Int,
     val distanceLabel: String,
     val timeLabel: String,
-    val alarmPlayed: Boolean = false
+    val alarmPlayed: Boolean = false,
+    val startsAtServerMs: Long = 0L
 )
+
+fun ActiveRoom.expired(serverNowMs: Long, wallNowMs: Long): Boolean =
+    if (startsAtServerMs > 0 && serverNowMs > 0) serverNowMs > startsAtServerMs + PRESENCE_AFTER_START_MS
+    else wallNowMs > startWallMs + PRESENCE_AFTER_START_MS
 
 /** Guarda a sala ativa para sobreviver à morte do processo, a reinício do aparelho e ao alarme sem o app aberto. */
 object RoomPresencePrefs {
@@ -51,6 +56,7 @@ object RoomPresencePrefs {
             .putString("distanceLabel", room.distanceLabel)
             .putString("timeLabel", room.timeLabel)
             .putBoolean("alarmPlayed", played)
+            .putLong("startsAtServerMs", room.startsAtServerMs)
             .commit()
     }
 
@@ -66,7 +72,8 @@ object RoomPresencePrefs {
             distanceMeters = p.getInt("distanceMeters", 0),
             distanceLabel = p.getString("distanceLabel", "") ?: "",
             timeLabel = p.getString("timeLabel", "") ?: "",
-            alarmPlayed = p.getBoolean("alarmPlayed", false)
+            alarmPlayed = p.getBoolean("alarmPlayed", false),
+            startsAtServerMs = p.getLong("startsAtServerMs", 0L)
         )
     }
 

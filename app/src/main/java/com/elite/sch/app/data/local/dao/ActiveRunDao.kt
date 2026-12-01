@@ -21,6 +21,9 @@ interface ActiveRunDao {
     @Query("DELETE FROM active_run")
     suspend fun clearActiveRun()
 
+    @Query("DELETE FROM active_run WHERE workoutId = :workoutId")
+    suspend fun clearActiveRun(workoutId: Long)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveActiveRunSilent(run: ActiveRunEntity)
 }

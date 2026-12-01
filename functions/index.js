@@ -1,5 +1,5 @@
 const { onSchedule } = require('firebase-functions/v2/scheduler');
-const { onDocumentWritten } = require('firebase-functions/v2/firestore');
+const { onDocumentWritten, onDocumentCreated } = require('firebase-functions/v2/firestore');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 
@@ -8,6 +8,23 @@ const db = getFirestore();
 const seasonRef = db.doc('config/season');
 const seasonCollection = db.collection('seasons');
 const USERS_PAGE_SIZE = 400;
+const {scoreFinish} = require('./score-finish');
+const {sweepExpiredCompetitions} = require('./expire-competitions');
+
+exports.closeExpiredCompetitions = onSchedule({
+  schedule:'every 5 minutes', region:'southamerica-east1',
+  memory:'256MiB', minInstances:0, maxInstances:1, concurrency:1, timeoutSeconds:300,
+  retryCount:2
+}, async () => console.log('competition_cleanup', await sweepExpiredCompetitions(db)));
+
+// One event per arrival, not per GPS update. Zero idle instances; bounded scaling.
+exports.scoreCompetitionFinish = onDocumentCreated({
+  document:'missions/{missionId}/finishRequests/{uid}', region:'southamerica-east1',
+  memory:'256MiB', minInstances:0, maxInstances:5, concurrency:40, timeoutSeconds:60, retry:true
+}, async event => {
+  const result = await scoreFinish(db, event.params.missionId, event.params.uid);
+  console.log('competition_finish', {eventId:event.id, status:result.status, reason:result.reason});
+});
 
 function seasonTemplate(year, source) {
   const startsAt = new Date(Date.UTC(year, 0, 1, 3, 1, 0));
@@ -168,62 +185,5 @@ exports.purgeExpiredMissions = onSchedule({
   }
 });
 
-// Remove jogadores inativos de competições ao vivo (sem movimento GPS por 10 min).
-// Roda a cada 10 minutos. Marca withdrawnAt e decrementa playerCount.
-// NOTA: Requer plano Blaze (pago) para deploy. No Spark, a remoção por inatividade
-// é feita apenas pelo app (RunTrackingService). Se o celular desligar, o jogador
-// fica preso na sala até voltar online e o app chamar leaveMission().
-exports.removeInactiveRunners = onSchedule({
-  schedule: '*/10 * * * *',
-  timeZone: 'America/Sao_Paulo',
-  region: 'southamerica-east1'
-}, async () => {
-  const now = new Date();
-  const tenMinutesAgo = new Date(now.getTime() - 10 * 60 * 1000);
-  const batch = db.batch();
-
-  const activeMissions = await db.collection('missions')
-    .where('startsAt', '<=', now)
-    .where('finishedAt', '==', null)
-    .get();
-
-  if (activeMissions.empty) return;
-
-  let totalInactive = 0;
-
-  for (const missionDoc of activeMissions.docs) {
-    const missionRef = missionDoc.ref;
-    const playersRef = missionRef.collection('players');
-    const players = await playersRef.get();
-
-    let inactiveCount = 0;
-    const playerUpdates = [];
-
-    for (const playerDoc of players.docs) {
-      const playerData = playerDoc.data();
-      if (!playerData.withdrawnAt &&
-          playerData.lastGpsMovementAt &&
-          playerData.lastGpsMovementAt.toMillis() < tenMinutesAgo.getTime()) {
-        inactiveCount++;
-        playerUpdates.push({
-          playerRef: playerDoc.ref,
-          withdrawnAt: FieldValue.serverTimestamp()
-        });
-      }
-    }
-
-    playerUpdates.forEach(update => {
-      batch.update(update.playerRef, { withdrawnAt: update.withdrawnAt });
-    });
-
-    if (inactiveCount > 0) {
-      const currentCount = missionDoc.get('playerCount') || 0;
-      const newCount = Math.max(0, currentCount - inactiveCount);
-      batch.update(missionRef, { playerCount: newCount });
-      totalInactive += inactiveCount;
-    }
-  }
-
-  await batch.commit();
-  console.log(`removeInactiveRunners: ${totalInactive} jogador(es) removido(s) por inatividade`);
-});
+// Perda de conexão não comprova imobilidade. Uma limpeza por GPS exige primeiro
+// um contrato de evidências contínuas; não remover atletas por heartbeat vencido.

@@ -93,6 +93,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -152,6 +153,7 @@ import com.elite.sch.app.ui.components.GpsStatusChip
 import com.elite.sch.app.ui.components.RadialMenu
 import com.elite.sch.app.ui.components.RunnaTheme
 import com.elite.sch.app.ui.components.TimerRing
+import com.elite.sch.app.ui.components.ElevationRow
 import com.elite.sch.app.ui.components.StatsRow
 import com.elite.sch.app.ui.components.MapStyleFan
 import com.elite.sch.app.ui.components.MapOverlay
@@ -231,6 +233,7 @@ fun ActiveRunScreen(
     val totalTimeFormatted = "%02d:%02d".format(totalMinutes, totalSecs)
 
     val distanceKm = "%.2f".format(runState.totalDistanceMeters / 1000.0)
+    val heartSensor by com.elite.sch.app.service.HeartRateSensor.state.collectAsState()
 
     val locationManager = remember { context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager }
     val isDeviceGpsEnabled = locationManager?.isProviderEnabled(LocationManager.GPS_PROVIDER) ?: true
@@ -249,6 +252,7 @@ fun ActiveRunScreen(
     var mapControlsVisible by remember { mutableStateOf(true) }
     var showMapMenu by remember { mutableStateOf(false) }
     var radialOpen by remember { mutableStateOf(false) }
+    var showHealthSettings by remember { mutableStateOf(false) }
 
     // Estados do Radial Menu
     var radialMenuOpen by remember { mutableStateOf(false) }
@@ -439,6 +443,9 @@ fun ActiveRunScreen(
                     ),
                 testTag = "battery_warning"
             )
+            if (heartSensor.bpm != null && android.os.SystemClock.elapsedRealtime() - heartSensor.measuredAt < 15000) {
+                Text("Frequência cardíaca: ${heartSensor.bpm} bpm", color = Text, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            }
 
             // --- HERO: Timer + Mode + Stats ---
             // HTML: .hero{padding-top:14px;display:flex;flex-direction:column;align-items:center}
@@ -515,6 +522,13 @@ fun ActiveRunScreen(
                                         distanceKm = "%.2f".format(runState.totalDistanceMeters / 1000.0),
                                         paceFormatted = runState.averagePaceFormatted,
                                         testTag = "stats_row_hero"
+                                    )
+
+                                    // Elevação ao vivo (2,5 km, 5 km e 10 km)
+                                    ElevationRow(
+                                        altitudeMeters = runState.altitudeMeters,
+                                        gainMeters = runState.elevationGainMeters,
+                                        testTag = "elevation_row_hero"
                                     )
                     }
                 }
@@ -610,6 +624,22 @@ fun ActiveRunScreen(
                         MetricBlock(label = "Ritmo (min/km)", value = runState.averagePaceFormatted, modifier = Modifier.weight(1f))
                     }
                     Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(LineStrong))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = EliteSpacing.lg).testTag("elevation_row_no_map"),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        MetricBlock(
+                            label = "Altitude (m)",
+                            value = runState.altitudeMeters?.let { Math.round(it).toString() } ?: "--",
+                            modifier = Modifier.weight(1f)
+                        )
+                        MetricBlock(
+                            label = "Ganho (m)",
+                            value = if (runState.altitudeMeters == null) "--" else "+${runState.elevationGainMeters}",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(LineStrong))
 
                     Spacer(modifier = Modifier.height(EliteSpacing.xl))
 
@@ -694,8 +724,12 @@ fun ActiveRunScreen(
             soundEnabled = radialSoundEnabled,
             vibrationEnabled = radialVibrationEnabled,
             gpsKeepAliveEnabled = radialGpsKeepAliveEnabled,
+            coachEnabled = runState.coachEnabled,
+            coachAvailable = !runState.isCompetition,
             onSoundToggle = { enabled -> radialSoundEnabled = enabled; onToggleVoice() },
             onVibrationToggle = { enabled -> radialVibrationEnabled = enabled; onToggleVibration() },
+            onCoachToggle = { context.startService(android.content.Intent(context, com.elite.sch.app.service.RunTrackingService::class.java).setAction(com.elite.sch.app.service.RunTrackingService.ACTION_TOGGLE_COACH)) },
+            onHealthClick = { radialOpen = false; showHealthSettings = true },
             onGpsKeepAliveToggle = { enabled -> radialGpsKeepAliveEnabled = enabled },
             open = radialOpen,
                     onOpenChange = { radialOpen = it; if (it) mapFanOpen = false },
@@ -745,6 +779,7 @@ fun ActiveRunScreen(
                     )
                 }
         runState.startCountdown?.let { StartCountdownOverlay(it) }
+        if (showHealthSettings) HealthSettingsScreen(onBack = { showHealthSettings = false })
     }
 }
 

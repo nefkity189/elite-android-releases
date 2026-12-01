@@ -1,0 +1,127 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Apagar corrida deslizando</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"><style>
+:root{color-scheme:dark;
+ --bg:#0A0B09;--surface:#10120D;--card:#161911;--card-elevated:#1D2116;
+ --line:rgba(236,232,218,.10);--line-strong:rgba(236,232,218,.18);
+ --text:#ECE8DA;--muted:#8F9384;--dim:#5E6255;
+ --olive:#A3B565;--olive-soft:rgba(163,181,101,.14);--on-olive:#0E1306;
+ --red:#D12B2B;--red-text:#F0837E;--on-red:#FFF4F2;--scrim:rgba(0,0,0,.62);
+ --radius-card:16px;--gutter:16px;
+ --display:"Barlow Condensed","Arial Narrow",sans-serif;--body:"Inter",system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}[hidden]{display:none!important}
+html,body{background:#050604;color:var(--text);font-family:var(--body);font-size:14px;line-height:20px}
+body{padding:16px}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:inherit}
+button:focus-visible{outline:2px solid var(--olive);outline-offset:2px}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.phone{position:relative;width:393px;height:851px;margin:0 auto;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;border-radius:28px;border:1px solid var(--line)}
+@media (max-width:480px){body{padding:0}.phone{width:100%;height:100dvh;border-radius:0;border:0}}
+.bar{display:flex;align-items:center;height:64px;padding:0 16px 0 4px;flex:none}
+.bar h1{font-size:18px;line-height:24px;font-weight:600}
+.icon-btn{width:48px;height:48px;border-radius:24px;display:flex;align-items:center;justify-content:center;flex:none}
+.scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:4px var(--gutter) 120px;display:flex;flex-direction:column;gap:12px}
+.head{display:flex;align-items:center;justify-content:space-between;margin:4px 4px 0}
+.head h2{font-size:17px;line-height:24px;font-weight:700}
+.count{background:var(--card-elevated);color:var(--muted);border-radius:14px;min-height:28px;padding:0 12px;display:inline-flex;align-items:center;font-size:13px;font-weight:600}
+.hint{color:var(--muted);font-size:13px;line-height:18px;margin:-4px 4px 4px}
+.row{position:relative;height:96px;flex:none;border-radius:var(--radius-card);overflow:hidden;transition:height 200ms cubic-bezier(.4,0,.2,1),margin 200ms cubic-bezier(.4,0,.2,1),opacity 200ms linear}
+.row.gone{height:0;margin-top:-12px;opacity:0}
+.back{position:absolute;inset:0;background:var(--red);opacity:var(--bo,0);display:flex;align-items:center;padding:0 24px;color:var(--on-red);justify-content:flex-start}
+.row[data-side=end] .back{justify-content:flex-end}
+.back .tr{display:flex;align-items:center;gap:10px;opacity:var(--io,0);transform:scale(var(--is,.7))}
+.back .tr svg{width:28px;height:28px}
+.back .tr span{font-weight:600;font-size:15px;line-height:20px;display:none}
+.row.ready .back .tr span{display:inline}
+.row.ready .back .tr{animation:pop 180ms cubic-bezier(.2,.9,.3,1.3)}
+.run{position:relative;z-index:1;height:96px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-card);padding:14px 16px;display:flex;flex-direction:column;justify-content:space-between;width:100%;touch-action:pan-y;user-select:none;-webkit-user-select:none;transform:translateX(var(--dx,0px)) scale(var(--sc,1));transition:transform 260ms cubic-bezier(.34,1.4,.64,1),box-shadow 160ms ease-out,border-color 160ms ease-out}
+.row.armed .run{--sc:1.02;box-shadow:0 8px 20px rgba(0,0,0,.5);border-color:var(--line-strong);transition:box-shadow 160ms ease-out,border-color 160ms ease-out,transform 160ms ease-out}
+.row.dragging .run{transition:box-shadow 160ms ease-out,border-color 160ms ease-out}
+.row.leaving .run{transition:transform 220ms cubic-bezier(.4,0,1,1)}
+.top{display:flex;align-items:center;justify-content:space-between}
+.when{color:var(--muted);font-size:13px;line-height:18px}
+.chip{display:inline-flex;align-items:center;min-height:24px;padding:0 10px;border-radius:12px;font-size:12px;line-height:16px;font-weight:600}
+.chip.free{background:var(--olive-soft);color:var(--olive)}.chip.plan{background:var(--card-elevated);color:var(--muted)}
+.stats{display:grid;grid-template-columns:1.2fr 1fr 1fr;align-items:end;gap:8px}
+.big{font-family:var(--display);font-size:32px;line-height:32px;font-weight:600;font-variant-numeric:tabular-nums}
+.big small{font-size:15px;color:var(--muted);font-weight:500;margin-left:3px}
+.mid{font-size:15px;line-height:20px;font-weight:500;font-variant-numeric:tabular-nums}
+.mid small{display:block;font-size:12px;line-height:16px;color:var(--muted);font-weight:400}
+.empty{text-align:center;color:var(--muted);padding:48px 24px;font-size:15px;line-height:22px}
+.undo{position:absolute;left:16px;right:16px;bottom:16px;min-height:56px;background:var(--card-elevated);border:1px solid var(--line-strong);border-radius:16px;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;overflow:hidden;z-index:4;animation:rise 260ms cubic-bezier(.2,.8,.2,1)}
+.undo .msg{flex:1;min-width:0;font-size:15px;line-height:20px}
+.undo .msg small{display:block;color:var(--muted);font-size:13px;line-height:18px}
+.undo .act{min-height:48px;min-width:48px;padding:0 12px;border-radius:24px;color:var(--olive);font-weight:600;font-size:15px;display:flex;align-items:center;gap:6px}
+.undo .act svg{width:20px;height:20px}
+.undo .timer{position:absolute;left:0;bottom:0;height:3px;background:var(--olive);width:100%;transform-origin:left;animation:shrink 6000ms linear forwards}
+.dialog-bg{position:absolute;inset:0;background:var(--scrim);display:flex;align-items:center;justify-content:center;padding:24px;z-index:6;animation:fade 180ms ease-out}
+.dialog{width:100%;background:var(--surface);border:1px solid var(--line-strong);border-radius:24px;padding:24px 20px 12px;animation:rise 240ms cubic-bezier(.2,.8,.2,1)}
+.dialog h2{font-family:var(--display);font-size:28px;line-height:32px;font-weight:600}
+.dialog p{color:var(--muted);font-size:15px;line-height:22px;margin-top:8px}
+.dialog .btns{display:flex;flex-direction:column;gap:4px;margin-top:20px}
+.btn{min-height:56px;border-radius:28px;width:100%;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:16px}
+.btn.danger{background:var(--red);color:var(--on-red)}.btn.text{min-height:48px;color:var(--muted);font-size:15px;font-weight:500}
+@keyframes pop{from{transform:scale(1.15)}to{transform:scale(1)}}
+@keyframes rise{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes shrink{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.still *{animation:none!important}
+@media (prefers-reduced-motion:reduce){.run,.row,.undo,.dialog,.dialog-bg{animation:none;transition:none}.row.armed .run{--sc:1}.row.ready .back .tr{animation:none}.undo .timer{animation:none}}
+</style></head><body><main class="phone" data-screen="historico-corridas" data-component="RunHistory">
+<header class="bar"><button class="icon-btn" aria-label="Voltar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1>Progresso</h1></header>
+<div class="scroll" id="list">
+ <div class="head"><h2>Histórico de Corridas</h2><span class="count" id="count">6 corridas</span></div>
+ <p class="hint" id="hint">Segure uma corrida e arraste para o lado para apagar.</p>
+ <div class="row" data-i="0" data-kind="free" data-component="SwipeToDeleteRow"><div class="back" aria-hidden="true"><div class="tr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg><span>Apagar</span></div></div><button class="run" data-component="RunHistoryCard" aria-label="Hoje, 06:12, Corrida livre, 5,02 quilômetros, 28:41, ritmo 5:43 por quilômetro. Ações: apagar corrida"><div class="top"><span class="when">Hoje, 06:12</span><span class="chip free">Corrida livre</span></div><div class="stats"><div class="big">5,02<small>km</small></div><div class="mid">28:41<small>tempo</small></div><div class="mid">5:43<small>ritmo por km</small></div></div></button></div><div class="row" data-i="1" data-kind="plan" data-component="SwipeToDeleteRow"><div class="back" aria-hidden="true"><div class="tr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg><span>Apagar</span></div></div><button class="run" data-component="RunHistoryCard" aria-label="Ontem, 18:40, Treino 5k, 3,10 quilômetros, 19:05, ritmo 6:09 por quilômetro. Ações: apagar corrida"><div class="top"><span class="when">Ontem, 18:40</span><span class="chip plan">Treino 5k</span></div><div class="stats"><div class="big">3,10<small>km</small></div><div class="mid">19:05<small>tempo</small></div><div class="mid">6:09<small>ritmo por km</small></div></div></button></div><div class="row" data-i="2" data-kind="free" data-component="SwipeToDeleteRow"><div class="back" aria-hidden="true"><div class="tr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg><span>Apagar</span></div></div><button class="run" data-component="RunHistoryCard" aria-label="27 nov, 06:05, Corrida livre, 8,40 quilômetros, 49:12, ritmo 5:51 por quilômetro. Ações: apagar corrida"><div class="top"><span class="when">27 nov, 06:05</span><span class="chip free">Corrida livre</span></div><div class="stats"><div class="big">8,40<small>km</small></div><div class="mid">49:12<small>tempo</small></div><div class="mid">5:51<small>ritmo por km</small></div></div></button></div><div class="row" data-i="3" data-kind="plan" data-component="SwipeToDeleteRow"><div class="back" aria-hidden="true"><div class="tr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg><span>Apagar</span></div></div><button class="run" data-component="RunHistoryCard" aria-label="25 nov, 19:02, Treino 10k, 6,00 quilômetros, 36:30, ritmo 6:05 por quilômetro. Ações: apagar corrida"><div class="top"><span class="when">25 nov, 19:02</span><span class="chip plan">Treino 10k</span></div><div class="stats"><div class="big">6,00<small>km</small></div><div class="mid">36:30<small>tempo</small></div><div class="mid">6:05<small>ritmo por km</small></div></div></button></div><div class="row" data-i="4" data-kind="plan" data-component="SwipeToDeleteRow"><div class="back" aria-hidden="true"><div class="tr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg><span>Apagar</span></div></div><button class="run" data-component="RunHistoryCard" aria-label="23 nov, 06:30, Treino 2,5k, 2,52 quilômetros, 15:44, ritmo 6:14 por quilômetro. Ações: apagar corrida"><div class="top"><span class="when">23 nov, 06:30</span><span class="chip plan">Treino 2,5k</span></div><div class="stats"><div class="big">2,52<small>km</small></div><div class="mid">15:44<small>tempo</small></div><div class="mid">6:14<small>ritmo por km</small></div></div></button></div><div class="row" data-i="5" data-kind="free" data-component="SwipeToDeleteRow"><div class="back" aria-hidden="true"><div class="tr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg><span>Apagar</span></div></div><button class="run" data-component="RunHistoryCard" aria-label="21 nov, 07:10, Corrida livre, 1,25 quilômetros, 08:02, ritmo 6:25 por quilômetro. Ações: apagar corrida"><div class="top"><span class="when">21 nov, 07:10</span><span class="chip free">Corrida livre</span></div><div class="stats"><div class="big">1,25<small>km</small></div><div class="mid">08:02<small>tempo</small></div><div class="mid">6:25<small>ritmo por km</small></div></div></button></div>
+ <p class="empty" id="empty" hidden>Sua primeira corrida aparece aqui depois que você finalizar e salvar o treino.</p>
+</div>
+<div class="undo" id="undo" hidden role="status" data-component="UndoBar"><div class="msg"><span id="undo-title">Corrida apagada</span><small id="undo-note"></small></div><button class="act" id="undo-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8H4v-5M4 8a9 9 0 11-1 8"/></svg>Desfazer</button><div class="timer"></div></div>
+<div class="dialog-bg" id="dlg" hidden><div class="dialog" role="alertdialog" aria-labelledby="dlg-t" data-component="ConfirmDeleteDialog"><h2 id="dlg-t">Apagar esta corrida?</h2><p>Ela some do histórico, do mapa e das estatísticas deste aparelho. Isso não apaga o que você já compartilhou.</p><div class="btns"><button class="btn danger" id="dlg-ok">Apagar</button><button class="btn text" id="dlg-no">Cancelar</button></div></div></div>
+</main><script>
+(function(){
+var TH=.4, LP=380, $=function(s,r){return(r||document).querySelector(s)}, $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+var list=$('#list'), undo=$('#undo'), last=null, tmr=null;
+function W(row){return row.getBoundingClientRect().width}
+function apply(row,dx){
+  var w=W(row), p=Math.min(Math.abs(dx)/(TH*w),1);
+  row.style.setProperty('--dx',dx+'px');
+  row.style.setProperty('--bo',(dx===0?0:.25+.75*p).toFixed(3));
+  row.style.setProperty('--io',Math.min(1,p*1.6).toFixed(3));
+  row.style.setProperty('--is',(.7+.45*p).toFixed(3));
+  row.setAttribute('data-side',dx<0?'end':'start');
+  row.classList.toggle('ready',p>=1);
+}
+function reset(row){ row.classList.remove('armed','dragging','ready'); row.style.setProperty('--dx','0px'); row.style.setProperty('--bo',0); row.style.setProperty('--io',0); row.style.setProperty('--is',.7); }
+function count(){ var n=$$('.row:not(.gone)').length; $('#count').textContent=n+(n===1?' corrida':' corridas'); $('#empty').hidden=n>0; }
+function showUndo(plan){
+  $('#undo-note').textContent=plan?'O treino voltou para o plano.':''; $('#undo-note').hidden=!plan;
+  undo.hidden=false; var t=$('.timer',undo); t.style.animation='none'; void t.offsetWidth; t.style.animation='';
+  clearTimeout(tmr); tmr=setTimeout(function(){undo.hidden=true;last=null},6000);
+}
+function remove(row){
+  var plan=row.getAttribute('data-kind')==='plan';
+  row.classList.add('leaving'); row.style.setProperty('--dx',(row.style.getPropertyValue('--dx').indexOf('-')===0?-1:1)*W(row)*1.1+'px');
+  setTimeout(function(){ row.classList.add('gone'); count(); },plan||1?220:0);
+  last=row; showUndo(plan);
+}
+window.setSwipe=function(i,f){ var row=$$('.row')[i]; row.classList.add('armed','dragging'); apply(row,f*W(row)); };
+window.commitDelete=function(i){ var row=$$('.row')[i]; row.classList.add('gone'); count(); last=row; showUndo(row.getAttribute('data-kind')==='plan'); };
+window.stillOn=function(){document.documentElement.classList.add('still')};
+window.openConfirm=function(){ $('#dlg').hidden=false; };
+window.emptyAll=function(){ $$('.row').forEach(function(r){r.classList.add('gone')}); count(); $('#hint').hidden=true; };
+$('#undo-btn').addEventListener('click',function(){ if(last){ last.classList.remove('gone','leaving'); reset(last); last=null; count(); } undo.hidden=true; clearTimeout(tmr); });
+$('#dlg-no').addEventListener('click',function(){ $('#dlg').hidden=true; });
+$('#dlg-ok').addEventListener('click',function(){ $('#dlg').hidden=true; });
+$$('.row').forEach(function(row){
+  var run=$('.run',row), sx=0, sy=0, timer=null, armed=false, id=null, dx=0, over=false;
+  run.addEventListener('pointerdown',function(e){ sx=e.clientX; sy=e.clientY; armed=false; id=e.pointerId; timer=setTimeout(function(){ armed=true; row.classList.add('armed'); try{run.setPointerCapture(id)}catch(_){} if(navigator.vibrate) navigator.vibrate(12); },LP); });
+  run.addEventListener('pointermove',function(e){
+    if(!armed){ if(Math.abs(e.clientX-sx)>12||Math.abs(e.clientY-sy)>12){ clearTimeout(timer); } return; }
+    dx=e.clientX-sx; row.classList.add('dragging'); apply(row,dx);
+    var now=Math.abs(dx)>=TH*W(row); if(now&&!over&&navigator.vibrate) navigator.vibrate(8); over=now;
+  });
+  function end(){ clearTimeout(timer); if(!armed) return; armed=false; row.classList.remove('dragging');
+    if(Math.abs(dx)>=TH*W(row)) remove(row); else { reset(row); } dx=0; over=false; }
+  run.addEventListener('pointerup',end); run.addEventListener('pointercancel',function(){ clearTimeout(timer); if(armed){armed=false;reset(row);dx=0;} });
+  run.addEventListener('contextmenu',function(e){e.preventDefault();});
+});
+})();
+</script></body></html>

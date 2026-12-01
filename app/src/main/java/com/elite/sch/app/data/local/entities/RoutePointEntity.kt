@@ -14,5 +14,7 @@ data class RoutePointEntity(
     val latitude: Double,
     val longitude: Double,
     val accuracy: Float,
-    val timestampMillis: Long
+    val timestampMillis: Long,
+    /** Altitude do GPS em metros (banco v14). null nas corridas gravadas antes da v14. */
+    val altitude: Double? = null
 )

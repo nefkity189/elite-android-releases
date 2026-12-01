@@ -11,7 +11,9 @@ data class GeoPoint(
     val latitude: Double,
     val longitude: Double,
     val accuracy: Float,
-    val timestampMillis: Long
+    val timestampMillis: Long,
+    /** Altitude do GPS em metros (null quando o aparelho não informou). */
+    val altitude: Double? = null
 )
 
 object GpsFilter {

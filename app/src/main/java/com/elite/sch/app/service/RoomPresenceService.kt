@@ -15,6 +15,7 @@ import com.elite.sch.app.data.competition.PRESENCE_AFTER_START_MS
 import com.elite.sch.app.data.competition.PRESENCE_HEARTBEAT_MS
 import com.elite.sch.app.data.competition.RoomPresenceCoordinator
 import com.elite.sch.app.data.competition.RoomPresencePrefs
+import com.elite.sch.app.data.competition.expired
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
@@ -69,7 +70,7 @@ class RoomPresenceService : Service() {
                 RoomPresenceCoordinator.onRoomLeft(applicationContext)
                 break
             }
-            if (System.currentTimeMillis() > room.startWallMs + PRESENCE_AFTER_START_MS) {
+            if (room.expired(com.elite.sch.app.data.competition.ServerTimeSync.nowSync(), System.currentTimeMillis())) {
                 RoomPresenceCoordinator.onRoomLeft(applicationContext)
                 break
             }

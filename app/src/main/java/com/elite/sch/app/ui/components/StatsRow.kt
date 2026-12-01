@@ -80,3 +80,67 @@ fun StatsRow(
         }
     }
 }
+
+/**
+ * Elevação ao vivo (altitude do GPS do aparelho): altitude atual + subida acumulada.
+ * Fica logo abaixo da [StatsRow] em TODAS as corridas (livre, 2,5 km, 5 km e 10 km).
+ * Sem altitude do GPS ainda mostra "--" (não inventa valor).
+ */
+@Composable
+fun ElevationRow(
+    altitudeMeters: Double?,
+    gainMeters: Int,
+    modifier: Modifier = Modifier,
+    testTag: String = "elevation_row"
+) {
+    val altitudeText = altitudeMeters?.let { Math.round(it).toString() } ?: "--"
+    val gainText = if (altitudeMeters == null) "--" else "+$gainMeters"
+    val valueStyle = RunnaNumberStyles.MetricLarge.copy(fontSize = 26.sp, lineHeight = 26.sp)
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(RunnaTheme.ElevationRowHeight)
+            .testTag(testTag),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier.weight(1f).padding(horizontal = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = altitudeText,
+                style = valueStyle,
+                color = RunnaTheme.Text,
+                maxLines = 1,
+                modifier = Modifier.testTag("elevation_altitude")
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(text = "Altitude (m)", style = RunnaTextStyles.Label, color = RunnaTheme.Muted)
+        }
+
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .height(RunnaTheme.ElevationDividerHeight)
+                .background(RunnaTheme.Line)
+        )
+
+        Column(
+            modifier = Modifier.weight(1f).padding(horizontal = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = gainText,
+                style = valueStyle,
+                color = RunnaTheme.Text,
+                maxLines = 1,
+                modifier = Modifier.testTag("elevation_gain")
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(text = "Ganho (m)", style = RunnaTextStyles.Label, color = RunnaTheme.Muted)
+        }
+    }
+}

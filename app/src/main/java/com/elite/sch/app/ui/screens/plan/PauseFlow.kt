@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -161,7 +162,7 @@ fun PauseDialogSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
+                    .heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -241,27 +242,27 @@ fun PauseDialogSection(
                 }
 
                 PauseSectionLabel("RITMO DE RETORNO")
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     PauseReturnOption(
                         label = "Cauteloso",
                         selected = pauseRetorno == "gradual",
                         testTag = "retorno_gradual",
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     ) { pauseRetorno = "gradual" }
                     PauseReturnOption(
                         label = "Proporcional",
                         selected = pauseRetorno == "normal",
                         testTag = "retorno_normal",
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     ) { pauseRetorno = "normal" }
                     PauseReturnOption(
                         label = "Rápido",
                         selected = pauseRetorno == "rapido",
                         testTag = "retorno_rapido",
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     ) { pauseRetorno = "rapido" }
                 }
 
@@ -271,32 +272,16 @@ fun PauseDialogSection(
                 )
             }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 14.dp)
-                    .height(56.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(if (pausePreview != null) Red else Red.copy(alpha = 0.4f))
-                    .clickable(enabled = pausePreview != null) {
-                        val preview = pausePreview ?: return@clickable
-                        onDismiss()
-                        onApplyPause(preview, "pausa", pauseStartDate, pauseEndDate, pauseNivel, pauseRetorno)
-                    }
-                    .testTag("btn_confirmar_pausa"),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Confirmar pausa",
-                    style = TextStyle(
-                        fontFamily = EliteBodyFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                        lineHeight = 22.sp
-                    ),
-                    color = Color(0xFFFFF4F0)
-                )
-            }
+            EliteButton(
+                text = "Confirmar pausa",
+                enabled = pausePreview != null,
+                onClick = {
+                    val preview = pausePreview ?: return@EliteButton
+                    onDismiss()
+                    onApplyPause(preview, "pausa", pauseStartDate, pauseEndDate, pauseNivel, pauseRetorno)
+                },
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp).testTag("btn_confirmar_pausa")
+            )
         }
     }
 }
@@ -363,7 +348,7 @@ private fun PauseDateCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(66.dp)
+            .heightIn(min = 66.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(Card)
             .border(1.dp, Line, RoundedCornerShape(18.dp))
@@ -412,7 +397,7 @@ private fun PauseLevelCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(66.dp)
+            .heightIn(min = 66.dp)
             .clip(shape)
             .background(if (selected) OliveSoft else Card)
             .border(1.dp, if (selected) Olive else Line, shape)
@@ -432,7 +417,7 @@ private fun PauseLevelCard(
         }
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 13.dp),
             verticalArrangement = Arrangement.Center
         ) {
@@ -449,9 +434,7 @@ private fun PauseLevelCard(
             Text(
                 text = subtitle,
                 style = TextStyle(fontFamily = EliteBodyFont, fontSize = 12.sp, lineHeight = 16.8.sp),
-                color = TextMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = TextMuted
             )
         }
     }
@@ -468,7 +451,7 @@ private fun PauseReturnOption(
     val shape = RoundedCornerShape(14.dp)
     Box(
         modifier = modifier
-            .height(44.dp)
+            .heightIn(min = 48.dp)
             .clip(shape)
             .background(if (selected) Olive else Card)
             .border(if (selected) 0.dp else 1.dp, if (selected) Color.Transparent else Line, shape)
@@ -485,8 +468,7 @@ private fun PauseReturnOption(
                 lineHeight = 18.sp
             ),
             color = if (selected) OnOlive else TextMuted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
     }
 }
@@ -599,8 +581,7 @@ fun VacationDialogSection(
         content = {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                    .fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
@@ -738,6 +719,7 @@ fun VacationDialogSection(
             onDismiss()
             onApplyPause(preview, "ferias", vacationStartDate, vacationEndDate, "sem_treino", vacationRetorno)
         },
+        confirmEnabled = vacationPreview != null,
         confirmTestTag = "btn_confirmar_ferias",
         dismissLabel = "Cancelar",
         dismissTestTag = null

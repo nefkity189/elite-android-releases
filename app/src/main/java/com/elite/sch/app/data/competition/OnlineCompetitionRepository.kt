@@ -1,5 +1,9 @@
 package com.elite.sch.app.data.competition
 
+import com.elite.sch.app.ui.competition.JoinBlockedException
+import com.elite.sch.app.ui.competition.JoinBlockReason
+import com.elite.sch.app.ui.competition.JoinBlockArgs
+
 import android.util.Log
 
 import com.elite.sch.app.ui.competition.CompetitionDistance
@@ -38,7 +42,7 @@ val SEASON_ZONE_ID = ZoneId.of(SEASON_TIMEZONE)
  * stored in Firestore; this mapping is only used to build and display that
  * state's local schedule. */
 private val STATE_TIME_ZONES = mapOf(
-    "AC" to "America/Rio_Branco", "AM" to "America/Manaus", "AP" to "America/Belem",
+    "AC" to "America/Rio_Branco", "AL" to "America/Maceio", "AM" to "America/Manaus", "AP" to "America/Belem",
     "BA" to "America/Bahia", "CE" to "America/Fortaleza", "DF" to "America/Sao_Paulo",
     "ES" to "America/Sao_Paulo", "GO" to "America/Sao_Paulo", "MA" to "America/Fortaleza",
     "MG" to "America/Sao_Paulo", "MS" to "America/Campo_Grande", "MT" to "America/Cuiaba",
@@ -89,8 +93,21 @@ data class OnlineRankedUser(
     val state: String,
     val elo: Int,
     val seasonId: String? = null,
-    val lastScoredMissionId: String? = null
+    val lastScoredMissionId: String? = null,
+    val elo25: Int = 0, val elo5: Int = 0, val elo10: Int = 0
 )
+
+fun CompetitionDistance.rankingField(): String = when (this) {
+    CompetitionDistance.K25 -> "elo25"
+    CompetitionDistance.K5 -> "elo5"
+    CompetitionDistance.K10 -> "elo10"
+}
+
+fun OnlineRankedUser.pointsFor(distance: CompetitionDistance): Int = when (distance) {
+    CompetitionDistance.K25 -> elo25
+    CompetitionDistance.K5 -> elo5
+    CompetitionDistance.K10 -> elo10
+}
 
 class OnlineCompetitionRepository(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
@@ -113,7 +130,8 @@ class OnlineCompetitionRepository(
             } else {
                 val name = snapshot?.getString("name")?.trim().orEmpty()
                 trySend(if (snapshot?.exists() == true && name.isNotBlank()) {
-                    OnlineRankedUser(uid, name, snapshot.getString("state").orEmpty(), (snapshot.getLong("elo") ?: 0L).toInt(), snapshot.getString("seasonId"), snapshot.getString("lastScoredMissionId"))
+                    OnlineRankedUser(uid, name, snapshot.getString("state").orEmpty(), (snapshot.getLong("elo") ?: 0L).toInt(), snapshot.getString("seasonId"), snapshot.getString("lastScoredMissionId"),
+                        (snapshot.getLong("elo25") ?: 0L).toInt(), (snapshot.getLong("elo5") ?: 0L).toInt(), (snapshot.getLong("elo10") ?: 0L).toInt())
                 } else null)
             }
         }
@@ -123,6 +141,15 @@ class OnlineCompetitionRepository(
     suspend fun currentUserState(): String? {
         val uid = auth.currentUser?.uid ?: return null
         return users.document(uid).get(com.google.firebase.firestore.Source.SERVER).awaitResult().getString("state")?.trim()?.takeIf { it.isNotBlank() }
+    }
+
+    suspend fun loadMission(id: String): OnlineMission {
+        val doc = missions.document(id).get(com.google.firebase.firestore.Source.SERVER).awaitResult()
+        val distance = CompetitionDistance.entries.firstOrNull { it.meters / 1000.0 == doc.getDouble("distanceKm") }
+            ?: error("Distância da missão inválida.")
+        return OnlineMission(doc.id, distance, requireNotNull(doc.getTimestamp("startsAt")),
+            (doc.getLong("playerCount") ?: 0).toInt(), doc.getString("state").orEmpty(),
+            requireNotNull(doc.getString("timeZone")))
     }
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -248,7 +275,8 @@ class OnlineCompetitionRepository(
         }
     }
 
-    fun observeRanking(state: String? = null): Flow<List<OnlineRankedUser>> = callbackFlow {
+    fun observeRanking(state: String? = null, distance: CompetitionDistance = CompetitionDistance.K25): Flow<List<OnlineRankedUser>> = callbackFlow {
+        val pointsField = distance.rankingField()
         if (auth.currentUser == null) {
             trySend(emptyList())
             close()
@@ -258,9 +286,9 @@ class OnlineCompetitionRepository(
         fun attachRanking(seasonId: String) {
             rankingRegistration?.remove()
             var query: Query = users.whereEqualTo("seasonId", seasonId)
-                .orderBy("elo", Query.Direction.DESCENDING).limit(30)
+                .orderBy(pointsField, Query.Direction.DESCENDING).limit(30)
             if (!state.isNullOrBlank()) query = users.whereEqualTo("seasonId", seasonId)
-                .whereEqualTo("state", state).orderBy("elo", Query.Direction.DESCENDING).limit(30)
+                .whereEqualTo("state", state).orderBy(pointsField, Query.Direction.DESCENDING).limit(30)
             rankingRegistration = query.addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     Log.e("OnlineCompetition", "Falha ao observar ranking online", error)
@@ -269,7 +297,7 @@ class OnlineCompetitionRepository(
                 }
                 trySend(snapshot?.documents.orEmpty().mapNotNull { doc ->
                     val name = doc.getString("name")?.trim().orEmpty()
-                    val elo = (doc.getLong("elo") ?: 0L).toInt()
+                    val elo = (doc.getLong(pointsField) ?: 0L).toInt()
                     if (name.isBlank() || elo <= 0) return@mapNotNull null
                     OnlineRankedUser(doc.id, name, doc.getString("state").orEmpty(), elo)
                 })
@@ -294,13 +322,13 @@ class OnlineCompetitionRepository(
     }
 
     suspend fun joinMission(virtualMission: OnlineMission): OnlineMission {
-        val user = auth.currentUser ?: error("Faça login para entrar na competição online.")
+        val user = auth.currentUser ?: throw JoinBlockedException(JoinBlockReason.NOT_SIGNED_IN)
         
             // Verifica se o usuário tem UF configurado (A14)
             val userDoc = firestore.collection("users").document(user.uid).get().awaitResult()
             val userUf = userDoc.getString("state")?.trim()?.uppercase()
             if (userUf.isNullOrBlank()) {
-                error("Configure seu estado (UF) no perfil antes de entrar na competição.")
+                throw JoinBlockedException(JoinBlockReason.STATE_MISSING)
             }
         
         Log.d("OnlineCompetition", "Entrando na missão ${virtualMission.id} como ${user.uid}")
@@ -317,8 +345,8 @@ class OnlineCompetitionRepository(
                             // Nova missão: usa horário do servidor para validar
                             val startsAtMs = virtualMission.startsAt.toDate().time
                             val elapsed = serverNow - startsAtMs
-                            if (elapsed > DEMO_LATE_JOIN_WINDOW_MS) error("Janela de entrada encerrada — passaram-se mais de 5 min desde a largada.")
-                            if (elapsed >= 0L) error("Esta sala passou do horário sem nenhum corredor. Escolha outra.")
+                            if (elapsed > DEMO_LATE_JOIN_WINDOW_MS) throw JoinBlockedException(JoinBlockReason.LATE_WINDOW)
+                            if (elapsed >= 0L) throw JoinBlockedException(JoinBlockReason.EMPTY_ROOM_EXPIRED)
                 transaction.set(ref, mapOf(
                     "distanceKm" to virtualMission.distance.meters / 1000.0,
                     "startsAt" to virtualMission.startsAt,
@@ -331,13 +359,13 @@ class OnlineCompetitionRepository(
                             val remaining = (DEMO_LATE_JOIN_WINDOW_MS - elapsed).coerceAtLeast(0L)
                             return@runTransaction OnlineMission(ref.id, virtualMission.distance, virtualMission.startsAt, 1, userUf, competitionTimeZoneIdForState(userUf), lateJoinWindowMs = remaining)
             }
-            check(mission.getString("state") == userUf) { "Esta sala pertence a outra UF." }
+            if (mission.getString("state") != userUf) throw JoinBlockedException(JoinBlockReason.OTHER_STATE, JoinBlockArgs(roomState = mission.getString("state"), userState = userUf))
             val currentCount = (mission.getLong("playerCount") ?: 0L).toInt()
                 // Permite reentrada se o jogador já está na sala (mesmo que a prova tenha começado)
                 if (player.exists()) {
-                    if (player.contains("withdrawnAt")) error("Você desistiu desta prova.")
+                    if (player.contains("withdrawnAt")) throw JoinBlockedException(JoinBlockReason.WITHDRAWN)
                     // Jogador já existe - apenas retorna a missão atualizada
-                    val startsAt = mission.getTimestamp("startsAt") ?: error("A miss\u00e3o est\u00e1 sem hor\u00e1rio v\u00e1lido.")
+                    val startsAt = mission.getTimestamp("startsAt") ?: throw JoinBlockedException(JoinBlockReason.MISSION_INVALID)
                     val maxPlayers = (mission.getLong("maxPlayers") ?: Int.MAX_VALUE.toLong()).toInt()
                     return@runTransaction OnlineMission(
                         id = ref.id,
@@ -351,9 +379,9 @@ class OnlineCompetitionRepository(
                 }
                 // Novo jogador: valida horário usando servidor
             val maxPlayers = (mission.getLong("maxPlayers") ?: Int.MAX_VALUE.toLong()).toInt()
-            val startsAt = mission.getTimestamp("startsAt") ?: error("A miss\u00e3o est\u00e1 sem hor\u00e1rio v\u00e1lido.")
-                if (serverNow - startsAt.toDate().time > DEMO_LATE_JOIN_WINDOW_MS) error("Janela de entrada tardia encerrada (5 min).")
-                if (currentCount >= maxPlayers) error("Esta miss\u00e3o atingiu o limite de participantes.")
+            val startsAt = mission.getTimestamp("startsAt") ?: throw JoinBlockedException(JoinBlockReason.MISSION_INVALID)
+                if (serverNow - startsAt.toDate().time > DEMO_LATE_JOIN_WINDOW_MS) throw JoinBlockedException(JoinBlockReason.LATE_WINDOW)
+                if (currentCount >= maxPlayers) throw JoinBlockedException(JoinBlockReason.ROOM_FULL)
                 transaction.update(ref, "playerCount", currentCount + 1)
                 transaction.set(playerRef, newPlayerData(user, userDoc))
             OnlineMission(
@@ -414,7 +442,7 @@ class OnlineCompetitionRepository(
             if (!mission.exists() || !player.exists()) return@runTransaction
             val startsAt = mission.getTimestamp("startsAt")
             if (player.contains("withdrawnAt")) return@runTransaction
-            if (player.getTimestamp("finishedAt") != null) error("O resultado desta prova já foi registrado.")
+            if (player.getTimestamp("finishedAt") != null) return@runTransaction
             
                 val startsAtMs = startsAt?.toDate()?.time ?: Long.MAX_VALUE
                 val hasStarted = startsAtMs <= serverNow
@@ -447,7 +475,7 @@ class OnlineCompetitionRepository(
             check(player.exists() && !player.contains("withdrawnAt")) { "Inscricao indisponivel." }
             val existing = player.getString("sessionId")
             if (existing != null) {
-                check(existing == sessionId) { "Esta prova ja foi iniciada em outro aparelho." }
+                if (existing != sessionId) throw JoinBlockedException(JoinBlockReason.OTHER_DEVICE)
                 return@runTransaction
             }
             check(player.getTimestamp("finishedAt") == null) { "Prova ja concluida." }

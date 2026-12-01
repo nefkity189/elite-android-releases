@@ -1,5 +1,7 @@
 package com.elite.sch.app.service
 
+import com.elite.sch.app.tracker.CoachPhrases
+
 import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
@@ -36,10 +38,10 @@ import com.elite.sch.app.data.local.entities.ActiveRunEntity
 import com.elite.sch.app.data.local.entities.RoutePointEntity
 import com.elite.sch.app.model.StepType
 import com.elite.sch.app.model.WorkoutStep
+import com.elite.sch.app.tracker.ElevationTracker
 import com.elite.sch.app.tracker.GeoPoint
 import com.elite.sch.app.tracker.GpsFilter
 import com.elite.sch.app.tracker.GpsSession
-import com.elite.sch.app.tracker.KmMilestoneTracker
 import com.elite.sch.app.tracker.RawFix
 import com.elite.sch.app.tracker.PaceCalculator
 import com.elite.sch.app.tracker.StepScheduler
@@ -57,6 +59,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import com.elite.sch.app.ui.competition.toDemoMission
+import com.elite.sch.app.ui.competition.readyRunners
+import com.elite.sch.app.ui.competition.racingRunners
+import com.elite.sch.app.ui.competition.canAutoStart
 import kotlin.math.roundToInt
 import android.util.Log
 import kotlinx.coroutines.flow.StateFlow
@@ -72,6 +80,8 @@ data class RunState(
     val workoutId: Long = 0L,
     val workoutTitle: String = "",
     val elapsedSeconds: Long = 0L,
+    val sessionStartMillis: Long = 0L,
+    val sessionEndMillis: Long = 0L,
     val currentStepIndex: Int = 0,
     val currentStep: WorkoutStep? = null,
     val timeRemainingInStep: Long = 0L,
@@ -82,6 +92,8 @@ data class RunState(
     val hasGpsSignal: Boolean = false,
     val gpsAccuracy: Float? = null,
     val voiceEnabled: Boolean = true,
+    val coachEnabled: Boolean = false,
+    val isCompetition: Boolean = false,
     val vibrationEnabled: Boolean = true,
     val avisoDistanciaAtivo: Boolean = true,
     val avisoDistanciaMetros: Int = 1000,
@@ -91,6 +103,8 @@ data class RunState(
     val isGpsRequested: Boolean = true,
     val startCountdown: Int? = null,
     val gpsDiagnostics: com.elite.sch.app.tracker.GpsDiagnostics = com.elite.sch.app.tracker.GpsDiagnostics(),
+    val altitudeMeters: Double? = null, // Altitude atual do GPS (suavizada); null até o aparelho informar
+    val elevationGainMeters: Int = 0, // Subida acumulada na corrida
     val currentMapPoint: MapPoint? = null, // Ponto atual para o mapa em tempo real
     val routePoints: List<MapPoint> = emptyList(), // Todos os pontos da rota para o mapa
     val modality: String = "plano_5k" // Default modality for free run detection
@@ -99,12 +113,16 @@ data class RunState(
 class RunTrackingService : Service(), TextToSpeech.OnInitListener {
 
     private val serviceScope = CoroutineScope(Dispatchers.Main + Job())
+    private var armedRoomJob: Job? = null
+    private var armedMissionId: String? = null
     private var tickerJob: Job? = null
 
     private lateinit var fusedLocationClient: FusedLocationProviderClient
     private var locationCallback: LocationCallback? = null
+    private val gpsSignal = com.elite.sch.app.tracker.GpsSignalTracker()
 
     private var tts: TextToSpeech? = null
+    private var standardVoice: android.speech.tts.Voice? = null
     private var isTtsInitialized = false
     private var audioManager: AudioManager? = null
     private var currentAudioFocusRequest: AudioFocusRequest? = null
@@ -117,11 +135,12 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
     private var competitionStart: Boolean = false
     private var isGpsRequested: Boolean = true
 
-        // Controle de inatividade GPS em competição (10 min sem movimento = abandono automático)
+        // Inatividade exige imobilidade confirmada; perda de sinal não é desistência.
         private var isCompetitionRace: Boolean = false
-        private var lastGpsMovementTime: Long = 0L
+        private val competitionInactivity = com.elite.sch.app.tracker.CompetitionInactivity()
         private var inactivityMonitorJob: Job? = null
-                private val INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000L // 10 minutos
+        private var competitionClockJob: Job? = null
+        private var competitionWakeLock: android.os.PowerManager.WakeLock? = null
 
         // TTS Ranking para competição online
         private var competitionMissionId: String? = null
@@ -131,11 +150,21 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
         private var myFinishedAnnounced: Boolean = false
         private var myFinalRank: Int = 0
         private var playersListenerJob: Job? = null
+        private var lastCompetitionPlayers: List<OnlineMissionResult> = emptyList()
+        private var baselineNextSnapshot: Boolean = false
+        private var pendingStopAfterAudio: Boolean = false
 
     // Configurações de avisos por distância
     private var avisoDistanciaAtivo: Boolean = true
     private var avisoDistanciaMetros: Int = 1000
-    private var lastAnnouncedMilestoneIndex: Int = 0
+    private val announcements = com.elite.sch.app.tracker.RunAnnouncementTracker()
+    private val coachPaceSamples = java.util.ArrayDeque<Pair<Long, Double>>()
+    private var coachPaceWarning = false
+    private var lastCoachPaceWarning = -45L
+    private var coachGpsLostAt: Long? = null
+    private var coachGpsWarned = false
+    private var coachGpsSeen = false
+    private var lastCoachCheer = 0L
     private var currentModality: String = "plano_5k"
 
     // Cronômetro preciso via SystemClock.elapsedRealtime
@@ -151,21 +180,28 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
     // Pontos da rota para o mapa em tempo real
     private var routePoints = mutableListOf<MapPoint>()
 
+    // Altitude do GPS e ganho de elevação ao vivo
+    private val elevationTracker = ElevationTracker()
+
     // Controle de avisos para não repetir
     private var lastStepIndexAnnounced: Int = -1
     private var hasAnnouncedTenSecondsForStep: Boolean = false
-    private var lastAnnouncedKm: Int = 0
     private var countdownJob: Job? = null
 
     companion object {
         const val CHANNEL_ID = "primeiro_5k_run_tracking"
         const val NOTIFICATION_ID = 5001
 
+        /** Altitude do GPS com precisão vertical pior que isto (m) é descartada. */
+        const val MAX_VERTICAL_ACCURACY_METERS = 30f
+
         const val ACTION_START = "com.elite.sch.app.service.ACTION_START"
+        const val ACTION_ARM_COMPETITION = "com.elite.sch.app.service.ACTION_ARM_COMPETITION"
         const val ACTION_PAUSE = "com.elite.sch.app.service.ACTION_PAUSE"
         const val ACTION_RESUME = "com.elite.sch.app.service.ACTION_RESUME"
         const val ACTION_STOP = "com.elite.sch.app.service.ACTION_STOP"
         const val ACTION_TOGGLE_VOICE = "com.elite.sch.app.service.ACTION_TOGGLE_VOICE"
+        const val ACTION_TOGGLE_COACH = "com.elite.sch.app.service.ACTION_TOGGLE_COACH"
         const val ACTION_TOGGLE_VIBRATION = "com.elite.sch.app.service.ACTION_TOGGLE_VIBRATION"
         const val ACTION_TOGGLE_PAUSE_RESUME = "com.elite.sch.app.service.ACTION_TOGGLE_PAUSE_RESUME"
 
@@ -237,6 +273,8 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                 )
             } else {
                 tts?.let { configureEliteCoachVoice(it, ptBr) }
+                tts?.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                 isTtsInitialized = true
                 setupUtteranceProgressListener()
                 _runState.value = _runState.value.copy(ttsAvailable = true, ttsWarning = null)
@@ -251,13 +289,27 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun configureEliteCoachVoice(engine: TextToSpeech, locale: Locale) {
+        standardVoice?.let { engine.voice = it }
+        val voiceName = getSharedPreferences("coach_settings", MODE_PRIVATE).getString("voice", null)
         // Mantém a voz padrão escolhida pelo usuário no sistema; restaura apenas
         // velocidade e tom originais (sem ajustes de "treinador").
         engine.setSpeechRate(1.0f)
         engine.setPitch(1.0f)
+        if (engine.voice?.isNetworkConnectionRequired == true) {
+            engine.voices.orEmpty().filter { it.locale.language == locale.language && it.locale.country == locale.country && !it.isNetworkConnectionRequired }
+                .maxByOrNull { it.quality }?.let { engine.voice = it }
+        }
+        if (standardVoice == null) standardVoice = engine.voice
+        if (competitionStart || _runState.value.coachEnabled) engine.voices.orEmpty().firstOrNull { it.name == voiceName && !it.isNetworkConnectionRequired && it.locale.language == "pt" && it.locale.country == "BR" }?.let { engine.voice = it }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_ARM_COMPETITION ||
+            (intent == null && com.elite.sch.app.data.competition.RoomPresencePrefs.load(this) != null &&
+                com.elite.sch.app.data.competition.CompetitionSync.activeMission() == null)) {
+            if (!_runState.value.isRunning) armCompetitionRoom()
+            return START_STICKY
+        }
         // If service is restarted by system with null intent, try to restore active run from DB
         if (intent == null || intent.action == null) {
             try {
@@ -271,6 +323,7 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                 stopSelf()
                 return START_NOT_STICKY
             }
+            HeartRateSensor.reconnect(applicationContext)
             restoreActiveRunIfExists()
             return START_STICKY
         }
@@ -278,6 +331,8 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
         when (intent.action) {
             ACTION_START -> {
                 competitionStart = intent.getBooleanExtra("COMPETITION_START", false)
+                if (!competitionStart) HeartRateSensor.reconnect(applicationContext)
+                competitionMissionId = intent.getStringExtra("COMPETITION_MISSION_ID")
                 val wId = intent.getLongExtra(EXTRA_WORKOUT_ID, 0L)
                 val title = intent.getStringExtra(EXTRA_WORKOUT_TITLE) ?: "Treino"
                 val stepsJson = intent.getStringExtra(EXTRA_STEPS_JSON) ?: "[]"
@@ -301,6 +356,13 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                 val current = _runState.value.voiceEnabled
                 _runState.value = _runState.value.copy(voiceEnabled = !current)
             }
+            ACTION_TOGGLE_COACH -> {
+                if (competitionStart) return START_STICKY
+                val enabled = !_runState.value.coachEnabled
+                getSharedPreferences("coach_settings", MODE_PRIVATE).edit().putBoolean("enabled", enabled).apply()
+                _runState.value = _runState.value.copy(coachEnabled = enabled, voiceEnabled = if (enabled) true else _runState.value.voiceEnabled)
+                announcements.rebase(totalDistanceMeters, _runState.value.elapsedSeconds)
+            }
             ACTION_TOGGLE_VIBRATION -> {
                 val current = _runState.value.vibrationEnabled
                 val enabled = !current
@@ -318,6 +380,105 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
         return if (intent.action == ACTION_STOP) START_NOT_STICKY else START_STICKY
     }
 
+    private fun armCompetitionRoom() {
+        val room = com.elite.sch.app.data.competition.RoomPresencePrefs.load(this) ?: return
+        competitionMissionId = room.missionId
+        val untilStart = if (room.startsAtServerMs > 0) room.startsAtServerMs-com.elite.sch.app.data.competition.ServerTimeSync.nowSync()
+            else room.startWallMs-System.currentTimeMillis()
+        if (untilStart in -300_000L..90_000L && competitionWakeLock?.isHeld != true) {
+            competitionWakeLock = (getSystemService(POWER_SERVICE) as android.os.PowerManager)
+                .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK,"Elite:Start").apply { acquire(10*60_000L) }
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) startForeground(NOTIFICATION_ID,
+                buildNotification("Inscrito em ${room.distanceLabel} · ${room.timeLabel}. Aguarde a chamada.", 0, false), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            else startForeground(NOTIFICATION_ID, buildNotification("Aguardando largada", 0, false))
+        } catch (error: RuntimeException) {
+            Log.e("CompetitionStart", "Não foi possível preparar a largada em segundo plano", error)
+            stopSelf()
+            return
+        }
+        if (armedRoomJob?.isActive == true && armedMissionId == room.missionId) return
+        armedRoomJob?.cancel()
+        armedMissionId = room.missionId
+        armedRoomJob = serviceScope.launch {
+            val repo = OnlineCompetitionRepository()
+            var announcedSecond = -1
+            var waitingAnnounced = false
+            try {
+                com.elite.sch.app.data.competition.ServerTimeSync.now()
+                val mission = repo.loadMission(room.missionId)
+                var presenceAt = 0L
+                val ticks = flow {
+                    while (true) {
+                        emit(Unit)
+                        val until = mission.startsAt.toDate().time-com.elite.sch.app.data.competition.ServerTimeSync.nowSync()
+                        delay(if (until > 90_000L) 30_000L else 500L)
+                    }
+                }
+                repo.observeMissionPlayers(room.missionId).combine(ticks) { players, _ -> players }.collect { players ->
+                    if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid != room.uid ||
+                        com.elite.sch.app.data.competition.RoomPresencePrefs.load(this@RunTrackingService)?.missionId != room.missionId) {
+                        throw kotlinx.coroutines.CancellationException("Sala alterada")
+                    }
+                    val now = com.elite.sch.app.data.competition.ServerTimeSync.nowSync()
+                    val remaining = mission.startsAt.toDate().time - now
+                    if (remaining in -300_000L..90_000L && !com.elite.sch.app.data.competition.ServerTimeSync.isFresh) {
+                        com.elite.sch.app.data.competition.ServerTimeSync.now()
+                        return@collect
+                    }
+                    if (remaining in -300_000L..90_000L && competitionWakeLock?.isHeld != true) {
+                        competitionWakeLock = (getSystemService(POWER_SERVICE) as android.os.PowerManager)
+                            .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "Elite:Start").apply { acquire(10*60_000L) }
+                    }
+                    val current = mission.copy(participants = players.size, results = players).toDemoMission()
+                    if (remaining in 1L..60_000L && com.elite.sch.app.data.competition.RoomPresencePrefs.markAlarmPlayed(this@RunTrackingService,room.missionId)) {
+                        com.elite.sch.app.data.competition.LargadaNotifications.notifyAlarm(this@RunTrackingService,room.copy(alarmPlayed=true))
+                        com.elite.sch.app.data.competition.LargadaBeeper.play(this@RunTrackingService)
+                    }
+                    if (remaining in -300_000L..600_000L && !RoomPresenceService.running && SystemClock.elapsedRealtime()-presenceAt >= 15_000L) {
+                        presenceAt = SystemClock.elapsedRealtime()
+                        try { repo.updateRoomPresence(room.missionId) }
+                        catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                        catch (error: Exception) { Log.w("CompetitionStart","Presença será repetida",error) }
+                    }
+                    val me = players.firstOrNull { it.uid == room.uid }
+                    if (me?.withdrawnAt != null || me?.finishedAt != null) {
+                        com.elite.sch.app.data.competition.RoomPresenceCoordinator.onRoomLeft(this@RunTrackingService)
+                        return@collect
+                    }
+                    if (remaining in 1L..3_000L && current.readyRunners(now) >= 2 && isTtsInitialized) {
+                        val second = ((remaining+999)/1000).toInt()
+                        if (second != announcedSecond) { announcedSecond = second; speakAndVibrate(second.toString(), true) }
+                    }
+                    if (!_runState.value.isRunning && current.canAutoStart(room.uid, now)) {
+                        try {
+                            com.elite.sch.app.data.competition.CompetitionRaceStarter.start(this@RunTrackingService, current)
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                        catch (error: Exception) { Log.w("CompetitionStart", "Largada será repetida", error); delay(2_000L) }
+                    } else if (remaining <= 0 && !_runState.value.isRunning && !waitingAnnounced && isTtsInitialized) {
+                        speakAndVibrate("Aguardando outro corredor presente para autorizar a largada.", true)
+                        waitingAnnounced = true
+                    }
+                    if (remaining < -300_000L && !_runState.value.isRunning) {
+                        speakAndVibrate("A janela de largada encerrou. Esta prova não foi iniciada.", true)
+                        com.elite.sch.app.data.competition.RoomPresenceCoordinator.onRoomLeft(this@RunTrackingService)
+                    }
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                if (cancelled !is kotlinx.coroutines.TimeoutCancellationException) throw cancelled
+                delay(5_000L)
+                armedRoomJob = null
+                armCompetitionRoom()
+            } catch (error: Exception) {
+                Log.e("CompetitionStart", "Falha na sala preparada; será repetida", error)
+                delay(15_000L)
+                armedRoomJob = null
+                if (com.elite.sch.app.data.competition.RoomPresencePrefs.load(this@RunTrackingService)?.missionId == room.missionId) armCompetitionRoom()
+            }
+        }
+    }
+
     /**
      * Attempts to restore an active run from the database when the service is recreated.
      * Called when the system restarts the service with a null intent.
@@ -333,6 +494,13 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                 val db = DatabaseProvider.getDatabase(modality, applicationContext)
                 val activeRun = db.activeRunDao().getActiveRun()
                 if (activeRun != null) {
+                    val sync = com.elite.sch.app.data.competition.CompetitionSync
+                    if (sync.activeMission() != null && activeRun.workoutId != sync.activeWorkoutId()) continue
+                    if (sync.activeMission() != null && !sync.belongsTo(com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid)) continue
+                    if (activeRun.workoutId == sync.activeWorkoutId() && (sync.hasConfirmedFinish() || sync.hasRejectedFinish())) {
+                        db.activeRunDao().clearActiveRun(activeRun.workoutId)
+                        continue
+                    }
                     val now = System.currentTimeMillis()
                     val maxAgeMillis = 2 * 60 * 60 * 1000L // 2 hours
                     if (now - activeRun.lastUpdatedMillis in 0 until maxAgeMillis &&
@@ -371,11 +539,15 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                         latitude = entity.latitude,
                         longitude = entity.longitude,
                         accuracy = entity.accuracy,
-                        timestampMillis = entity.timestampMillis
+                        timestampMillis = entity.timestampMillis,
+                        altitude = entity.altitude
                     )
                 }
             routePoints.clear()
             routePoints.addAll(savedRoutePoints)
+            // Refaz a elevação com os pontos já gravados (corrida retomada depois de o app ser fechado)
+            elevationTracker.reset()
+            savedRoutePoints.forEach { elevationTracker.add(it.altitude) }
 
             // Restore all fields from the entity
             workoutId = entity.workoutId
@@ -389,7 +561,9 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                         competitionTargetMeters = entity.competitionTargetMeters
             // Competition state is persisted separately from Room because the
             // server-bound session must survive a foreground-service restart.
-            competitionStart = com.elite.sch.app.data.competition.CompetitionSync.activeMission() != null
+            competitionStart = entity.workoutId == com.elite.sch.app.data.competition.CompetitionSync.activeWorkoutId() &&
+                com.elite.sch.app.data.competition.CompetitionSync.belongsTo(com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid)
+            if (competitionStart) isPaused = false
             gpsSession = GpsSession(
                 entity.elapsedRealtimeBase,
                 entity.totalDistanceMeters,
@@ -404,17 +578,18 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                 nowRealtime - entity.elapsedRealtimeBase - entity.pausedElapsedMillis
             }
             val elapsedSeconds = elapsedMillis / 1000L
+            if (isPaused) pauseStartRealtime = nowRealtime - (System.currentTimeMillis() - entity.lastUpdatedMillis).coerceAtLeast(0L)
+            announcements.rebase(totalDistanceMeters, elapsedSeconds)
 
             // Determine current step based on elapsed time
             val schedule = StepScheduler.evaluate(steps, elapsedSeconds)
             lastStepIndexAnnounced = schedule.currentStepIndex
-            hasAnnouncedTenSecondsForStep = false
-            lastAnnouncedMilestoneIndex = (totalDistanceMeters / avisoDistanciaMetros.toDouble()).toInt()
-            lastAnnouncedKm = (totalDistanceMeters / 1000.0).toInt()
+            hasAnnouncedTenSecondsForStep = schedule.timeRemainingInStep in 1..10
 
             // Update run state
             _runState.value = RunState(
                 isRunning = true,
+                sessionStartMillis = entity.sessionStartMillis ?: entity.startTimeMillis,
                 isPaused = isPaused,
                 isFinished = false,
                 workoutId = entity.workoutId,
@@ -428,12 +603,18 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                 averagePaceSeconds = PaceCalculator.calculateAveragePaceSeconds(elapsedSeconds, totalDistanceMeters),
                 averagePaceFormatted = PaceCalculator.formatPace(PaceCalculator.calculateAveragePaceSeconds(elapsedSeconds, totalDistanceMeters)),
                 hasGpsSignal = false,
+                ttsAvailable = isTtsInitialized,
+                ttsWarning = _runState.value.ttsWarning,
                 voiceEnabled = _runState.value.voiceEnabled,
+                coachEnabled = !competitionStart && getSharedPreferences("coach_settings", MODE_PRIVATE).getBoolean("enabled", false),
+                isCompetition = competitionStart,
                 vibrationEnabled = _runState.value.vibrationEnabled,
                 avisoDistanciaAtivo = _runState.value.avisoDistanciaAtivo,
                 avisoDistanciaMetros = _runState.value.avisoDistanciaMetros,
-                isGpsRequested = _runState.value.isGpsRequested,
+                isGpsRequested = competitionStart || _runState.value.isGpsRequested,
                 routePoints = routePoints.toList(),
+                altitudeMeters = elevationTracker.currentAltitudeMeters,
+                elevationGainMeters = elevationTracker.gainMeters,
                 modality = modality
             )
 
@@ -472,6 +653,18 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
             // Restart ticker
             startTicker()
 
+            // Competição restaurada: religa o listener de ranking (sem repetir avisos antigos)
+            if (competitionStart) {
+                isCompetitionRace = true
+                startInactivityMonitor()
+                if (competitionTargetMeters <= 0) {
+                    competitionTargetMeters = com.elite.sch.app.data.competition.CompetitionSync.activeTargetMeters()
+                }
+                com.elite.sch.app.data.competition.CompetitionSync.activeMission()?.let {
+                    startCompetitionPlayersListener(it, competitionTargetMeters, baselineOnly = true)
+                }
+            }
+
             // Save updated state to DB
             saveActiveRunToDb()
         }
@@ -500,10 +693,18 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
         isPaused = false
         totalDistanceMeters = 0.0
         routePoints.clear()
+        elevationTracker.reset()
         gpsSession = GpsSession(SystemClock.elapsedRealtime())
         lastStepIndexAnnounced = -1
+        announcements.rebase(0.0, 0)
+        coachPaceSamples.clear()
+        coachPaceWarning = false
+        lastCoachPaceWarning = -45L
+        coachGpsLostAt = null
+        coachGpsWarned = false
+        coachGpsSeen = false
+        lastCoachCheer = 0L
         hasAnnouncedTenSecondsForStep = false
-        lastAnnouncedMilestoneIndex = (totalDistanceMeters / avisoDistanciaMetros.toDouble()).toInt()
 
         _runState.value = RunState(
             isRunning = true,
@@ -520,7 +721,11 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
             averagePaceSeconds = null,
             averagePaceFormatted = "--:--",
             hasGpsSignal = false,
+            ttsAvailable = isTtsInitialized,
+            ttsWarning = _runState.value.ttsWarning,
             voiceEnabled = voiceEnabled,
+            coachEnabled = !competitionStart && getSharedPreferences("coach_settings", MODE_PRIVATE).getBoolean("enabled", false),
+                isCompetition = competitionStart,
             vibrationEnabled = vibrationEnabled,
             avisoDistanciaAtivo = avisoDistanciaAtivo,
             avisoDistanciaMetros = avisoDistanciaMetros,
@@ -566,18 +771,17 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
             startRealtime = SystemClock.elapsedRealtime()
             gpsSession = GpsSession(startRealtime, warmupMillis = if (competitionStart) 0L else GpsSession.WARMUP_MILLIS)
             if (effectiveUseGps) startLocationUpdates()
-            _runState.value = _runState.value.copy(startCountdown = null)
+            _runState.value = _runState.value.copy(startCountdown = null, sessionStartMillis = System.currentTimeMillis())
             saveActiveRunToDb()
             startTicker()
             
                         // Inicia monitor de inatividade GPS para competições
                         if (competitionStart) {
                             isCompetitionRace = true
-                            lastGpsMovementTime = SystemClock.elapsedRealtime()
                             startInactivityMonitor()
                             
                                                     // Inicia listener de jogadores para TTS de ranking
-                                                    val missionId = com.elite.sch.app.data.competition.CompetitionSync.activeMission()
+                                                    val missionId = competitionMissionId ?: com.elite.sch.app.data.competition.CompetitionSync.activeMission()
                                                     if (missionId != null) {
                                                         startCompetitionPlayersListener(missionId, competitionTargetMeters)
                                                     }
@@ -590,7 +794,7 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                 StepType.RUN -> getString(R.string.voice_start_run)
                 else -> getString(R.string.voice_start_walk)
             }
-            speakAndVibrate(initialCue, vibrate = true, isRun = firstStep.type == StepType.RUN)
+            if (competitionStart || !_runState.value.coachEnabled || getSharedPreferences("coach_settings", MODE_PRIVATE).getBoolean("steps", true)) speakAndVibrate(initialCue, vibrate = true, isRun = firstStep.type == StepType.RUN)
             lastStepIndexAnnounced = 0
         } else {
             val startCue = if (competitionStart) getString(R.string.voice_online_race_start)
@@ -603,6 +807,7 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun pauseRun() {
+        if (competitionStart) return // O tempo oficial da competição não pausa.
         if (!isPaused && _runState.value.isRunning) {
             isPaused = true
             pauseStartRealtime = SystemClock.elapsedRealtime()
@@ -628,53 +833,99 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
             saveActiveRunToDb()
             
                 // Reinicia monitor de inatividade se for competição
-                if (isCompetitionRace) {
-                    lastGpsMovementTime = SystemClock.elapsedRealtime()
+                if (competitionStart) {
+                    isCompetitionRace = true
                     startInactivityMonitor()
                 }
         }
     }
 
     private fun stopRun() {
+        HeartRateSensor.disconnect(applicationContext, forget = false)
         val wasCompetitionRace = competitionStart
+        val confirmedCompetitionFinish = wasCompetitionRace &&
+            com.elite.sch.app.data.competition.CompetitionSync.hasConfirmedFinish()
         countdownJob?.cancel()
         tickerJob?.cancel()
         stopInactivityMonitor()
         stopLocationUpdates()
         releaseAudioFocus()
+        // Chegada confirmada: garante o áudio de chegada (1º => primeiro_colocado, demais => fim_prova)
+        // mesmo que o snapshot do Firestore ainda não tenha chegado antes de o serviço parar.
+        if (confirmedCompetitionFinish) announceMyArrival()
+        playersListenerJob?.cancel()
+        playersListenerJob = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         _runState.value = _runState.value.copy(
             isRunning = false,
             isPaused = false,
             isFinished = true,
+            sessionEndMillis = System.currentTimeMillis(),
             gpsDiagnostics = gpsSession.diagnostics(SystemClock.elapsedRealtime())
         )
         val modality = currentModality
-        serviceScope.launch(Dispatchers.IO) {
+        val stoppedWorkoutId = workoutId
+        serviceScope.launch(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
             DatabaseProvider.getDatabase(modality, applicationContext)
                 .activeRunDao()
-                .clearActiveRun()
+                .clearActiveRun(stoppedWorkoutId)
         }
         competitionStart = false
-        if (wasCompetitionRace && !com.elite.sch.app.data.competition.CompetitionSync.hasConfirmedFinish()) {
+        if (wasCompetitionRace && !com.elite.sch.app.data.competition.CompetitionSync.hasConfirmedFinish() && !com.elite.sch.app.data.competition.CompetitionSync.hasRejectedFinish()) {
             com.elite.sch.app.data.competition.CompetitionSync.markAbandonPending()
             serviceScope.launch {
                 com.elite.sch.app.data.competition.CompetitionSync.abandonActiveMission()
             }
         }
-        stopSelf()
+        if (confirmedCompetitionFinish && commandPlayer != null) {
+            // Espera o áudio de chegada terminar; o onDestroy cortaria o som no meio.
+            pendingStopAfterAudio = true
+            serviceScope.launch {
+                delay(10_000L)
+                finishPendingStop()
+            }
+        } else {
+            stopSelf()
+        }
+    }
+
+    private fun finishPendingStop() {
+        if (pendingStopAfterAudio) {
+            pendingStopAfterAudio = false
+            stopSelf()
+        }
     }
 
         private fun startInactivityMonitor() {
+            competitionInactivity.reset()
             inactivityMonitorJob?.cancel()
+            competitionWakeLock?.let { if (it.isHeld) it.release() }
+            run {
+                competitionWakeLock = (getSystemService(POWER_SERVICE) as android.os.PowerManager)
+                    .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "Elite:Competition")
+                    .apply { acquire(3 * 60 * 60_000L) }
+            }
+            competitionClockJob?.cancel()
+            competitionClockJob = serviceScope.launch {
+                while (isActive && competitionStart) {
+                    try {
+                        if (com.elite.sch.app.data.competition.CompetitionSync.belongsTo(com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid)) {
+                            com.elite.sch.app.data.competition.ServerTimeSync.now()
+                        }
+                    } catch (timeout: kotlinx.coroutines.TimeoutCancellationException) {
+                        Log.w("RunTrackingService", "Tempo esgotado ao sincronizar relógio; será repetido", timeout)
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                    catch (error: Exception) { Log.w("RunTrackingService", "Relógio da competição indisponível", error) }
+                    delay(30_000L)
+                }
+            }
             inactivityMonitorJob = serviceScope.launch {
                 while (isActive && isCompetitionRace && _runState.value.isRunning) {
                     delay(30_000L) // Verifica a cada 30 segundos
                     if (!isPaused) {
                         val now = SystemClock.elapsedRealtime()
-                        val inactiveTime = now - lastGpsMovementTime
-                        if (inactiveTime >= INACTIVITY_TIMEOUT_MS) {
-                            // 10 minutos sem movimento GPS - abandona a competição automaticamente
+                        if (competitionInactivity.shouldWithdraw(now)) {
+                            // Só encerra com 15 minutos de imobilidade confirmada por GPS recente.
                             handleCompetitionInactivity()
                             break
                         }
@@ -684,31 +935,17 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
         }
 
         private fun stopInactivityMonitor() {
+            competitionClockJob?.cancel()
+            competitionWakeLock?.let { if (it.isHeld) it.release() }
+            competitionWakeLock = null
             inactivityMonitorJob?.cancel()
             inactivityMonitorJob = null
             isCompetitionRace = false
         }
 
         private fun handleCompetitionInactivity() {
-            // Para o tracking GPS
-            stopLocationUpdates()
-            stopInactivityMonitor()
-        
-            // Notifica o usuário via TTS
-            speakAndVibrate("Você foi removido da competição por inatividade. Sem sinal de GPS por 10 minutos.", vibrate = true, isRun = false)
-        
-            // Para a corrida
-            _runState.value = _runState.value.copy(isRunning = false, isFinished = true)
-        
-            // Keep a retry marker if Firestore is temporarily unreachable.
-            com.elite.sch.app.data.competition.CompetitionSync.markAbandonPending()
-            serviceScope.launch {
-                com.elite.sch.app.data.competition.CompetitionSync.abandonActiveMission()
-            }
-        
-            // Para o serviço
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            speakAndVibrate("Prova encerrada após 15 minutos parado, confirmados pelo GPS.", vibrate = true, isRun = false)
+            stopRun()
         }
 
     private fun startTicker() {
@@ -716,6 +953,7 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
         tickerJob = serviceScope.launch {
             while (isActive && _runState.value.isRunning) {
                 delay(1000L)
+                _runState.value = _runState.value.copy(hasGpsSignal = gpsSignal.hasSignal(SystemClock.elapsedRealtime()))
                 if (!isPaused) {
                     val currentElapsedMillis = SystemClock.elapsedRealtime() - startRealtime - totalPausedMillis
                     val elapsedSeconds = currentElapsedMillis / 1000L
@@ -730,16 +968,60 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                     val paceFormatted = PaceCalculator.formatPace(pace)
 
                     // Lógica de marcos de distância configurável (avisoDistanciaMetros)
-                    if (!isFreeRun && avisoDistanciaAtivo && avisoDistanciaMetros > 0) {
-                        val (crossedIndices, newIndex) = KmMilestoneTracker.checkAndAdvanceInterval(
-                            lastAnnouncedMilestoneIndex,
-                            totalDistanceMeters,
-                            avisoDistanciaMetros
-                        )
-                        if (crossedIndices.isNotEmpty()) {
-                            lastAnnouncedMilestoneIndex = newIndex
-                            val lastCrossedIndex = crossedIndices.last()
-                            val milestoneDistanceMeters = lastCrossedIndex * avisoDistanciaMetros
+                    val coachPreferences = getSharedPreferences("coach_settings", MODE_PRIVATE)
+                    val useCoach = _runState.value.coachEnabled
+                    val interval = if (useCoach) coachPreferences.getInt("interval", 1000) else avisoDistanciaMetros
+                    val announceDistance = if (useCoach) coachPreferences.getBoolean("distance", true) else avisoDistanciaAtivo
+                    if (!competitionStart && useCoach && _runState.value.voiceEnabled) {
+                        if (!isFreeRun && coachPreferences.getBoolean("progress", true)) {
+                            com.elite.sch.app.tracker.coachProgressCue(_runState.value.elapsedSeconds, elapsedSeconds,
+                                steps.sumOf { it.durationSeconds.toLong() })?.let { speakAndVibrate(it, vibrate = false) }
+                        }
+                        if (isGpsRequested && coachPreferences.getBoolean("gps", true)) {
+                            if (_runState.value.hasGpsSignal) {
+                                coachGpsSeen = true
+                                coachGpsLostAt = null
+                                if (coachGpsWarned && !isTtsSpeaking) {
+                                    speakAndVibrate(CoachPhrases.gpsRecovered, vibrate = false)
+                                    coachGpsWarned = false
+                                }
+                            } else if (coachGpsSeen) {
+                                if (coachGpsLostAt == null) coachGpsLostAt = elapsedSeconds
+                                if (!coachGpsWarned && elapsedSeconds - (coachGpsLostAt ?: elapsedSeconds) >= 10 && !isTtsSpeaking) {
+                                    speakAndVibrate(CoachPhrases.gpsWeak, vibrate = false)
+                                    coachGpsWarned = true
+                                }
+                            }
+                        }
+                        if (isFreeRun && coachPreferences.getBoolean("pace", false) && _runState.value.hasGpsSignal) {
+                            coachPaceSamples.addLast(elapsedSeconds to totalDistanceMeters)
+                            while (coachPaceSamples.size > 1 && elapsedSeconds - coachPaceSamples.first.first > 30) coachPaceSamples.removeFirst()
+                            val first = coachPaceSamples.first
+                            val delta = totalDistanceMeters - first.second
+                            val seconds = elapsedSeconds - first.first
+                            if (totalDistanceMeters >= 200 && seconds >= 20 && delta > 1) {
+                                val paceWindow = seconds * 1000.0 / delta
+                                val target = coachPreferences.getInt("targetPace", 340).coerceIn(180, 900)
+                                if (kotlin.math.abs(paceWindow - target) <= 10) coachPaceWarning = false
+                                if (!coachPaceWarning && kotlin.math.abs(paceWindow - target) > 15 && elapsedSeconds - lastCoachPaceWarning >= 45 && !isTtsSpeaking) {
+                                    speakAndVibrate(if (paceWindow < target) CoachPhrases.slower else CoachPhrases.faster, vibrate = false)
+                                    coachPaceWarning = true
+                                    lastCoachPaceWarning = elapsedSeconds
+                                }
+                            }
+                        } else coachPaceSamples.clear()
+                        if (coachPreferences.getBoolean("cheer", false) && elapsedSeconds - lastCoachCheer >= 180 && !isTtsSpeaking) {
+                            speakAndVibrate(CoachPhrases.encouragement, vibrate = false)
+                            lastCoachCheer = elapsedSeconds
+                        }
+                    }
+                    val announcement = announcements.update(totalDistanceMeters, elapsedSeconds,
+                        com.elite.sch.app.tracker.RunAnnouncementTracker.Settings(useCoach, announceDistance, interval, competitionStart))
+                    when (announcement) {
+                        is com.elite.sch.app.tracker.RunAnnouncementTracker.Cue.Time ->
+                            speakAndVibrate(CoachPhrases.time(announcement.minutes, formatDistanceForTts(totalDistanceMeters)), vibrate = false)
+                        is com.elite.sch.app.tracker.RunAnnouncementTracker.Cue.Distance -> {
+                            val milestoneDistanceMeters = announcement.meters
 
                             val minutes = (elapsedSeconds / 60).toInt()
                             val seconds = (elapsedSeconds % 60).toInt()
@@ -747,9 +1029,15 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                             val paceSec = (pace?.rem(60) ?: 0.0).toInt()
 
                             val distanceText = formatMilestoneDistance(milestoneDistanceMeters)
-                            val message = getString(R.string.milestone_announcement, distanceText, minutes, seconds, paceMin, paceSec)
+                            val reading = HeartRateSensor.state.value
+                            val heartText = if (useCoach && reading.bpm != null && SystemClock.elapsedRealtime() - reading.measuredAt < 15000) CoachPhrases.heartRate(reading.bpm) else ""
+                            val message = if (!useCoach && isFreeRun && milestoneDistanceMeters % 1000 == 0) {
+                                if (milestoneDistanceMeters == 1000) getString(R.string.voice_km_milestone_singular, minutes, seconds, paceMin, paceSec)
+                                else getString(R.string.voice_km_milestone_plural, milestoneDistanceMeters / 1000, minutes, seconds, paceMin, paceSec)
+                            } else CoachPhrases.distance(this@RunTrackingService, distanceText, minutes, seconds, paceMin, paceSec) + heartText
                             speakAndVibrate(message, vibrate = true)
                         }
+                        null -> Unit
                     }
 
                     // Transições e avisos sonoros
@@ -762,32 +1050,14 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                                 else -> getString(R.string.voice_step_walk)
                             }
                             val isRun = schedule.currentStep?.type == StepType.RUN
-                            speakAndVibrate(cueText, vibrate = true, isRun = isRun)
+                            if (!useCoach || coachPreferences.getBoolean("steps", true) || competitionStart) speakAndVibrate(cueText, vibrate = true, isRun = isRun)
                         } else if (schedule.pendingVoiceCue == VoiceCue.TenSecondsRemaining && !hasAnnouncedTenSecondsForStep) {
                             hasAnnouncedTenSecondsForStep = true
-                            speakAndVibrate(getString(R.string.voice_ten_seconds_remaining), vibrate = false)
+                            if (!useCoach || coachPreferences.getBoolean("steps", true) || competitionStart) speakAndVibrate(getString(R.string.voice_ten_seconds_remaining), vibrate = false)
                         }
 
                         if (schedule.isFinished && !_runState.value.isFinished) {
                             speakAndVibrate(getString(R.string.voice_workout_completed), vibrate = true, isRun = false)
-                        }
-                    } else {
-                        // Lógica de marcos de KM para corrida livre
-                        val (crossedKms, newLastKm) = KmMilestoneTracker.checkAndAdvance(lastAnnouncedKm, totalDistanceMeters)
-                        if (crossedKms.isNotEmpty()) {
-                            lastAnnouncedKm = newLastKm
-                            val lastKm = crossedKms.last()
-                            val minutes = (elapsedSeconds / 60).toInt()
-                            val seconds = (elapsedSeconds % 60).toInt()
-                            val paceMin = (pace?.div(60) ?: 0.0).toInt()
-                            val paceSec = (pace?.rem(60) ?: 0.0).toInt()
-
-                            val message = if (lastKm == 1) {
-                                getString(R.string.voice_km_milestone_singular, minutes, seconds, paceMin, paceSec)
-                            } else {
-                                getString(R.string.voice_km_milestone_plural, lastKm, minutes, seconds, paceMin, paceSec)
-                            }
-                            speakAndVibrate(message, vibrate = true)
                         }
                     }
 
@@ -808,6 +1078,11 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                         elapsedSeconds = elapsedSeconds
                     )
 
+                    // Competição: reavalia ranking/500 m com a MINHA distância local (último snapshot dos jogadores)
+                    if (competitionStart && lastCompetitionPlayers.isNotEmpty()) {
+                        processCompetitionRanking(lastCompetitionPlayers)
+                    }
+
                     // Grava estado ativo a cada 5 segundos
                     com.elite.sch.app.data.competition.CompetitionSync.tick(applicationContext, _runState.value)
                     if (elapsedSeconds % 5 == 0L) {
@@ -820,8 +1095,11 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
 
     @SuppressLint("MissingPermission")
     private fun startLocationUpdates() {
+        stopLocationUpdates()
+        gpsSignal.reset()
         val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2500L)
             .setMinUpdateIntervalMillis(2000L)
+            .setMaxUpdateDelayMillis(0L)
             .build()
 
         locationCallback = object : LocationCallback() {
@@ -835,13 +1113,21 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                         accuracy = loc.accuracy,
                         timeMillis = loc.time,
                         elapsedRealtimeMillis = loc.elapsedRealtimeNanos / 1_000_000L,
-                        isMock = androidx.core.location.LocationCompat.isMock(loc)
+                        isMock = androidx.core.location.LocationCompat.isMock(loc),
+                        altitude = gpsAltitudeOf(loc)
                     )
                 }
                 if (fixes.isEmpty()) return
+                val receivedAt = SystemClock.elapsedRealtime()
+                fixes.forEach { gpsSignal.record(it, receivedAt) }
                 val results = gpsSession.processBatch(fixes)
+                if (isCompetitionRace) {
+                    fixes.sortedBy { it.elapsedRealtimeMillis }.zip(results).forEach { (fix, processed) ->
+                        competitionInactivity.record(fix.elapsedRealtimeMillis, processed.accepted,
+                            processed.accepted || processed.reason == com.elite.sch.app.tracker.RejectReason.DISPLACEMENT)
+                    }
+                }
                 var lastMapPoint: MapPoint? = null
-                    var hadMovement = false
                 results.forEach { r ->
                     r.point?.let { geoPoint ->
                         savePointToDb(geoPoint)
@@ -849,27 +1135,26 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                             latitude = geoPoint.latitude,
                             longitude = geoPoint.longitude,
                             accuracy = geoPoint.accuracy,
-                            timestampMillis = geoPoint.timestampMillis
+                            timestampMillis = geoPoint.timestampMillis,
+                            altitude = geoPoint.altitude
                         )
+                        elevationTracker.add(geoPoint.altitude)
                         lastMapPoint = mapPoint
                         routePoints.add(mapPoint)
-                            hadMovement = true
                     }
                 }
                 totalDistanceMeters = gpsSession.totalDistanceMeters
                 val last = result.lastLocation
                 
-                    // Atualiza timestamp do último movimento GPS válido (para monitor de inatividade em competição)
-                    if (hadMovement && isCompetitionRace) {
-                        lastGpsMovementTime = SystemClock.elapsedRealtime()
-                    }
                 
                 _runState.value = _runState.value.copy(
-                    hasGpsSignal = results.any { it.accepted },
+                    hasGpsSignal = gpsSignal.hasSignal(receivedAt),
                     gpsAccuracy = last?.accuracy ?: _runState.value.gpsAccuracy,
                     totalDistanceMeters = totalDistanceMeters,
                     gpsDiagnostics = gpsSession.diagnostics(),
                     currentMapPoint = lastMapPoint ?: _runState.value.currentMapPoint,
+                    altitudeMeters = elevationTracker.currentAltitudeMeters,
+                    elevationGainMeters = elevationTracker.gainMeters,
                     routePoints = routePoints.toList()
                 )
             }
@@ -880,10 +1165,27 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                 locationRequest,
                 locationCallback!!,
                 Looper.getMainLooper()
-            )
+            ).addOnFailureListener { error ->
+                Log.w("RunTrackingService", "Falha ao iniciar atualizações de localização", error)
+                gpsSignal.reset()
+                _runState.value = _runState.value.copy(hasGpsSignal = false)
+            }
         } catch (_: SecurityException) {
             _runState.value = _runState.value.copy(hasGpsSignal = false)
         }
+    }
+
+    /**
+     * Altitude do GPS do aparelho. Devolve null quando o aparelho não informa altitude ou quando a precisão
+     * vertical reportada (Android 8+) é pior que [MAX_VERTICAL_ACCURACY_METERS] — melhor sem dado que com dado ruim.
+     */
+    private fun gpsAltitudeOf(loc: android.location.Location): Double? {
+        if (!loc.hasAltitude()) return null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            loc.hasVerticalAccuracy() && (!loc.verticalAccuracyMeters.isFinite() ||
+                loc.verticalAccuracyMeters < 0f || loc.verticalAccuracyMeters > MAX_VERTICAL_ACCURACY_METERS)
+        ) return null
+        return loc.altitude.takeIf { ElevationTracker.isValid(it) }
     }
 
     private fun stopLocationUpdates() {
@@ -903,7 +1205,8 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                     latitude = point.latitude,
                     longitude = point.longitude,
                     accuracy = point.accuracy,
-                    timestampMillis = point.timestampMillis
+                    timestampMillis = point.timestampMillis,
+                    altitude = point.altitude
                 )
             )
         }
@@ -915,7 +1218,8 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
             db.activeRunDao().saveActiveRun(
                 ActiveRunEntity(
                     workoutId = workoutId,
-                    startTimeMillis = System.currentTimeMillis() - (_runState.value.elapsedSeconds * 1000L),
+                    startTimeMillis = System.currentTimeMillis() - _runState.value.elapsedSeconds * 1000L,
+                    sessionStartMillis = _runState.value.sessionStartMillis.takeIf { it > 0 },
                     elapsedRealtimeBase = startRealtime,
                     pausedElapsedMillis = totalPausedMillis,
                     isPaused = isPaused,
@@ -930,46 +1234,23 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
 
     private fun setupUtteranceProgressListener() {
         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) {
-                // New utterance started - mark that we have an active utterance
-                isTtsSpeaking = true
-            }
-
-            override fun onDone(utteranceId: String?) {
-                // Only release focus if no new utterance has been queued since this one started
-                if (!isTtsSpeaking) {
-                    releaseAudioFocus()
-                }
-                isTtsSpeaking = false
-            }
-
-            override fun onStop(utteranceId: String?, interrupted: Boolean) {
-                // Only release focus if no new utterance has been queued since this one started
-                if (!isTtsSpeaking) {
-                    releaseAudioFocus()
-                }
-                isTtsSpeaking = false
-            }
-
-            @Deprecated("Deprecated in Java", ReplaceWith("releaseAudioFocus()"))
-            override fun onError(utteranceId: String?) {
-                if (!isTtsSpeaking) {
-                    releaseAudioFocus()
-                }
-                isTtsSpeaking = false
-            }
-
-            override fun onError(utteranceId: String?, errorCode: Int) {
-                if (!isTtsSpeaking) {
-                    releaseAudioFocus()
-                }
-                isTtsSpeaking = false
-            }
+            override fun onStart(id: String?) { if (id == activeUtteranceId) isTtsSpeaking = true }
+            override fun onDone(id: String?) = finishSpeech(id)
+            override fun onStop(id: String?, interrupted: Boolean) = finishSpeech(id)
+            @Deprecated("Deprecated in Java")
+            override fun onError(id: String?) = finishSpeech(id)
+            override fun onError(id: String?, errorCode: Int) = finishSpeech(id)
         })
     }
 
-    /** Tracks whether TTS is currently speaking an utterance. Set to true in onStart, false in onDone/onStop/onError. */
-    private var isTtsSpeaking = false
+    @Volatile private var isTtsSpeaking = false
+    @Volatile private var activeUtteranceId: String? = null
+    private fun finishSpeech(id: String?) {
+        if (id != activeUtteranceId) return
+        activeUtteranceId = null
+        isTtsSpeaking = false
+        releaseAudioFocus()
+    }
 
     private fun releaseAudioFocus() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -983,25 +1264,28 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun speakAndVibrate(text: String, vibrate: Boolean, isRun: Boolean = false) {
+    private fun speakAndVibrate(text: String, vibrate: Boolean, isRun: Boolean = false): Boolean {
+        var spoken = false
         if (_runState.value.voiceEnabled) {
             val audioResource = voiceCommandResource(text)
             if (audioResource != null) {
                 playVoiceCommand(audioResource)
+                spoken = true
             } else if (isTtsInitialized) {
-                requestAudioFocusAndSpeak(text)
+                spoken = requestAudioFocusAndSpeak(text)
             }
         }
         if (vibrate && _runState.value.vibrationEnabled) {
             vibrateDevice(isRun)
         }
+        return spoken
     }
 
     private fun voiceCommandResource(text: String): Int? = when (text) {
         getString(R.string.voice_free_run_start) -> R.raw.voice_corrida_livre
         getString(R.string.voice_online_race_start) -> R.raw.voice_prova_online
-            getString(R.string.voice_race_finish) -> R.raw.fim_prova
-            getString(R.string.voice_you_are_first) -> R.raw.primeiro_colocado
+        getString(R.string.voice_race_finish) -> R.raw.fim_prova
+        getString(R.string.voice_you_are_first) -> R.raw.primeiro_colocado
         getString(R.string.voice_step_run) -> R.raw.voice_agora_corra
         getString(R.string.voice_step_walk) -> R.raw.voice_agora_ande
         getString(R.string.voice_start_run) -> R.raw.voice_agora_corra      // Início treino estruturado: "Agora, corra"
@@ -1024,7 +1308,7 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
             }
         }
 
-        /** Número ordinal em português: 1 -> "primeiro", 2 -> "segundo", etc. */
+        /** Número ordinal masculino em português (sem o símbolo º, para o TTS ler direito). */
         private fun ordinalPtBr(n: Int): String = when (n) {
             1 -> "primeiro"
             2 -> "segundo"
@@ -1049,14 +1333,25 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
             else -> "${n}º"
         }
 
+        /** Distância (m) que EU já percorri na prova, medida localmente (não depende da latência do Firestore). */
+        private fun myLocalRaceMeters(): Int =
+            com.elite.sch.app.data.competition.CompetitionSync.raceState(_runState.value)
+                .totalDistanceMeters.coerceAtLeast(0.0).roundToInt()
+
+        private fun finishTimeMillis(p: OnlineMissionResult): Long =
+            p.finishedAt?.toDate()?.time ?: Long.MAX_VALUE
+
         /** Inicia listener de jogadores para TTS de ranking em competição */
-        private fun startCompetitionPlayersListener(missionId: String, targetMeters: Int) {
+        private fun startCompetitionPlayersListener(missionId: String, targetMeters: Int, baselineOnly: Boolean = false) {
             competitionMissionId = missionId
-            competitionTargetMeters = targetMeters
+            if (targetMeters > 0) competitionTargetMeters = targetMeters
             lastAnnounced500mIndex = 0
             lastAnnouncedFinisherRank = 0
             myFinishedAnnounced = false
             myFinalRank = 0
+            lastCompetitionPlayers = emptyList()
+            // Ao restaurar uma corrida em andamento, o 1º snapshot só serve de linha de base (não repete avisos antigos).
+            baselineNextSnapshot = baselineOnly
 
             playersListenerJob?.cancel()
             playersListenerJob = serviceScope.launch {
@@ -1072,102 +1367,117 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
             }
         }
 
-        /** Processa ranking e anuncia marcos de 500m e finalizações */
+        /**
+         * Processa ranking: finalizações alheias (cascata), marcos de 500 m e minha chegada.
+         * Chamado a cada snapshot do Firestore E a cada segundo pelo ticker (com o último snapshot),
+         * para que o marco de 500 m use a MINHA distância local, sem esperar o Firestore.
+         */
         private fun processCompetitionRanking(players: List<OnlineMissionResult>) {
+            lastCompetitionPlayers = players
             val myUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: return
-            val myPlayer = players.firstOrNull { it.uid == myUid } ?: return
-
-            // Se eu já terminei e já anunciei, não faço mais nada
+            val me = players.firstOrNull { it.uid == myUid } ?: return
             if (myFinishedAnnounced) return
 
-            // Meu progresso atual
-            val myProgressKm = myPlayer.progressKm
-            val myProgressMeters = (myProgressKm * 1000).roundToInt()
-            val myFinished = myPlayer.finishedAt != null
+            // 3. Minha chegada (tem prioridade sobre qualquer outro aviso)
+            if (me.finishedAt != null) {
+                announceMyArrival()
+                return
+            }
+            if (!_runState.value.voiceEnabled || !isTtsInitialized || commandPlayer?.isPlaying == true) return
 
-            // Filtrar apenas corredores ativos (não terminaram, não desistiram)
-            val activeRunners = players.filter { it.finishedAt == null && it.withdrawnAt == null }
-                .sortedByDescending { it.progressKm }
+            // Quem já terminou (sem mim), em ordem de chegada => posição = índice + 1
+            val finishers = players
+                .filter { it.finishedAt != null && it.withdrawnAt == null && it.uid != myUid }
+                .sortedWith(compareBy<OnlineMissionResult>({ finishTimeMillis(it) }, { it.uid }))
 
-            // Meu rank atual entre ativos
-            val myRank = activeRunners.indexOfFirst { it.uid == myUid } + 1
-            if (myRank <= 0) return
+            val myMeters = maxOf(myLocalRaceMeters(), (me.progressKm * 1000).roundToInt())
+            fun metersOf(p: OnlineMissionResult): Int =
+                if (p.uid == myUid) myMeters else (p.progressKm * 1000).roundToInt()
 
-            // Líder atual (1º colocado ainda correndo)
-            val currentLeader = activeRunners.firstOrNull()
-            val leaderProgressKm = currentLeader?.progressKm ?: 0.0
-            val leaderProgressMeters = (leaderProgressKm * 1000).roundToInt()
+            // Quem ainda corre, do mais à frente ao mais atrás
+            val active = players
+                .filter { it.startedAt != null && it.finishedAt == null && it.withdrawnAt == null }
+                .sortedWith(compareByDescending<OnlineMissionResult> { metersOf(it) }.thenBy { it.uid })
+            val myPos = active.indexOfFirst { it.uid == myUid }
+            if (myPos < 0) return
+            // Colocação GERAL: quem já chegou + minha posição entre os que ainda correm
+            val myRank = finishers.size + myPos + 1
+            val leader = active.first()
 
-            // Distância do líder para mim (se eu não for o líder)
-            val distanceToLeader = if (myRank == 1) 0 else (leaderProgressMeters - myProgressMeters).coerceAtLeast(0)
-
-            // 1. Marcos de 500m
-            val current500mIndex = (myProgressMeters / 500).toInt()
-            if (current500mIndex > lastAnnounced500mIndex && current500mIndex > 0) {
-                lastAnnounced500mIndex = current500mIndex
-                val distanceText = formatDistanceForTts(current500mIndex * 500.0)
-                val rankText = if (myRank == 1) "primeiro colocado" else "${ordinalPtBr(myRank)} lugar"
-                val leaderText = if (myRank == 1) "" else " O ${ordinalPtBr(1)} colocado está a ${formatDistanceForTts(distanceToLeader.toDouble())} de você."
-                speakAndVibrate("$distanceText. Você está em $rankText.$leaderText", vibrate = true)
+            if (baselineNextSnapshot) {
+                baselineNextSnapshot = false
+                lastAnnouncedFinisherRank = finishers.size
+                lastAnnounced500mIndex = myMeters / 500
+                return
             }
 
-            // 2. Finalizações dos líderes (cascata)
-            // Encontrar o próximo finalizador que ainda não foi anunciado
-            val finishedRunners = players.filter { it.finishedAt != null }
-                .sortedBy { it.finishedAt?.toDate()?.time ?: Long.MAX_VALUE }
-
-            for (finished in finishedRunners) {
-                // Rank do finalizador no momento da finalização (aproximado pelo progresso final)
-                val finisherRank = players.filter { it.progressKm > finished.progressKm && it.finishedAt == null }.size + 1
-                val nextRank = finisherRank + 1
-
-                if (finisherRank > lastAnnouncedFinisherRank) {
-                    lastAnnouncedFinisherRank = finisherRank
-
-                    // Próximo líder (quem está em nextRank entre os ativos)
-                    val nextLeader = activeRunners.getOrNull(nextRank - 1)
-                    val nextLeaderProgressMeters = ((nextLeader?.progressKm ?: 0.0) * 1000).roundToInt()
-                    val distanceToNextLeader = if (myRank <= finisherRank) 0 else (nextLeaderProgressMeters - myProgressMeters).coerceAtLeast(0)
-
-                    // Meu rank ATUAL (pode ter subido)
-                    val currentMyRank = activeRunners.indexOfFirst { it.uid == myUid } + 1
-                    val myRankText = if (currentMyRank == 1) "primeiro" else ordinalPtBr(currentMyRank)
-
-                    if (activeRunners.size == 1) {
-                        // Só restou eu
-                        speakAndVibrate("O ${ordinalPtBr(finisherRank)}º colocado finalizou a prova. Resta apenas você. Chegue no final!", vibrate = true)
-                    } else if (currentMyRank == activeRunners.size && activeRunners.size <= 2) {
-                        // Eu + no máximo 1 ativo: sou o último corredor restante
-                        speakAndVibrate("O ${ordinalPtBr(finisherRank)}º colocado finalizou a prova. Você agora é o ${myRankText} e é o último. Só resta chegar no final.", vibrate = true)
-                    } else {
-                        // Caso geral
-                        val nextLeaderText = if (nextLeader != null) {
-                            " O ${ordinalPtBr(nextRank)}º colocado está a ${formatDistanceForTts(distanceToNextLeader.toDouble())} de você."
-                        } else ""
-                        speakAndVibrate("O ${ordinalPtBr(finisherRank)}º colocado finalizou a prova.$nextLeaderText Você está em ${myRankText}º lugar.", vibrate = true)
+            // 2. Finalização de outro corredor: "O Xº finalizou… você em Zº"
+            if (finishers.size > lastAnnouncedFinisherRank) {
+                val finishedText = "O ${ordinalPtBr(finishers.size)} colocado finalizou a prova."
+                val message = when {
+                    active.size <= 1 ->
+                        "$finishedText Resta apenas você. Chegue ao final!"
+                    active.size == 2 -> {
+                        val other = active.first { it.uid != myUid }
+                        val otherRank = finishers.size + active.indexOf(other) + 1
+                        val gap = metersOf(other) - myMeters
+                        val where = if (gap >= 0) "à sua frente" else "atrás de você"
+                        "$finishedText Restam apenas você e o ${ordinalPtBr(otherRank)} colocado, " +
+                            "a ${formatDistanceForTts(kotlin.math.abs(gap).toDouble())} $where."
+                    }
+                    else -> {
+                        // "Próximo a chegar" = primeiro entre quem ainda corre (colocação finishers+1)
+                        if (myPos == 0) {
+                            "$finishedText Você é o próximo a chegar, em ${ordinalPtBr(myRank)} lugar."
+                        } else {
+                            val gap = (metersOf(leader) - myMeters).coerceAtLeast(0)
+                            "$finishedText O próximo a chegar é o ${ordinalPtBr(finishers.size + 1)} colocado, " +
+                                "a ${formatDistanceForTts(gap.toDouble())} de você. Você está em ${ordinalPtBr(myRank)} lugar."
+                        }
                     }
                 }
+                if (speakAndVibrate(message, vibrate = true)) lastAnnouncedFinisherRank = finishers.size
+                return
             }
 
-            // 3. Minha chegada
-            if (myFinished && !myFinishedAnnounced) {
-                myFinishedAnnounced = true
-                // Colocação final = quantos finalizaram antes de mim + 1
-                val myFinishTime = myPlayer.finishedAt?.toDate()?.time ?: Long.MAX_VALUE
-                myFinalRank = players.count { p ->
-                    p.finishedAt != null && (p.finishedAt?.toDate()?.time ?: Long.MAX_VALUE) < myFinishTime
-                } + 1
+            if (isTtsSpeaking) return
 
-                if (myFinalRank == 1) {
-                    // 1º lugar: apenas primeiro_colocado.wav
-                    speakAndVibrate(getString(R.string.voice_you_are_first), vibrate = true)
-                } else {
-                    // 2º em diante: apenas fim_prova.wav
-                    speakAndVibrate(getString(R.string.voice_race_finish), vibrate = true)
-                }
-                // Para o listener
-                playersListenerJob?.cancel()
+            // 1. Marcos de 500 m: ranking + distância do líder atual (não anuncia no ponto de chegada)
+            val current500mIndex = myMeters / 500
+            if (current500mIndex > lastAnnounced500mIndex) {
+                val target = competitionTargetMeters
+                if (target <= 0 || current500mIndex * 500 < target) {
+                    val message = com.elite.sch.app.tracker.RaceCommentary.milestone(
+                        myUid, myMeters, target, players, com.elite.sch.app.data.competition.ServerTimeSync.nowSync())
+                    if (message != null && speakAndVibrate(message, vibrate = true)) lastAnnounced500mIndex = current500mIndex
+                } else lastAnnounced500mIndex = current500mIndex
             }
+        }
+
+        /**
+         * Minha chegada: 1º lugar => SÓ primeiro_colocado.wav; 2º em diante => SÓ fim_prova.wav.
+         * Idempotente (pode ser chamada pelo listener e pelo stopRun).
+         */
+        private fun announceMyArrival() {
+            if (myFinishedAnnounced) return
+            myFinishedAnnounced = true
+            val myUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+            val me = lastCompetitionPlayers.firstOrNull { it.uid == myUid }
+            val others = lastCompetitionPlayers.filter {
+                it.uid != myUid && it.finishedAt != null && it.withdrawnAt == null
+            }
+            myFinalRank = if (me?.finishedAt != null) {
+                val myTime = finishTimeMillis(me)
+                others.count { finishTimeMillis(it) < myTime || (finishTimeMillis(it) == myTime && it.uid < me.uid) } + 1
+            } else {
+                others.size + 1
+            }
+            if (myFinalRank == 1) {
+                speakAndVibrate(getString(R.string.voice_you_are_first), vibrate = true)
+            } else {
+                speakAndVibrate(getString(R.string.voice_race_finish), vibrate = true)
+            }
+            playersListenerJob?.cancel()
         }
 
         /** Para o listener de competição */
@@ -1181,6 +1491,8 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
     private fun playVoiceCommand(audioResource: Int) {
         commandPlayer?.release()
         commandPlayer = null
+        activeUtteranceId = null
+        isTtsSpeaking = false
         tts?.stop()
         releaseAudioFocus()
 
@@ -1196,6 +1508,7 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
 
         val player = MediaPlayer.create(this, audioResource) ?: run {
             releaseAudioFocus()
+            finishPendingStop()
             return
         }
         commandPlayer = player
@@ -1204,11 +1517,13 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
             if (commandPlayer === finishedPlayer) commandPlayer = null
             finishedPlayer.release()
             releaseAudioFocus()
+            finishPendingStop()
         }
         player.setOnErrorListener { failedPlayer, _, _ ->
             if (commandPlayer === failedPlayer) commandPlayer = null
             failedPlayer.release()
             releaseAudioFocus()
+            finishPendingStop()
             true
         }
         try {
@@ -1217,11 +1532,17 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
             if (commandPlayer === player) commandPlayer = null
             player.release()
             releaseAudioFocus()
+            finishPendingStop()
         }
     }
 
-    private fun requestAudioFocusAndSpeak(text: String) {
-        val utteranceId = "RUN_TTS_${System.currentTimeMillis()}"
+    private fun requestAudioFocusAndSpeak(text: String): Boolean {
+        tts?.let { configureEliteCoachVoice(it, Locale.forLanguageTag("pt-BR")) }
+        val speed = if (!competitionStart && _runState.value.coachEnabled) getSharedPreferences("coach_settings", MODE_PRIVATE).getInt("speechRate", 1).coerceIn(0, 2) else 1
+        tts?.setSpeechRate(listOf(0.85f, 1f, 1.2f)[speed])
+        var accepted = false
+        val utteranceId = "RUN_TTS_${System.nanoTime()}"
+        activeUtteranceId = utteranceId
         // Mark that a new utterance is being queued - this prevents the previous utterance's
         // onStop/onDone from releasing audio focus prematurely.
         isTtsSpeaking = true
@@ -1237,8 +1558,9 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                 .build()
 
             currentAudioFocusRequest = focusRequest
-            audioManager?.requestAudioFocus(focusRequest)
-            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+            if (audioManager?.requestAudioFocus(focusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+                accepted = tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId) == TextToSpeech.SUCCESS
+            }
         } else {
             @Suppress("DEPRECATION")
             audioManager?.requestAudioFocus(
@@ -1250,8 +1572,10 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
             val params = HashMap<String, String>()
             params[TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID] = utteranceId
             @Suppress("DEPRECATION")
-            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, params)
+            accepted = tts?.speak(text, TextToSpeech.QUEUE_FLUSH, params) == TextToSpeech.SUCCESS
         }
+        if (!accepted) finishSpeech(utteranceId)
+        return accepted
     }
 
     private fun vibrateDevice(isRun: Boolean) {
@@ -1298,6 +1622,9 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
     private fun buildNotification(status: String, elapsedSeconds: Long, isPaused: Boolean): Notification {
         val intent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
+            (competitionMissionId ?: com.elite.sch.app.data.competition.CompetitionSync.activeMission())?.let {
+                putExtra(com.elite.sch.app.data.competition.LargadaAlarmScheduler.EXTRA_MISSION_ID, it)
+            }
         }
         val pendingIntent = PendingIntent.getActivity(
             this, 0, intent,
@@ -1328,7 +1655,7 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
 
         // Botão único: Pausar ou Retomar conforme estado
         val actionLabel = if (isPaused) getString(R.string.notification_action_resume) else getString(R.string.notification_action_pause)
-        builder.addAction(NotificationCompat.Action.Builder(
+        if (!competitionStart && competitionMissionId == null) builder.addAction(NotificationCompat.Action.Builder(
             android.R.drawable.ic_media_pause,
             actionLabel,
             togglePendingIntent
@@ -1360,9 +1687,11 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        HeartRateSensor.disconnect(applicationContext, forget = false)
+        armedRoomJob?.cancel()
         tickerJob?.cancel()
         countdownJob?.cancel()
-        inactivityMonitorJob?.cancel()
+        stopInactivityMonitor()
         serviceScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
         stopLocationUpdates()
         releaseAudioFocus()

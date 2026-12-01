@@ -70,6 +70,11 @@ class DeletePlanCrashReproTest {
         val plansBefore = db.planDao().getAll()
         assertEquals(1, plansBefore.size)
 
+        app.getSharedPreferences("coach_settings", android.content.Context.MODE_PRIVATE).edit().putString("voice", "sample").commit()
+        app.getSharedPreferences("health_settings", android.content.Context.MODE_PRIVATE).edit().putString("sensorAddress", "sample").putBoolean("synced-livre-1-123", true).commit()
+        app.getSharedPreferences("competition_sync", android.content.Context.MODE_PRIVATE).edit().putString("mission", "test").commit()
+        app.getSharedPreferences("competition_archived_sessions", android.content.Context.MODE_PRIVATE).edit().putString("user:mission", "{}").commit()
+
         // Now call clearAllDataForAllModalities
         var callbackSuccess: Boolean? = null
         manager.clearAllDataForAllModalities { success ->
@@ -81,5 +86,9 @@ class DeletePlanCrashReproTest {
         println("Plans after clear: $plansAfter")
         assertEquals(0, plansAfter.size)
         assertEquals(true, callbackSuccess)
+        assertTrue(app.getSharedPreferences("coach_settings", android.content.Context.MODE_PRIVATE).all.isEmpty())
+        assertTrue(app.getSharedPreferences("health_settings", android.content.Context.MODE_PRIVATE).all.isEmpty())
+        assertTrue(app.getSharedPreferences("competition_sync", android.content.Context.MODE_PRIVATE).all.isEmpty())
+        assertTrue(app.getSharedPreferences("competition_archived_sessions", android.content.Context.MODE_PRIVATE).all.isEmpty())
     }
 }

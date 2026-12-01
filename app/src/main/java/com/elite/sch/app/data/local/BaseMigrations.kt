@@ -127,9 +127,25 @@ object BaseMigrations {
         }
     }
 
+    /** v14: altitude do GPS em cada ponto da rota. Corridas antigas ficam com NULL (sem elevação). */
+    val MIGRATION_13_14 = object : Migration(13, 14) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE route_point ADD COLUMN altitude REAL DEFAULT NULL")
+        }
+    }
+
+    val MIGRATION_14_15 = object : Migration(14, 15) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE workout_log ADD COLUMN sessionStartMillis INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE workout_log ADD COLUMN sessionEndMillis INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE active_run ADD COLUMN sessionStartMillis INTEGER DEFAULT NULL")
+        }
+    }
+
     fun all(): Array<Migration> = arrayOf(
         MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
         MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
-            MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13
+            MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+            MIGRATION_13_14, MIGRATION_14_15
     )
 }

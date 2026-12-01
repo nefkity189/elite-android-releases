@@ -44,10 +44,19 @@ object RoomPresenceCoordinator {
                 startWallMs = startWall,
                 distanceMeters = mission.distance.meters,
                 distanceLabel = mission.distance.label,
-                timeLabel = mission.time
+                timeLabel = mission.time,
+                startsAtServerMs = startServerMs
             )
         )
         val saved = RoomPresencePrefs.load(app) ?: return
+        if (!com.elite.sch.app.service.RunTrackingService.runState.value.isRunning) {
+            try {
+                androidx.core.content.ContextCompat.startForegroundService(app,
+                    Intent(app, com.elite.sch.app.service.RunTrackingService::class.java).apply {
+                        action = com.elite.sch.app.service.RunTrackingService.ACTION_ARM_COMPETITION
+                    })
+            } catch (error: RuntimeException) { Log.e(TAG, "Autorize o GPS e abra a sala para preparar a largada", error) }
+        }
         LargadaAlarmScheduler.schedule(app, saved)
         ensureService(app)
     }
@@ -57,7 +66,9 @@ object RoomPresenceCoordinator {
         val app = context.applicationContext
         val room = RoomPresencePrefs.load(app) ?: return
         val wallNow = System.currentTimeMillis()
-        if (wallNow in (room.startWallMs - PRESENCE_SERVICE_LEAD_MS)..(room.startWallMs + PRESENCE_AFTER_START_MS)) {
+        val serverNow = ServerTimeSync.nowSync()
+        val untilStart = if (room.startsAtServerMs > 0 && serverNow > 0) room.startsAtServerMs-serverNow else room.startWallMs-wallNow
+        if (untilStart in -PRESENCE_AFTER_START_MS..PRESENCE_SERVICE_LEAD_MS) {
             RoomPresenceService.start(app)
         }
     }
@@ -65,6 +76,9 @@ object RoomPresenceCoordinator {
     /** Saiu da sala, largou, abandonou ou a sala expirou. */
     fun onRoomLeft(context: Context) {
         val app = context.applicationContext
+        if (!com.elite.sch.app.service.RunTrackingService.runState.value.isRunning) {
+            app.stopService(Intent(app, com.elite.sch.app.service.RunTrackingService::class.java))
+        }
         RoomPresenceService.stop(app)
         LargadaAlarmScheduler.cancel(app)
         RoomPresencePrefs.clear(app)
@@ -80,7 +94,7 @@ object RoomPresenceCoordinator {
                 onRoomLeft(app)
                 return
             }
-            if (System.currentTimeMillis() > room.startWallMs + PRESENCE_AFTER_START_MS) {
+            if (room.expired(ServerTimeSync.nowSync(), System.currentTimeMillis())) {
                 onRoomLeft(app)
                 return
             }

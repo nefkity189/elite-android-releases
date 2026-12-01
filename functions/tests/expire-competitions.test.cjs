@@ -1,0 +1,26 @@
+const assert = require('node:assert/strict');
+const {initializeApp, deleteApp} = require('firebase-admin/app');
+const {getFirestore, Timestamp} = require('firebase-admin/firestore');
+const {expirePlayer, sweepExpiredCompetitions, MAX_RACE_MS} = require('../expire-competitions');
+process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
+const app = initializeApp({projectId:'demo-elite-expiry'}), db = getFirestore(app);
+(async()=>{try {
+  const now = Date.now();
+  const reset = await fetch('http://127.0.0.1:8080/emulator/v1/projects/demo-elite-expiry/databases/(default)/documents',{method:'DELETE'});
+  assert.ok(reset.ok);
+  const old = db.doc('missions/old'), live = db.doc('missions/live');
+  await old.set({startsAt:Timestamp.fromMillis(now-MAX_RACE_MS-1)});
+  await live.set({startsAt:Timestamp.fromMillis(now-60_000)});
+  await old.collection('players').doc('idle').set({finishedAt:null,progressKm:1});
+  await old.collection('players').doc('winner').set({finishedAt:Timestamp.fromMillis(now-1000),eloDelta:30});
+  await live.collection('players').doc('offline').set({finishedAt:null,progressKm:2});
+  assert.equal(await expirePlayer(db,live,live.collection('players').doc('offline'),now),false);
+  const results=await Promise.all([expirePlayer(db,old,old.collection('players').doc('idle'),now),expirePlayer(db,old,old.collection('players').doc('idle'),now)]);
+  assert.equal(results.filter(Boolean).length,1);
+  assert.equal(await expirePlayer(db,old,old.collection('players').doc('winner'),now),false);
+  await sweepExpiredCompetitions(db,now);
+  assert.equal((await old.collection('players').doc('winner').get()).get('eloDelta'),30);
+  assert.equal((await old.collection('players').doc('idle').get()).get('withdrawalReason'),'race_expired');
+  assert.equal((await sweepExpiredCompetitions(db,now)).missions,0);
+  console.log('PASS active race preserved; duplicate expiry safe; winner and points preserved; cursor skips history');
+} finally {await deleteApp(app)}})().catch(e=>{console.error(e);process.exitCode=1});

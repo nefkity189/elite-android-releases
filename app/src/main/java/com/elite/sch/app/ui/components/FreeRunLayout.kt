@@ -65,5 +65,12 @@ fun FreeRunLayout(
             paceFormatted = runState.averagePaceFormatted,
             testTag = "stats_row"
         )
+
+        // Elevação ao vivo (altitude do GPS + ganho acumulado)
+        ElevationRow(
+            altitudeMeters = runState.altitudeMeters,
+            gainMeters = runState.elevationGainMeters,
+            testTag = "elevation_row"
+        )
     }
 }
