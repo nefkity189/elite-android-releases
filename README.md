@@ -8,6 +8,20 @@ This contains everything you need to run your app locally.
 
 View your app in AI Studio: https://ai.studio/apps/ed3aceb0-d495-4d10-81f0-b95d6b782591
 
+## 📦 Releases
+
+O APK do app está disponível nas [Releases do GitHub](https://github.com/nefkity189/elite-android-releases/releases).
+
+### Última Release
+- **v1.0.66** - [Baixar APK (65.73 MB)](https://github.com/nefkity189/elite-android-releases/releases/download/v1.0.66/app-release.apk)
+  - Build de produção com melhorias no pódio de ranking
+
+### Como publicar uma nova release
+
+Veja o guia completo em [PUBLISHING.md](./PUBLISHING.md)
+
+## Run Locally
+
 ## Run Locally
 
 **Prerequisites:**  [Android Studio](https://developer.android.com/studio)

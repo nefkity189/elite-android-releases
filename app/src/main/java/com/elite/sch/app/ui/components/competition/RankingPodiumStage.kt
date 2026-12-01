@@ -34,21 +34,21 @@ data class PodiumEntry(val name: String, val points: String, val initials: Strin
 /**
  * Pódio com a bandeira Elite ao fundo e molduras de ouro/prata/bronze. Sempre mostra as 3 posições
  * (vaga vazia fica apagada). Cada degrau tem altura própria e NUNCA é espremido pelo conteúdo:
- * a altura do palco é fixa (380dp) e maior que a coluna mais alta (~285dp).
+ * a altura do palco é fixa (260dp) e maior que a coluna mais alta (~195dp).
  */
 @Composable
 fun RankingPodiumStage(first: PodiumEntry?, second: PodiumEntry?, third: PodiumEntry?, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(20.dp)
-    Box(modifier.fillMaxWidth().height(380.dp).clip(shape).border(1.dp, Line, shape)) {
+    Box(modifier.fillMaxWidth().height(260.dp).clip(shape).border(1.dp, Line, shape)) {
         WavingFlagBackdrop(Modifier.fillMaxSize())
         Row(
             Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp, bottom = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.Bottom
         ) {
-            PodiumColumn(second, PodiumMetal.SILVER, "2", 100, 50, 900, Modifier.weight(1f))
-            PodiumColumn(first, PodiumMetal.GOLD, "1", 140, 62, 0, Modifier.weight(1f))
-            PodiumColumn(third, PodiumMetal.BRONZE, "3", 76, 46, 1800, Modifier.weight(1f))
+            PodiumColumn(second, PodiumMetal.SILVER, "2", 70, 35, 900, Modifier.weight(1f))
+            PodiumColumn(first, PodiumMetal.GOLD, "1", 100, 44, 0, Modifier.weight(1f))
+            PodiumColumn(third, PodiumMetal.BRONZE, "3", 55, 33, 1800, Modifier.weight(1f))
         }
     }
 }
@@ -100,6 +100,6 @@ private fun PodiumBlock(metal: PodiumMetal, rank: String, height: Int, delay: In
                 )
             }
         }
-        CompetitionText(rank, size = if (rank == "1") 54 else 44, display = true, bold = true, color = metal.hi, modifier = Modifier.offset(y = 6.dp))
+        CompetitionText(rank, size = if (rank == "1") 38 else 32, display = true, bold = true, color = metal.hi, modifier = Modifier.offset(y = 4.dp))
     }
 }
