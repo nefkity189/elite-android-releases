@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -25,6 +24,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import com.elite.sch.app.ui.theme.Line
 import com.elite.sch.app.ui.theme.TextMuted
@@ -80,15 +80,22 @@ private fun PodiumColumn(
 private fun PodiumBlock(metal: PodiumMetal, rank: String, height: Int, delay: Int, filled: Boolean) {
     val animate = rememberLeagueMotion()
     val shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
+    // Degrau 100% opaco (a bandeira não aparece através dele). Vaga vazia: mesmo degrau, só mais escuro.
+    val ink = Color(0xFF0A0B09)
+    val k = if (filled) 1f else .5f
+    val top = lerp(ink, metal.base, .85f * k)
+    val mid = lerp(ink, metal.lo, .95f * k)
+    val lipHi = lerp(ink, metal.hi, k)
+    val lipBase = lerp(ink, metal.base, k)
     Box(
-        Modifier.fillMaxWidth().height(height.dp).alpha(if (filled) 1f else .4f).clip(shape).background(
-            Brush.verticalGradient(0f to metal.base.copy(alpha = .67f), .5f to metal.lo.copy(alpha = .8f), 1f to Color(0xFF0A0B09))
+        Modifier.fillMaxWidth().height(height.dp).clip(shape).background(
+            Brush.verticalGradient(0f to top, .5f to mid, 1f to ink)
         ),
         contentAlignment = Alignment.Center
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val lip = 9.dp.toPx()
-            drawRect(Brush.verticalGradient(listOf(metal.hi, metal.base), startY = 0f, endY = lip), size = Size(size.width, lip))
+            drawRect(Brush.verticalGradient(listOf(lipHi, lipBase), startY = 0f, endY = lip), size = Size(size.width, lip))
             if (animate && filled) {
                 val t = LeagueClock.timeMs.value
                 val p = (((t - delay) % 3600L) + 3600L) % 3600L / 3600f
