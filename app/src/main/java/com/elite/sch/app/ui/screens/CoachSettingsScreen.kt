@@ -7,6 +7,7 @@ import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -22,7 +23,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -34,6 +34,7 @@ import com.elite.sch.app.ui.components.SettingsGroup
 import com.elite.sch.app.ui.theme.*
 import com.elite.sch.app.ui.theme.Text as TextColor
 import java.util.Locale
+import kotlin.math.roundToInt
 import com.elite.sch.app.tracker.CoachPhrases
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -84,6 +85,14 @@ fun CoachSettingsScreen(
         })
         onDispose { disposed = true; main.removeCallbacksAndMessages(null); tts.stop(); tts.shutdown(); engine = null }
     }
+    // Fala o exemplo atual. Usado pelo botão Testar voz e ao trocar voz ou velocidade, para o usuário ouvir na hora.
+    fun speakSample(voiceChoice: String = voiceName, rateChoice: Int = rate) {
+        val tts = engine ?: return
+        if (!available || sample == CoachPhrases.silence) return
+        (if (enabled) voices.firstOrNull { it.name == voiceChoice } ?: defaultVoice else defaultVoice)?.let { tts.voice = it }
+        tts.setSpeechRate(if (enabled) listOf(.85f, 1f, 1.2f)[rateChoice] else 1f); tts.setPitch(1f)
+        if (tts.speak(sample, TextToSpeech.QUEUE_FLUSH, null, "coach-preview") == TextToSpeech.SUCCESS) playing = true
+    }
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize().background(Background).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -113,86 +122,93 @@ fun CoachSettingsScreen(
                 })
             }
             }
-            if (!available) Surface(shape = RoundedCornerShape(16.dp), color = Amber.copy(alpha = .12f)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = Amber)
-                        Column {
-                            Text("Sem voz em português neste aparelho", color = TextColor, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                            Text("Até instalar a voz, alguns avisos não poderão ser falados.", color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp)
-                        }
-                    }
-                    Button(onClick = { runCatching { context.startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) }.onFailure { android.widget.Toast.makeText(context, "Não foi possível abrir as vozes do Android.", android.widget.Toast.LENGTH_LONG).show() } }, colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = Background), shape = CircleShape, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Instalar voz em português") }
-                }
-            }
+
+            // Avisos que impedem o Coach de ser ouvido ficam no topo, com a ação ao lado.
+            if (!available) CoachNotice(
+                "Sem voz em português neste aparelho",
+                "Até instalar a voz, alguns avisos não poderão ser falados.",
+                "Instalar voz em português"
+            ) { runCatching { context.startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) }.onFailure { android.widget.Toast.makeText(context, "Não foi possível abrir as vozes do Android.", android.widget.Toast.LENGTH_LONG).show() } }
+            if (enabled && !voiceEnabled) CoachNotice(
+                "Som silenciado",
+                "Ative o som para ouvir o Coach durante a corrida.",
+                "Ativar som"
+            ) { onVoiceChange(true) }
+
             if (!enabled) {
-                CoachSection("Avisos sem Coach: configurações do Perfil")
+                CoachSection("Avisos simples, sem Coach")
                 SettingsGroup {
                     CoachTopic(Icons.Outlined.VolumeUp, "Áudio dos treinos", "Som nas corridas e nas trocas de etapa", voiceEnabled, onVoiceChange)
                     HorizontalDivider(color = Line)
                     CoachTopic(Icons.Outlined.Straighten, "Avisos por distância", "Desligado: não anuncia marcas na corrida livre", distanceEnabled, onDistanceChange)
                     CoachOptions(listOf(500 to "500 m", 1000 to "1 km", 2000 to "2 km"), distanceMeters, voiceEnabled && distanceEnabled, onIntervalChange)
                 }
-            }
-            CoachSection("O que o Coach fala")
-            SettingsGroup(Modifier.alpha(if (enabled) 1f else .4f)) {
-                CoachTopic(Icons.Outlined.Flag, "Troca de etapa", "Diz o que fazer e por quanto tempo", steps, { steps = it; save("steps", it) }, enabled)
-                HorizontalDivider(color = Line)
-                CoachTopic(Icons.Outlined.Speed, "Ritmo fora da meta", "Avisa para acelerar ou ir mais devagar", pace, { pace = it; save("pace", it) }, enabled)
-                HorizontalDivider(color = Line)
-                CoachTopic(Icons.Outlined.Straighten, "Distância percorrida", "Tempo e ritmo a cada marca", distance, { distance = it; save("distance", it) }, enabled)
-                HorizontalDivider(color = Line)
-                CoachTopic(Icons.Outlined.Timelapse, "Metade e reta final", "Dois avisos nos treinos com etapas", progress, { progress = it; save("progress", it) }, enabled)
-                HorizontalDivider(color = Line)
-                CoachTopic(Icons.Outlined.AutoAwesome, "Incentivo", "Frases curtas para manter o ritmo", cheer, { cheer = it; save("cheer", it) }, enabled)
-                HorizontalDivider(color = Line)
-                CoachTopic(Icons.Outlined.MyLocation, "GPS fraco", "Avisa quando o sinal cai e quando volta", gps, { gps = it; save("gps", it) }, enabled)
-            }
-            CoachSection("A cada quanto")
-            SettingsGroup(Modifier.alpha(if (enabled) 1f else .4f)) {
-                CoachOptions(listOf(500 to "500 m", 1000 to "1 km", 0 to "5 min"), interval, enabled && distance) { interval = it; prefs.edit().putInt("interval", it).apply() }
-            }
-            Text(if (interval == 0) "Fala a cada cinco minutos de tempo ativo." else "Fala a cada ${if (interval == 500) "500 metros" else "quilômetro"} concluído.", color = TextMuted, textAlign = TextAlign.Center, fontSize = 13.sp, modifier = Modifier.fillMaxWidth())
-            if (enabled && !voiceEnabled) {
-                Text("Áudio silenciado. Ative o som para ouvir o Coach durante a corrida.", color = Brass)
-                TextButton(onClick = { onVoiceChange(true) }) { Text("Ativar som") }
-            }
-            CoachSection("Voz")
-            SettingsGroup(Modifier.alpha(if (enabled) 1f else .4f)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Qual voz usar", color = TextColor)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = voiceName.isBlank(), onClick = { voiceName = ""; prefs.edit().putString("voice", "").apply() }, enabled = enabled, shape = CircleShape, label = { Text("Voz padrão do aparelho", fontSize = 13.sp) })
-                        voices.forEachIndexed { index, voice ->
-                            FilterChip(selected = voiceName == voice.name, onClick = { voiceName = voice.name; prefs.edit().putString("voice", voice.name).apply() }, enabled = enabled, shape = CircleShape, label = { Text("Voz ${index + 1}", fontSize = 13.sp) })
+                Text("Ligue o Coach para escolher o que ele fala, a voz e o ritmo-alvo.", color = TextMuted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+            } else {
+                CoachSection("O que o Coach fala")
+                SettingsGroup {
+                    CoachTopic(Icons.Outlined.Flag, "Troca de etapa", "Diz o que fazer e por quanto tempo", steps, { steps = it; save("steps", it) })
+                    HorizontalDivider(color = Line)
+                    CoachTopic(Icons.Outlined.Straighten, "Distância percorrida", "Tempo e ritmo a cada ${if (interval == 0) "5 minutos" else if (interval == 500) "500 metros" else "quilômetro"}", distance, { distance = it; save("distance", it) })
+                    AnimatedVisibility(visible = distance) {
+                        Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+                            Text("A cada quanto", color = TextMuted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+                            CoachOptions(listOf(500 to "500 m", 1000 to "1 km", 0 to "5 min"), interval, true) { interval = it; prefs.edit().putInt("interval", it).apply() }
                         }
                     }
-                    if (available && voiceName.isNotBlank() && voices.none { it.name == voiceName }) Text("Voz salva indisponível neste aparelho. Usaremos a voz padrão até você escolher outra.", color = TextMuted)
-                    Text("Velocidade", color = TextColor)
-                    CoachOptions(listOf(0 to "Devagar", 1 to "Normal", 2 to "Rápida"), rate, enabled) { rate = it; prefs.edit().putInt("speechRate", it).apply() }
+                    HorizontalDivider(color = Line)
+                    CoachTopic(Icons.Outlined.Speed, "Ritmo fora da meta", "Avisa para acelerar ou ir mais devagar", pace, { pace = it; save("pace", it) })
+                    AnimatedVisibility(visible = pace) {
+                        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("Ritmo-alvo na corrida livre", color = TextColor, fontSize = 14.sp)
+                                Text("%d:%02d /km".format(target / 60, target % 60), color = Olive, fontFamily = EliteDisplayFont, fontSize = 26.sp)
+                            }
+                            Slider(
+                                value = target.toFloat(),
+                                onValueChange = { target = ((it / 5f).roundToInt() * 5).coerceIn(180, 900) },
+                                onValueChangeFinished = { prefs.edit().putInt("targetPace", target).apply() },
+                                valueRange = 180f..900f,
+                                colors = SliderDefaults.colors(thumbColor = Olive, activeTrackColor = Olive, inactiveTrackColor = OliveSoft)
+                            )
+                            Text("Avisa quando o ritmo varia mais de 15 segundos da meta.", color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp)
+                        }
+                    }
+                    HorizontalDivider(color = Line)
+                    CoachTopic(Icons.Outlined.Timelapse, "Metade e reta final", "Dois avisos nos treinos com etapas", progress, { progress = it; save("progress", it) })
+                    HorizontalDivider(color = Line)
+                    CoachTopic(Icons.Outlined.AutoAwesome, "Incentivo", "Frases curtas para manter o ritmo", cheer, { cheer = it; save("cheer", it) })
+                    HorizontalDivider(color = Line)
+                    CoachTopic(Icons.Outlined.MyLocation, "GPS fraco", "Avisa quando o sinal cai e quando volta", gps, { gps = it; save("gps", it) })
+                }
+                CoachSection("Voz")
+                SettingsGroup {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Qual voz usar", color = TextColor)
+                            Text("Toque em uma voz para ouvir. A Voz 1 costuma ser a de melhor qualidade.", color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp)
+                        }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FilterChip(selected = voiceName.isBlank(), onClick = { voiceName = ""; prefs.edit().putString("voice", "").apply(); speakSample(voiceChoice = "") }, shape = CircleShape, label = { Text("Voz padrão do aparelho", fontSize = 13.sp) })
+                            voices.forEachIndexed { index, voice ->
+                                FilterChip(selected = voiceName == voice.name, onClick = { voiceName = voice.name; prefs.edit().putString("voice", voice.name).apply(); speakSample(voiceChoice = voice.name) }, shape = CircleShape, label = { Text("Voz ${index + 1}", fontSize = 13.sp) })
+                            }
+                        }
+                        if (available && voiceName.isNotBlank() && voices.none { it.name == voiceName }) Text("Voz salva indisponível neste aparelho. Usaremos a voz padrão até você escolher outra.", color = TextMuted)
+                        Text("Velocidade", color = TextColor)
+                        CoachOptions(listOf(0 to "Devagar", 1 to "Normal", 2 to "Rápida"), rate, true) { rate = it; prefs.edit().putInt("speechRate", it).apply(); speakSample(rateChoice = it) }
+                    }
                 }
             }
-            CoachSection("Ritmo-alvo na corrida livre")
-            SettingsGroup(Modifier.alpha(if (enabled) 1f else .4f)) {
-                Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(enabled = enabled && target > 180, onClick = { target -= 5; prefs.edit().putInt("targetPace", target).apply() }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(48.dp), shape = CircleShape) { Text("−", fontSize = 24.sp) }
-                    Text("%d:%02d /km".format(target / 60, target % 60), color = TextColor, fontFamily = EliteDisplayFont, fontSize = 42.sp)
-                    OutlinedButton(enabled = enabled && target < 900, onClick = { target += 5; prefs.edit().putInt("targetPace", target).apply() }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(48.dp), shape = CircleShape) { Text("+", fontSize = 24.sp) }
-                }
-                HorizontalDivider(color = Line)
-                Text("Avisa quando o ritmo varia mais de 15 segundos da meta. Controle em Ritmo fora da meta.", color = TextMuted, modifier = Modifier.padding(16.dp))
+            Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("A música continua tocando e só abaixa o volume enquanto o Coach fala.", color = TextMuted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text("Competição online: somente a voz escolhida; velocidade normal e narração da prova. Sem Coach.", color = TextMuted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
-            Text("A música continua tocando e só abaixa o volume enquanto o Coach fala.", color = TextMuted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            Text("Competição online: somente a voz escolhida; velocidade normal e narração da prova. Sem Coach.", color = TextMuted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(4.dp))
         }
         HorizontalDivider(color = Line)
         Button(onClick = {
-            if (playing) { engine?.stop(); playing = false } else if (sample != CoachPhrases.silence) {
-                (if (enabled) voices.firstOrNull { it.name == voiceName } ?: defaultVoice else defaultVoice)?.let { engine?.voice = it }
-                engine?.setSpeechRate(if (enabled) listOf(.85f, 1f, 1.2f)[rate] else 1f); engine?.setPitch(1f)
-                if (engine?.speak(sample, TextToSpeech.QUEUE_FLUSH, null, "coach-preview") == TextToSpeech.SUCCESS) playing = true
-            }
+            if (playing) { engine?.stop(); playing = false } else speakSample()
         }, enabled = available && sample != CoachPhrases.silence, shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = if (playing) OliveDark else Olive, contentColor = Background), modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 56.dp)) {
             Icon(if (playing) Icons.Outlined.Stop else Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
@@ -202,6 +218,21 @@ fun CoachSettingsScreen(
 }
 
 @Composable private fun CoachSection(label: String) { Text(label, color = TextMuted, fontFamily = EliteBodyFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp, top = 12.dp)) }
+
+@Composable private fun CoachNotice(title: String, text: String, action: String, onAction: () -> Unit) {
+    Surface(shape = RoundedCornerShape(16.dp), color = Amber.copy(alpha = .12f)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = Amber)
+                Column {
+                    Text(title, color = TextColor, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text(text, color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp)
+                }
+            }
+            Button(onClick = onAction, colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = Background), shape = CircleShape, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(action) }
+        }
+    }
+}
 
 @Composable private fun CoachTopic(icon: ImageVector?, title: String, description: String, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
     Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {

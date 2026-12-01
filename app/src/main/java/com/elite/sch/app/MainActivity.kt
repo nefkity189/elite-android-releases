@@ -490,6 +490,8 @@ fun AppNavigation(
                 initialAnotacoes = log.anotacoes,
                 isDetailOnly = true,
                 finalizadoEm = log.finalizadoEm,
+                sessionStartMillis = log.sessionStartMillis,
+                sessionEndMillis = log.sessionEndMillis,
                 modalidadeLabel = when (state.modality) {
                     com.elite.sch.app.data.local.DatabaseProvider.MODALIDADE_LIVRE -> "Livre"
                     com.elite.sch.app.data.local.DatabaseProvider.MODALIDADE_2_5K -> "Plano 2.5K"

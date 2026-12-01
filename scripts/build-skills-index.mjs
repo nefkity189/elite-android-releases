@@ -24,15 +24,21 @@ const norm = (p) => p.split(path.sep).join("/");
 
 // Ordem = prioridade na deduplicação (projeto antes do usuário)
 const skillRoots = [
-  [".github/skills", "P1"], [".claude/skills", "P2"], [".agents/skills", "P3"], [".copilot/skills", "P4"], ["skills", "P5"],
+  [".github/skills", "P1"], [".claude/skills", "P2"], [".agents/skills", "P3"], [".copilot/skills", "P4"], ["skills", "P5"], [".clinerules/skills", "P6"],
 ].map(([p, c]) => ({ dir: path.join(root, p), code: c }))
   .concat([
     { dir: path.join(home, ".claude", "skills"), code: "U1" },
     { dir: path.join(home, ".agents", "skills"), code: "U2" },
     { dir: path.join(home, ".copilot", "skills"), code: "U3" },
   ], extra.map((d, i) => ({ dir: d, code: "X" + (i + 1) })));
-const playbookRoots = [[".github/agents", "A1"], [".claude/agents", "A2"], [".agents/agents", "A3"]]
-  .map(([p, c]) => ({ dir: path.join(root, p), code: c }));
+const playbookRoots = [[".github/agents", "A1"], [".claude/agents", "A2"], [".agents/agents", "A3"], [".clinerules/agents", "A4"]]
+  .map(([p, c]) => ({ dir: path.join(root, p), code: c }))
+  .concat([
+    { dir: path.join(home, ".claude", "agents"), code: "UA1" },
+    { dir: path.join(home, ".copilot", "agents"), code: "UA2" },
+    { dir: path.join(home, ".agents", "agents"), code: "UA3" },
+    { dir: path.join(process.env.APPDATA || path.join(home, ".config"), "Code", "User", "prompts"), code: "UA4" }, // agentes de perfil do VS Code
+  ]);
 
 // ---------- perfil / categorias ----------
 let profile = { other: [], focus: [] };
@@ -42,6 +48,8 @@ const userOther = rx(profile.other), userFocus = rx(profile.focus);
 
 // Stacks/domínios que não são de um app Android/Kotlin (ajuste no skills-profile.json)
 const OTHER = /^(django|laravel|rails|springboot|quarkus|golang|rust-|cpp-|perl-|java-|jpa|csharp|dotnet|fsharp|nestjs|nextjs|nuxt|vue|ui-to-vue|angular|python|pytorch|homelab|network-|cisco|netmiko|healthcare|hipaa|defi|evm|nodejs-keccak|kubernetes|docker|postgres|mysql|redis|clickhouse|prisma|bun-|vite|fastapi|mle|recsys|ml-adoption|llm-trading|tinystruct|uncloud|flox|accelerated|kotlin-ktor|kotlin-exposed|react-native|react-(patterns|performance|testing)|compose-multiplatform|generating-python|security-bounty|windows-desktop|write-swift|text-to-speech|terminal-opener|clickhouse|laravel)/i;
+// Playbooks (revisores/resolvedores) de linguagens e domínios que o app Android/Kotlin não usa
+const OTHER_PB = /^(go-|golang|php-|csharp|fsharp|swift-|cpp-|java-|rust-|python-|pytorch|django|fastapi|vue-|react-|typescript-|build-error-resolver|harmonyos|mle-|rag-|healthcare|homelab|network-|opensource|seo-|marketing|gan-|database-reviewer|chief-of-staff|conversation-analyzer|loop-operator|harness-optimizer|impeccable-)/i;
 const CATS = [
   ["Android / Kotlin / Mobile", /^(android|kotlin|compose|dart|flutter|relogio|ble|health|gps|room|firebase)/i],
   ["Design / UI / Animação", /((?<!api-)(?<!codebase-)design|^ui-|animat|motion|a11y|accessib|brand|banner|impeccable|interfaces|layout|apple|slides|frontend|pick-ui|replica|emil|inherit-legacy)/i],
@@ -97,7 +105,7 @@ function add(kind, rootInfo, file) {
   const text = fs.readFileSync(file, "utf8");
   const fm = parseFrontmatter(text);
   const rel = norm(path.relative(rootInfo.dir, file));
-  const folder = kind === "skill" ? norm(path.dirname(rel)) : rel.replace(/\.(agent\.)?md$/, "");
+  const folder = kind === "skill" ? norm(path.dirname(rel)) : rel; // playbook: arquivo exato (ex.: x.agent.md)
   const name = (fm.name || path.basename(folder)).trim();
   const key = kind + ":" + name.toLowerCase();
   if (byName.has(key)) { byName.get(key).dups++; return; }
@@ -118,12 +126,12 @@ const playbooks = items.filter((i) => i.kind === "playbook");
 const shown = (d) => (d.startsWith(root) ? norm(path.relative(root, d)) : d.startsWith(home) ? "~/" + norm(path.relative(home, d)) : norm(d));
 const legend = [...skillRoots, ...playbookRoots].filter((r) => items.some((i) => i.code === r.code))
   .map((r) => `- \`${r.code}\` = \`${shown(r.dir)}\``);
-const pathHint = (i) => (i.kind === "skill" ? `${i.code}:${i.folder}` : `${i.code}:${i.folder}.md`);
+const pathHint = (i) => `${i.code}:${i.folder}`;
 
 let md = `# Índice de skills e playbooks (compacto)\n\n`;
 md += `Gerado em ${new Date().toISOString()} por \`scripts/build-skills-index.mjs\`. Não edite à mão.\n`;
 md += `${totalFound} arquivos encontrados → **${skills.length} skills + ${playbooks.length} playbooks únicos** (${totalFound - items.length} duplicatas removidas).\n\n`;
-md += `## Como abrir um item\nO campo \`[CÓDIGO:pasta]\` indica onde está. Skill: \`<pasta do código>/<pasta>/SKILL.md\`. Playbook: \`<pasta do código>/<pasta>.md\`.\n\n${legend.join("\n")}\n\n`;
+md += `## Como abrir um item\nO campo \`[CÓDIGO:pasta]\` indica onde está. Skill: \`<pasta do código>/<pasta>/SKILL.md\`. Playbook: \`<pasta do código>/<nome-do-arquivo>\` (o nome já inclui a extensão; não acrescente outra extensão).\n\n${legend.join("\n")}\n\n`;
 
 const main = new Map(); const others = [];
 for (const s of skills) { const c = classify(s.name); if (c) { if (!main.has(c)) main.set(c, []); main.get(c).push(s); } else others.push(s); }
@@ -135,10 +143,16 @@ for (const [title] of CATS.concat([["Outras úteis"]])) {
   for (const s of list) md += `- **${s.name}**${s.warn ? " ⚠" : ""} \`[${pathHint(s)}]\` — ${clip(s.desc || "(sem description)", descMax)}\n`;
   md += "\n";
 }
-if (playbooks.length) {
-  md += `# 2. Playbooks (papéis/agentes com método próprio)\n`;
-  for (const p of playbooks) md += `- **${p.name}** \`[${pathHint(p)}]\` — ${clip(p.desc || "(sem description)", descMax)}\n`;
+const pbMain = playbooks.filter((p) => userFocus.some((r) => r.test(p.name)) || !(OTHER_PB.test(p.name) || userOther.some((r) => r.test(p.name))));
+const pbOther = playbooks.filter((p) => !pbMain.includes(p));
+if (pbMain.length) {
+  md += `# 2. Playbooks (papéis/agentes com método próprio) (${pbMain.length})\n`;
+  for (const p of pbMain) md += `- **${p.name}** \`[${pathHint(p)}]\` — ${clip(p.desc || "(sem description)", descMax)}\n`;
   md += "\n";
+}
+if (pbOther.length) {
+  md += `# 2b. Playbooks de outras stacks (só nomes; abra só se a tarefa for dessa área)\n`;
+  md += pbOther.map((p) => `${p.name} \`[${pathHint(p)}]\``).join(" · ") + "\n\n";
 }
 if (others.length) {
   md += `# 3. Outras stacks e domínios (só nomes; abra só se a tarefa for dessa área)\n`;
@@ -152,6 +166,6 @@ fs.mkdirSync(outDir, { recursive: true });
 const out = path.join(outDir, "SKILLS_INDEX.md");
 fs.writeFileSync(out, md, "utf8");
 const kb = (Buffer.byteLength(md) / 1024).toFixed(1);
-console.log(`OK: ${totalFound} arquivos → ${items.length} únicos (${skills.length} skills, ${playbooks.length} playbooks); principais ${skills.length - others.length}, outras stacks ${others.length}.`);
+console.log(`OK: ${totalFound} arquivos → ${items.length} únicos (${skills.length} skills, ${playbooks.length} playbooks); principais ${skills.length - others.length}, outras stacks ${others.length}; playbooks principais ${pbMain.length}, outras stacks ${pbOther.length}.`);
 console.log(`Índice: ${out} (${kb} KB)`);
 if (warns.length) console.log(`AVISO: ${warns.length} sem name/description`);

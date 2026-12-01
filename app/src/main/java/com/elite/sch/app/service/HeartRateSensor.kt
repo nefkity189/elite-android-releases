@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
 
-data class HeartSensorState(val status: String = "Desconectado", val devices: List<Pair<String, String>> = emptyList(), val bpm: Int? = null, val measuredAt: Long = 0, val canDisconnect: Boolean = false, val showHryFineHelp: Boolean = false)
+data class HeartSensorState(val status: String = "Desconectado", val devices: List<Pair<String, String>> = emptyList(), val bpm: Int? = null, val measuredAt: Long = 0, val canDisconnect: Boolean = false, val showHryFineHelp: Boolean = false, val compatible: Set<String> = emptySet())
 
 internal fun parseHeartRate(value: ByteArray): Int? {
     if (value.size < 2) return null
@@ -66,7 +66,7 @@ object HeartRateSensor {
         if (adapter?.isEnabled != true) { mutable.value = HeartSensorState(status = "Ative o Bluetooth."); return }
         scanner = adapter.bluetoothLeScanner
         if (scanner == null) { mutable.value = HeartSensorState(status = "Bluetooth indisponível neste aparelho."); return }
-        mutable.value = mutable.value.copy(status = "Procurando sensores...", devices = emptyList())
+        mutable.value = mutable.value.copy(status = "Procurando sensores...", devices = emptyList(), compatible = emptySet())
         try {
             scanning = true
             scanner?.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), scanCallback)
@@ -93,7 +93,11 @@ object HeartRateSensor {
                 }
             
             val item = device.address to name
-            mutable.value = mutable.value.copy(devices = (mutable.value.devices + item).distinctBy { it.first })
+            val isCompatible = hasStandardService || hasHryFineService || hasFitProService || name.replace(" ", "").replace("-", "").startsWith("TF2", ignoreCase = true)
+            mutable.value = mutable.value.copy(
+                devices = (mutable.value.devices + item).distinctBy { it.first },
+                compatible = if (isCompatible) mutable.value.compatible + device.address else mutable.value.compatible
+            )
         }
         override fun onScanFailed(errorCode: Int): Unit = synchronized(HeartRateSensor) { stopScan(); mutable.value = mutable.value.copy(status = "Não foi possível procurar sensores ($errorCode).") }
     }

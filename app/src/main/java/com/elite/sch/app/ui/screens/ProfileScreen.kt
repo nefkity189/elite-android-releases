@@ -266,7 +266,7 @@ fun ProfileScreen(
                 NavRow(
                     icon = Icons.Outlined.GraphicEq,
                     title = "Coach por voz",
-                    description = if (context.getSharedPreferences("coach_settings", android.content.Context.MODE_PRIVATE).getBoolean("enabled", false)) "Ligado: configurar avisos" else "Desligado: configurar avisos do Perfil",
+                    description = coachSummary(context),
                     onClick = onOpenCoach
                 )
             }
@@ -482,5 +482,17 @@ private fun reminderDescription(active: Boolean, hour: Int, minute: Int): String
         "$base, ${String.format(Locale.ROOT, "%02d:%02d", hour, minute)}"
     } else {
         base
+    }
+}
+
+/** Resumo de uma linha do Coach para a lista do Perfil. */
+private fun coachSummary(context: android.content.Context): String {
+    val prefs = context.getSharedPreferences("coach_settings", android.content.Context.MODE_PRIVATE)
+    if (!prefs.getBoolean("enabled", false)) return "Desligado: toque para ligar e configurar"
+    val active = listOf("steps" to true, "distance" to true, "pace" to false, "progress" to true, "cheer" to false, "gps" to true).count { (key, default) -> prefs.getBoolean(key, default) }
+    return when (active) {
+        0 -> "Ligado, sem avisos ativos"
+        1 -> "Ligado: 1 aviso ativo"
+        else -> "Ligado: $active avisos ativos"
     }
 }

@@ -56,6 +56,14 @@ class CoachHealthUiTest {
         screenshot("coach-disabled")
     }
 
+    @Test fun distanceIntervalAppearsOnlyWhileDistanceIsOn() {
+        prefs.edit().clear().putBoolean("enabled", true).putBoolean("distance", true).commit()
+        compose.setContent { EliteTheme { CoachSettingsScreen(true, true, 1000, {}, {}, {}, {}) } }
+        compose.onNodeWithText("A cada quanto").performScrollTo().assertExists()
+        compose.onNodeWithText("Distância percorrida").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("A cada quanto").fetchSemanticsNodes().isEmpty() }
+    }
+
     @Test fun openingCoachDoesNotReplaceSavedVoice() {
         prefs.edit().clear().putBoolean("enabled", true).putString("voice", "saved-unavailable-voice").commit()
         compose.setContent { EliteTheme { CoachSettingsScreen(true, true, 1000, {}, {}, {}, {}) } }
@@ -92,7 +100,7 @@ class CoachHealthUiTest {
     @Test fun healthExplainsAccessWithoutShowingMacAddresses() {
         compose.setContent { EliteTheme { HealthSettingsScreen({}) } }
         compose.onNodeWithText("Relógio e batimentos").assertExists()
-        compose.onNodeWithText("Pulseira de batimentos").performScrollTo().assertExists()
+        compose.onNodeWithText("Batimentos durante a corrida").performScrollTo().assertExists()
         compose.onNodeWithText("Como ativar no meu relógio").performScrollTo().performClick()
         compose.onNodeWithText("Garmin Forerunner").assertExists()
         screenshot("health-watch-help")
@@ -108,11 +116,11 @@ class CoachHealthUiTest {
         val permissions = listOf("android.permission.health.WRITE_EXERCISE", "android.permission.health.WRITE_DISTANCE")
         org.junit.Assume.assumeTrue(permissions.all { context.checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED })
         compose.setContent { EliteTheme { HealthSettingsScreen({}) } }
-        compose.onNodeWithText("Sem permissão").assertExists()
+        compose.onAllNodesWithText("Falta permissão").onFirst().assertExists()
         compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
         permissions.forEach { automation.grantRuntimePermission(context.packageName, it) }
         compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Conectado").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Ativo").fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun screenshot(name: String) {

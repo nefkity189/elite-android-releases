@@ -133,6 +133,8 @@ fun WorkoutSummaryScreen(
     initialAnotacoes: String? = null,
     isDetailOnly: Boolean = false,
     finalizadoEm: Long? = null,
+    sessionStartMillis: Long? = null,
+    sessionEndMillis: Long? = null,
     modalidadeLabel: String? = null,
     diagnostics: com.elite.sch.app.tracker.GpsDiagnostics? = null,
     ajustesAutomaticos: Boolean = true,
@@ -752,6 +754,14 @@ fun WorkoutSummaryScreen(
             }
 
             KmSplitsCard(routePoints = routePoints)
+
+            // Batimentos gravados pelo relógio, lidos do Health Connect
+            val heartEndMillis = remember(sessionEndMillis, finalizadoEm) { sessionEndMillis ?: finalizadoEm ?: System.currentTimeMillis() }
+            WatchHeartRateCard(
+                startMillis = sessionStartMillis ?: (heartEndMillis - elapsedSeconds * 1000L),
+                endMillis = heartEndMillis,
+                modifier = Modifier.fillMaxWidth().testTag("card_watch_heart_rate")
+            )
 
             // 9. CARTÃO "SEUS RECORDES": MAIOR DISTÂNCIA E MAIOR DURAÇÃO ENTRE AS CORRIDAS CONCLUÍDAS
             EliteCard(modifier = Modifier.fillMaxWidth().testTag("card_personal_records")) {
