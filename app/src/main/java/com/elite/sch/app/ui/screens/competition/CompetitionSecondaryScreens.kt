@@ -94,6 +94,9 @@ import androidx.compose.ui.unit.coerceIn
 import com.elite.sch.app.ui.components.competition.LeagueEmblem
 import com.elite.sch.app.ui.components.competition.LeagueTier
 import com.elite.sch.app.ui.components.competition.LeagueTiers
+import com.elite.sch.app.ui.components.competition.PodiumEntry
+import com.elite.sch.app.ui.components.competition.PodiumMetal
+import com.elite.sch.app.ui.components.competition.RankingPodiumStage
 import com.elite.sch.app.ui.components.competition.LeagueBadge
 import com.elite.sch.app.ui.components.competition.RankingPersonRow
 import com.elite.sch.app.ui.components.competition.SectionHeading
@@ -173,7 +176,13 @@ fun RankingScreen(
             )
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { RankingPodium(ranking) }
+            item {
+                if (ranking.isEmpty()) {
+                    CompetitionText("O pódio aparecerá quando houver atletas com pontuação.", color = TextMuted, size = 13)
+                } else {
+                    RankingPodiumStage(ranking.getOrNull(0)?.toPodiumEntry(), ranking.getOrNull(1)?.toPodiumEntry(), ranking.getOrNull(2)?.toPodiumEntry())
+                }
+            }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     CompetitionText("● Zona de promoção", color = Olive, size = 11)
@@ -181,9 +190,10 @@ fun RankingScreen(
                 }
             }
             items(displayedRanking, key = { it.position }) { runner ->
+                val medal = PodiumMetal.forPosition(runner.position)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(3.dp).height(58.dp).background(if (runner.movement.startsWith("▼")) Red else Olive))
-                    RankingPersonRow(runner.position, runner.initials, runner.name, runner.league, runner.points, movement = runner.movement, modifier = Modifier.clickable { selectedProfile = runner.name })
+                    Box(Modifier.width(3.dp).height(58.dp).background(medal?.base ?: if (runner.movement.startsWith("▼")) Red else Olive))
+                    RankingPersonRow(runner.position, runner.initials, runner.name, runner.league, runner.points, movement = runner.movement, modifier = Modifier.clickable { selectedProfile = runner.name }, medal = medal)
                 }
                 
             }
@@ -231,32 +241,11 @@ private fun PlayerRankCard(user: OnlineRankedUser, globalPosition: Int?, statePo
     }
 }
 
-@Composable
-private fun RankingPodium(ranking: List<OnlineRankedUser>) {
-    Row(Modifier.fillMaxWidth().height(198.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
-        val podium = ranking.take(3)
-        if (podium.isEmpty()) {
-            CompetitionText("O pódio aparecerá quando houver atletas com pontuação.", color = TextMuted, size = 13)
-        } else {
-            podium.getOrNull(1)?.let { PodiumSlot("2", it.name.take(2).uppercase(), it.name, it.elo.toString(), 120, Color(0xFFB4BAB8), Modifier.weight(1f)) }
-            podium.getOrNull(0)?.let { PodiumSlot("1", it.name.take(2).uppercase(), it.name, it.elo.toString(), 166, Brass, Modifier.weight(1f)) }
-            podium.getOrNull(2)?.let { PodiumSlot("3", it.name.take(2).uppercase(), it.name, it.elo.toString(), 104, Color(0xFFB07A4A), Modifier.weight(1f)) }
-        }
-    }
-}
-
-@Composable
-private fun PodiumSlot(rank: String, initials: String, name: String, points: String, podiumHeight: Int, color: Color, modifier: Modifier = Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-        if (rank == "1") Icon(Icons.Default.Star, null, tint = Brass, modifier = Modifier.size(24.dp))
-        CompetitionAvatar(initials, size = if (rank == "1") 54 else 44)
-        CompetitionText(name, size = 12, bold = true, maxLines = 1)
-        CompetitionText(points, size = 22, display = true, bold = true, color = color)
-        Box(Modifier.fillMaxWidth().height(podiumHeight.dp).clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)).background(color.copy(alpha = .13f)), contentAlignment = Alignment.Center) {
-            CompetitionText(rank, size = 34, display = true, bold = true, color = color)
-        }
-    }
-}
+private fun OnlineRankedUser.toPodiumEntry() = PodiumEntry(
+    name = name,
+    points = elo.toString(),
+    initials = name.split(" ").mapNotNull { it.firstOrNull() }.take(2).joinToString("").uppercase()
+)
 
 @Composable
 private fun DivisionDivider(label: String, league: String) {
