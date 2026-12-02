@@ -9,6 +9,9 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
+val distributionChannel = providers.gradleProperty("distributionChannel").orElse("github").get()
+require(distributionChannel in setOf("github", "play")) { "distributionChannel deve ser github ou play" }
+
 android {
   namespace = "com.elite.sch.app"
   compileSdk { version = release(37) { minorApiLevel = 2 } }
@@ -17,10 +20,11 @@ android {
     applicationId = "com.elite.sch.app"
     minSdk = 26
     targetSdk = 37
-    versionCode = 73
-                    versionName = "1.0.74"
+    versionCode = 74
+                        versionName = "1.0.75"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    buildConfigField("boolean", "PLAY_DISTRIBUTION", (distributionChannel == "play").toString())
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -140,6 +144,7 @@ dependencies {
   // implementation(libs.firebase.ai)
   implementation(libs.firebase.firestore)
   implementation(libs.firebase.appcheck.debug)
+  implementation("com.google.firebase:firebase-appcheck-playintegrity")
 
   // Uncomment ALL FOUR of the following dependencies together to use Firebase Auth and Google
   // Sign-In via Credential Manager:
