@@ -17,8 +17,8 @@ android {
     applicationId = "com.elite.sch.app"
     minSdk = 26
     targetSdk = 37
-    versionCode = 69
-            versionName = "1.0.70"
+    versionCode = 70
+            versionName = "1.0.71"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
