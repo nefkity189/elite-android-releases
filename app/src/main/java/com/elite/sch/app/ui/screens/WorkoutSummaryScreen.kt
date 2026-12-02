@@ -7,6 +7,8 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
@@ -14,6 +16,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
@@ -23,6 +27,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -67,15 +72,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -108,6 +117,7 @@ import com.elite.sch.app.ui.theme.EliteSpacing
 import com.elite.sch.app.ui.theme.Background
 import com.elite.sch.app.ui.theme.Brass
 import com.elite.sch.app.ui.theme.Card as CardColor
+import com.elite.sch.app.ui.theme.Line as GridLine
 import com.elite.sch.app.ui.theme.LineStrong
 import com.elite.sch.app.ui.theme.Olive
 import com.elite.sch.app.ui.theme.Red
@@ -561,131 +571,172 @@ fun WorkoutSummaryScreen(
                     }
                 }
 
-                // Card "Compartilhar corrida"
-                Card(
+                // Card "Compartilhar corrida" (layout v1: miniatura + texto em cima, botão largo embaixo)
+                EliteCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("card_share_run"),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF161911)),
-                    border = BorderStroke(1.dp, Color(0xFF3D4535))
+                        .testTag("card_share_run")
                 ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Miniatura
-                        val shareRoute = remember(routePoints) {
-                            ShareCardGenerator.filterRoutePoints(routePoints)
-                                .map { RoutePointCoord(it.latitude, it.longitude) }
-                                .let { RouteNormalizer.simplify(it) }
-                        }
-                        val normalizedRoute = remember(shareRoute) {
-                            if (shareRoute.size >= 2) RouteNormalizer.normalize(shareRoute) else emptyList()
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(88.dp, 110.dp)
-                                .background(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(Color(0xFF1E2314), Background)
-                                    ),
-                                    shape = RoundedCornerShape(12.dp)
-                                )
-                                .border(1.dp, OliveDark, RoundedCornerShape(12.dp))
-                        ) {
-                            // Marca ELITE simplificada
-                            EliteWordmark(modifier = Modifier.width(30.dp).align(Alignment.TopStart))
-                            // Rota simplificada (Canvas)
-                            if (normalizedRoute.size >= 2) {
-                                Canvas(
+                    Column(modifier = Modifier.padding(EliteSpacing.lg)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            // Miniatura do cartão: marca, rota com início/fim e distância
+                            val shareRoute = remember(routePoints) {
+                                ShareCardGenerator.filterRoutePoints(routePoints)
+                                    .map { RoutePointCoord(it.latitude, it.longitude) }
+                                    .let { RouteNormalizer.simplify(it) }
+                            }
+                            val normalizedRoute = remember(shareRoute) {
+                                if (shareRoute.size >= 2) RouteNormalizer.normalize(shareRoute) else emptyList()
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(84.dp, 108.dp)
+                                    .background(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(Color(0xFF1E2314), Background)
+                                        ),
+                                        shape = RoundedCornerShape(12.dp)
+                                    )
+                                    .border(1.dp, OliveDark, RoundedCornerShape(12.dp))
+                                    .testTag("detail.share.thumb")
+                            ) {
+                                EliteWordmark(
                                     modifier = Modifier
-                                        .fillMaxSize()
-                                        .offset(x = 8.dp, y = 22.dp)
+                                        .padding(start = 8.dp, top = 8.dp)
+                                        .width(30.dp)
+                                        .align(Alignment.TopStart)
+                                )
+                                if (normalizedRoute.size >= 2) {
+                                    // Área da rota: x 10..74, y 24..66 (acima do número da distância)
+                                    Canvas(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(start = 10.dp, top = 24.dp, end = 10.dp, bottom = 42.dp)
+                                    ) {
+                                        val first = normalizedRoute.first()
+                                        val last = normalizedRoute.last()
+                                        drawPath(
+                                            path = Path().apply {
+                                                moveTo(first.x * size.width, first.y * size.height)
+                                                for (point in normalizedRoute.drop(1)) {
+                                                    lineTo(point.x * size.width, point.y * size.height)
+                                                }
+                                            },
+                                            color = Olive,
+                                            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                                        )
+                                        drawCircle(Olive, radius = 3.dp.toPx(), center = Offset(first.x * size.width, first.y * size.height))
+                                        drawCircle(Red, radius = 3.dp.toPx(), center = Offset(last.x * size.width, last.y * size.height))
+                                    }
+                                } else {
+                                    Text(
+                                        text = "Sem rota GPS",
+                                        fontSize = 10.sp,
+                                        lineHeight = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = TextMuted,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier
+                                            .align(Alignment.Center)
+                                            .padding(horizontal = 8.dp)
+                                    )
+                                }
+                                val distParts = distanceKm.split(" ", limit = 2)
+                                Row(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .padding(start = 8.dp, bottom = 8.dp),
+                                    verticalAlignment = Alignment.Bottom
                                 ) {
-                                    drawPath(
-                                        path = Path().apply {
-                                            val start = normalizedRoute.first()
-                                            val end = normalizedRoute.last()
-                                            moveTo(start.x * size.width, start.y * size.height)
-                                            for (point in normalizedRoute.drop(1)) {
-                                                lineTo(point.x * size.width, point.y * size.height)
-                                            }
-                                        },
-                                        color = Olive,
-                                        style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                                    Text(
+                                        text = distParts.firstOrNull() ?: "",
+                                        fontFamily = EliteDisplayFont,
+                                        fontSize = 24.sp,
+                                        lineHeight = 24.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextColor
+                                    )
+                                    Spacer(Modifier.width(3.dp))
+                                    Text(
+                                        text = distParts.getOrNull(1) ?: "",
+                                        fontSize = 10.sp,
+                                        lineHeight = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = TextMuted,
+                                        modifier = Modifier.padding(bottom = 2.dp)
                                     )
                                 }
                             }
-                            // Distância na miniatura
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.BottomStart)
-                                    .padding(start = 8.dp, bottom = 22.dp)
-                            ) {
-                                val distParts = distanceKm.split(" ", limit = 2)
+
+                            Spacer(Modifier.width(14.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = distParts.firstOrNull() ?: "",
-                                    fontFamily = EliteDisplayFont,
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    text = "Compartilhar corrida",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
                                     color = TextColor
                                 )
+                                Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = distParts.getOrNull(1) ?: "",
-                                    fontFamily = EliteDisplayFont,
-                                    fontSize = 8.sp,
-                                    color = TextMuted,
-                                    modifier = Modifier.padding(bottom = 2.dp)
+                                    text = "Crie uma imagem com seu trajeto, distância e tempo para postar nas redes.",
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp,
+                                    color = TextMuted
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = "Stories, WhatsApp ou salvar",
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Olive
                                 )
                             }
                         }
 
-                        Spacer(Modifier.width(16.dp))
+                        Spacer(Modifier.height(14.dp))
 
-                        // Corpo do card
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Compartilhar corrida",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = TextColor
+                        // Botão largo: o texto cabe em uma linha só (antes quebrava e era cortado)
+                        val ctaInteraction = remember { MutableInteractionSource() }
+                        val ctaPressed by ctaInteraction.collectIsPressedAsState()
+                        val ctaBackground by animateColorAsState(
+                            targetValue = if (ctaPressed) OliveSoft else Color.Transparent,
+                            animationSpec = tween(durationMillis = 120),
+                            label = "shareCtaBackground"
+                        )
+                        Button(
+                            onClick = { showSharePreview = true },
+                            enabled = !isSharing,
+                            interactionSource = ctaInteraction,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("btn_share_run_cta"),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ctaBackground,
+                                contentColor = Olive,
+                                disabledContainerColor = Color.Transparent,
+                                disabledContentColor = TextMuted
+                            ),
+                            border = BorderStroke(1.dp, Olive),
+                            shape = RoundedCornerShape(24.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
                             )
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text(
-                                text = "Gerar cartão visual da sua performance",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextMuted
+                                text = "Criar cartão para compartilhar",
+                                fontSize = 14.sp,
+                                lineHeight = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false
                             )
-
-                            Spacer(Modifier.height(12.dp))
-
-                            // Botão CTA
-                            Button(
-                                onClick = { showSharePreview = true },
-                                enabled = !isSharing,
-                                modifier = Modifier
-                                    .height(40.dp)
-                                    .fillMaxWidth()
-                                    .testTag("btn_share_run_cta"),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color.Transparent,
-                                    contentColor = Olive
-                                ),
-                                border = BorderStroke(1.dp, Olive),
-                                shape = RoundedCornerShape(20.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Share,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = "Compartilhar no Elite",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
                         }
                     }
                 }
@@ -711,40 +762,63 @@ fun WorkoutSummaryScreen(
                 )
             }
 
-            // 8. GRÁFICO "RITMO AO LONGO DO TREINO" DESENHADO EM CANVAS A PARTIR DE ROUTE_POINT
+            // 8. GRÁFICO "RITMO AO LONGO DO TREINO" (layout v1: resumo, eixos, média e legenda)
             EliteCard(modifier = Modifier.fillMaxWidth().testTag("card_pace_chart")) {
-                Column(modifier = Modifier.padding(EliteSpacing.md)) {
+                Column(modifier = Modifier.padding(EliteSpacing.lg)) {
                     Text(
                         text = "Ritmo ao longo do treino",
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = TextColor
                     )
-                    Text(
-                        text = "Janela móvel de 30s filtrada",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextMuted
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
 
                     if (paceSeries.size >= 2) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Mais alto no gráfico = mais rápido.",
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            color = TextMuted
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
                         PaceCanvasChart(
                             paceSeries = paceSeries,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(160.dp)
+                            averagePaceSeconds = paceSeconds,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     } else {
-                        Box(
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(120.dp),
-                            contentAlignment = Alignment.Center
+                                .height(176.dp)
+                                .drawBehind {
+                                    drawRoundRect(
+                                        color = LineStrong,
+                                        cornerRadius = CornerRadius(12.dp.toPx()),
+                                        style = Stroke(
+                                            width = 1.dp.toPx(),
+                                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
+                                        )
+                                    )
+                                }
+                                .padding(horizontal = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
                         ) {
                             Text(
                                 text = "Sem dados de GPS suficientes",
-                                style = MaterialTheme.typography.bodyMedium,
+                                fontSize = 14.sp,
+                                lineHeight = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = TextColor,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "O gráfico aparece quando a corrida tem trajeto gravado. Corra ao ar livre com o GPS ligado.",
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
                                 color = TextMuted,
                                 textAlign = TextAlign.Center
                             )
@@ -1007,71 +1081,201 @@ private fun KmSplitsCard(
 }
 
 /**
- * Gráfico de ritmo em Canvas conectando os pontos de PaceDataPoint.
+ * Gráfico de ritmo (layout v1): resumo (mais rápido / média / mais lento), eixo vertical com
+ * 3 valores, grade, linha tracejada da média, eixo de tempo e nota explicando a janela de 30 s.
+ * Mais rápido fica no TOPO. O eixo X vai de 00:00 até o último ponto da série.
  */
 @Composable
 private fun PaceCanvasChart(
     paceSeries: List<PaceDataPoint>,
+    averagePaceSeconds: Double?,
     modifier: Modifier = Modifier
 ) {
     // Eixo vertical limitado ao intervalo entre os percentis 5 e 95
     val (minPace, maxPace) = PaceSeriesCalculator.axisRange(paceSeries)
     val segments = PaceSeriesCalculator.splitIntoSegments(paceSeries)
-    val minTime = paceSeries.first().timeSeconds
-    val maxTime = paceSeries.last().timeSeconds
+    val maxTime = max(1L, paceSeries.last().timeSeconds)
+    val midPace = (minPace + maxPace) / 2.0
+    val averageInRange = averagePaceSeconds != null && averagePaceSeconds >= minPace && averagePaceSeconds <= maxPace
+    val averageColor = TextColor.copy(alpha = 0.55f)
 
-    val minPaceFormatted = PaceCalculator.formatPace(minPace)
-    val maxPaceFormatted = PaceCalculator.formatPace(maxPace)
+    fun clock(totalSeconds: Long): String = "%02d:%02d".format(totalSeconds / 60, totalSeconds % 60)
 
     Column(modifier = modifier) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "Mais rápido: $minPaceFormatted /km",
-                style = MaterialTheme.typography.labelSmall,
-                color = Olive
-            )
-            Text(
-                text = "Mais lento: $maxPaceFormatted /km",
-                style = MaterialTheme.typography.labelSmall,
-                color = TextMuted
-            )
+        // Resumo: três colunas iguais com divisor
+        Row(modifier = Modifier.fillMaxWidth().testTag("detail.pace.stats")) {
+            PaceStat("Mais rápido", PaceCalculator.formatPace(minPace), Olive, Modifier.weight(1f), divider = false)
+            PaceStat("Média", PaceCalculator.formatPace(averagePaceSeconds), TextColor, Modifier.weight(1f), divider = true, dashedLegend = true)
+            PaceStat("Mais lento", PaceCalculator.formatPace(maxPace), TextColor, Modifier.weight(1f), divider = true)
         }
 
-        Spacer(modifier = Modifier.height(EliteSpacing.xs))
+        Spacer(modifier = Modifier.height(14.dp))
 
-        Canvas(modifier = Modifier.fillMaxWidth().weight(1f)) {
-            val w = size.width
-            val h = size.height
-            val padX = 16f
-            val padY = 16f
+        // Eixo Y (36dp) + gráfico. Altura total 154dp = 7dp de folga + 140dp úteis + 7dp de folga
+        Row(modifier = Modifier.fillMaxWidth().height(154.dp)) {
+            Box(modifier = Modifier.width(36.dp).fillMaxHeight().testTag("detail.pace.chart.yaxis")) {
+                PaceTick(PaceCalculator.formatPace(minPace), Olive, Modifier.align(Alignment.TopEnd))
+                PaceTick(PaceCalculator.formatPace(midPace), TextMuted, Modifier.align(Alignment.TopEnd).offset(y = 70.dp))
+                PaceTick(PaceCalculator.formatPace(maxPace), TextMuted, Modifier.align(Alignment.TopEnd).offset(y = 140.dp))
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+            Canvas(modifier = Modifier.weight(1f).fillMaxHeight().testTag("detail.pace.chart.plot")) {
+                val w = size.width
+                val top = 7.dp.toPx()
+                val plotH = 140.dp.toPx()
+                val paceDelta = (maxPace - minPace).coerceAtLeast(1.0)
+                val gridStroke = 1.dp.toPx()
 
-            val timeDelta = max(1L, maxTime - minTime).toDouble()
-            val paceDelta = max(1.0, maxPace - minPace)
-
-            // Cada trecho contínuo é uma linha; intervalos longos não são ligados
-            segments.forEach { segment ->
-                val xyPoints = segment.map { pt ->
-                    val normX = ((pt.timeSeconds - minTime) / timeDelta).toFloat().coerceIn(0f, 1f)
-                    val normY = ((pt.paceSecondsPerKm - minPace) / paceDelta).toFloat().coerceIn(0f, 1f)
-                    Offset(padX + normX * (w - 2 * padX), padY + normY * (h - 2 * padY))
+                // Grade: topo, meio e base
+                listOf(0f, 0.5f, 1f).forEach { f ->
+                    val y = top + plotH * f
+                    drawLine(GridLine, Offset(0f, y), Offset(w, y), strokeWidth = gridStroke)
                 }
-                if (xyPoints.size == 1) {
-                    drawCircle(brush = SolidColor(Olive), radius = 4f, center = xyPoints[0])
-                } else {
-                    val path = Path()
-                    xyPoints.forEachIndexed { index, o ->
-                        if (index == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y)
-                    }
-                    drawPath(
-                        path = path,
-                        brush = SolidColor(Olive),
-                        style = Stroke(width = 4f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+                // Média: linha tracejada (só se estiver dentro do eixo)
+                if (averageInRange && averagePaceSeconds != null) {
+                    val y = top + (((averagePaceSeconds - minPace) / paceDelta).toFloat().coerceIn(0f, 1f)) * plotH
+                    drawLine(
+                        color = averageColor,
+                        start = Offset(0f, y),
+                        end = Offset(w, y),
+                        strokeWidth = 1.5.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
                     )
                 }
+
+                // Cada trecho contínuo é uma linha; intervalos longos não são ligados
+                segments.forEach { segment ->
+                    val xyPoints = segment.map { pt ->
+                        val normX = (pt.timeSeconds.toFloat() / maxTime.toFloat()).coerceIn(0f, 1f)
+                        val normY = ((pt.paceSecondsPerKm - minPace) / paceDelta).toFloat().coerceIn(0f, 1f)
+                        Offset(normX * w, top + normY * plotH)
+                    }
+                    if (xyPoints.size == 1) {
+                        drawCircle(brush = SolidColor(Olive), radius = 2.5.dp.toPx(), center = xyPoints[0])
+                    } else {
+                        val path = Path()
+                        xyPoints.forEachIndexed { index, o ->
+                            if (index == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y)
+                        }
+                        drawPath(
+                            path = path,
+                            brush = SolidColor(Olive),
+                            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                        )
+                    }
+                }
             }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // Eixo X: início, meio e fim (mesma largura nos 3 rótulos, então o do meio fica centralizado)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 42.dp).testTag("detail.pace.xaxis"),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            listOf(0L, maxTime / 2, maxTime).forEach { sec ->
+                Text(
+                    text = clock(sec),
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TextMuted,
+                    style = TextStyle(fontFeatureSettings = "tnum")
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Text(
+            text = "Cada ponto é a média dos últimos 30 segundos. Onde o GPS falhou, a linha é interrompida.",
+            fontSize = 11.sp,
+            lineHeight = 15.sp,
+            color = TextMuted,
+            modifier = Modifier.testTag("detail.pace.footnote")
+        )
+    }
+}
+
+/** Valor do eixo vertical do gráfico de ritmo (11sp, alinhado à direita, números tabulares). */
+@Composable
+private fun PaceTick(text: String, color: Color, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        fontWeight = FontWeight.Medium,
+        color = color,
+        textAlign = TextAlign.End,
+        maxLines = 1,
+        style = TextStyle(fontFeatureSettings = "tnum"),
+        modifier = modifier
+    )
+}
+
+/** Coluna do resumo do ritmo: rótulo (11,5sp) + valor grande em Barlow Condensed + "/km". */
+@Composable
+private fun PaceStat(
+    label: String,
+    value: String,
+    valueColor: Color,
+    modifier: Modifier = Modifier,
+    divider: Boolean,
+    dashedLegend: Boolean = false
+) {
+    val base = if (divider) {
+        modifier
+            .drawBehind {
+                drawLine(GridLine, Offset(0f, 0f), Offset(0f, size.height), strokeWidth = 1.dp.toPx())
+            }
+            .padding(start = 12.dp)
+    } else {
+        modifier
+    }
+    Column(modifier = base) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (dashedLegend) {
+                Canvas(modifier = Modifier.size(14.dp, 2.dp)) {
+                    drawLine(
+                        color = TextColor.copy(alpha = 0.55f),
+                        start = Offset(0f, size.height / 2),
+                        end = Offset(size.width, size.height / 2),
+                        strokeWidth = 1.5.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
+                    )
+                }
+                Spacer(modifier = Modifier.width(5.dp))
+            }
+            Text(
+                text = label,
+                fontSize = 11.5.sp,
+                lineHeight = 16.sp,
+                fontWeight = FontWeight.Medium,
+                color = TextMuted,
+                maxLines = 1
+            )
+        }
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                text = value,
+                fontFamily = EliteDisplayFont,
+                fontWeight = FontWeight.Bold,
+                fontSize = 26.sp,
+                lineHeight = 28.sp,
+                color = valueColor,
+                style = TextStyle(fontFeatureSettings = "tnum")
+            )
+            Spacer(modifier = Modifier.width(3.dp))
+            Text(
+                text = "/km",
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = TextMuted,
+                modifier = Modifier.padding(bottom = 3.dp)
+            )
         }
     }
 }
