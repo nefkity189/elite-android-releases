@@ -20,8 +20,8 @@ android {
     applicationId = "com.elite.sch.app"
     minSdk = 26
     targetSdk = 37
-    versionCode = 78
-                                    versionName = "1.0.79"
+    versionCode = 80
+    versionName = "1.1.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     buildConfigField("boolean", "PLAY_DISTRIBUTION", (distributionChannel == "play").toString())
@@ -55,6 +55,7 @@ android {
 
   buildTypes {
     release {
+      buildConfigField("boolean", "UPGRADE_PREVIEW", "false")
       isCrunchPngs = false
       isMinifyEnabled = false
       isShrinkResources = false
@@ -64,6 +65,11 @@ android {
     }
     debug {
       isDebuggable = true
+      buildConfigField("boolean", "UPGRADE_PREVIEW", providers.gradleProperty("upgradePreview").orElse("false").get().toBoolean().toString())
+      if (providers.gradleProperty("upgradePreview").orElse("false").get().toBoolean()) {
+        versionNameSuffix = "-preview"
+        resValue("string", "app_name", "ELITE TESTE")
+      }
     }
   }
   compileOptions {
@@ -74,6 +80,7 @@ android {
   buildFeatures {
     compose = true
     buildConfig = true
+    resValues = true
   }
   composeOptions {
     kotlinCompilerExtensionVersion = "1.5.14"
@@ -108,6 +115,8 @@ secrets {
   propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
   ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
+  // O parser Java trata comentários precedidos por BOM como propriedades.
+  ignoreList.add(".*#.*")
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
