@@ -162,18 +162,20 @@ fun CompetitionPill(
     modifier: Modifier = Modifier,
     active: Boolean = false,
     color: Color = Olive,
+    /** true = selo mais baixo (28dp, texto 12sp) para ficar ao lado de um rótulo sem pesar (ex.: contagem da sala). */
+    compact: Boolean = false,
     onClick: (() -> Unit)? = null
 ) {
     val shape = RoundedCornerShape(24.dp)
     Row(
-        modifier = modifier.heightInMin(34.dp).clip(shape)
+        modifier = modifier.heightInMin(if (compact) 28.dp else 34.dp).clip(shape)
             .background(if (active) color.copy(alpha = .15f) else CardElevated)
             .border(1.dp, if (active) color.copy(alpha = .55f) else Line, shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = if (compact) 10.dp else 12.dp, vertical = if (compact) 4.dp else 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
-    ) { CompetitionText(text, size = 13, color = if (active) color else EliteText, bold = active, maxLines = 1) }
+    ) { CompetitionText(text, size = if (compact) 12 else 13, color = if (active) color else EliteText, bold = active, maxLines = 1) }
 }
 
 private fun Modifier.heightInMin(value: androidx.compose.ui.unit.Dp): Modifier =
@@ -281,12 +283,12 @@ fun PremiumCompetitionCard(
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(Modifier.clip(RoundedCornerShape(10.dp)).background(Brass).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.WorkspacePremium, null, tint = Color(0xFF0E1306), modifier = Modifier.size(12.dp))
-                        Spacer(Modifier.width(4.dp)); CompetitionText("PREMIUM", size = 10, color = Color(0xFF0E1306), bold = true, letterSpacing = .9f)
+                        Spacer(Modifier.width(4.dp)); CompetitionText("GRÁTIS", size = 10, color = Color(0xFF0E1306), bold = true, letterSpacing = .9f)
                     }
                     CompetitionText("COMPETIÇÃO ONLINE", size = 22, display = true, bold = true, maxLines = 1)
                 }
                 Box(Modifier.size(34.dp).clip(CircleShape).background(BrassSoft).border(1.dp, Brass, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(if (isPremium) Icons.Default.ChevronRight else Icons.Default.Lock, if (isPremium) "Abrir competição" else "Acesso Premium", tint = Brass, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.ChevronRight, "Abrir competição", tint = Brass, modifier = Modifier.size(18.dp))
                 }
             }
             Row(
