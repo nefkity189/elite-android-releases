@@ -14,14 +14,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 
 /** Guarda a escolha de aparência neste aparelho (não depende de conta e não é apagada ao sair). */
-class AppearanceStore private constructor(private val store: DataStore<Preferences>) {
+class AppearanceStore private constructor(private val context: Context, private val store: DataStore<Preferences>) {
     companion object {
         private val accent = stringPreferencesKey("accent")
         private val pureBlack = booleanPreferencesKey("pure_black")
         @Volatile private var instance: AppearanceStore? = null
 
         fun get(context: Context): AppearanceStore = instance ?: synchronized(this) {
-            instance ?: AppearanceStore(PreferenceDataStoreFactory.create(
+            instance ?: AppearanceStore(context.applicationContext, PreferenceDataStoreFactory.create(
                 scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
             ) { context.applicationContext.preferencesDataStoreFile("appearance_store") }).also { instance = it }
         }
@@ -34,12 +34,20 @@ class AppearanceStore private constructor(private val store: DataStore<Preferenc
         EliteAppearance.pureBlack = prefs[pureBlack] ?: false
     }
 
-    suspend fun save(accentKey: String, pureBlackBackground: Boolean) {
+    suspend fun save(accentKey: String, pureBlackBackground: Boolean, syncCloud: Boolean = true) {
         store.edit { prefs ->
             prefs[accent] = accentKey
             prefs[pureBlack] = pureBlackBackground
         }
         EliteAppearance.accentKey = accentKey
         EliteAppearance.pureBlack = pureBlackBackground
+        if (syncCloud) com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid?.let {
+            com.elite.sch.app.data.cloud.ProfileSettingsCloudSync.schedule(context, it)
+        }
+    }
+
+    suspend fun snapshot(): Pair<String, Boolean> {
+        val prefs = store.data.first()
+        return (prefs[accent] ?: ElitePalettes.first().key) to (prefs[pureBlack] ?: false)
     }
 }

@@ -1,6 +1,7 @@
 package com.elite.sch.app.ui.screens
 
 import android.net.Uri
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -40,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +82,8 @@ import com.elite.sch.app.ui.theme.RedText
 import com.elite.sch.app.ui.theme.Text as TextColor
 import com.elite.sch.app.ui.theme.TextMuted
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /**
  * Dados da conta: foto, nome, e-mail (só leitura), nascimento e estado numa tela só.
@@ -94,7 +98,7 @@ fun AccountDataScreen(
     birthDate: String?,
     dialog: AccountDialog,
     onBack: () -> Unit,
-    onSave: (name: String, birthDate: String?, newPhoto: Uri?) -> Unit,
+    onSave: suspend (name: String, birthDate: String?, newPhoto: Uri?) -> Unit,
     onPickUf: () -> Unit,
     onRequestSignOut: () -> Unit,
     onSignOut: () -> Unit,
@@ -111,6 +115,8 @@ fun AccountDataScreen(
     var pickedPhoto by remember { mutableStateOf<Uri?>(null) }
     var selectedUf by remember { mutableStateOf<String?>(null) }
     var requestDeletion by remember(account.uid) { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(photoPath) { pickedPhoto = null }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -218,10 +224,22 @@ fun AccountDataScreen(
                 text = "Salvar",
                 onClick = {
                     val birth = birthDigits.takeIf { it.length == 8 }?.let { "${it.substring(0, 2)}/${it.substring(2, 4)}/${it.substring(4)}" }
-                    onSave(nameInput.trim(), birth, pickedPhoto)
-                    Toast.makeText(context, "Dados salvos", Toast.LENGTH_SHORT).show()
+                    if (!saving) scope.launch {
+                        saving = true
+                        try {
+                            onSave(nameInput.trim(), birth, pickedPhoto)
+                            Toast.makeText(context, "Dados salvos", Toast.LENGTH_SHORT).show()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            Log.e("AccountDataScreen", "Falha ao salvar dados da conta", error)
+                            Toast.makeText(context, "Não foi possível salvar. Verifique a conexão e tente novamente.", Toast.LENGTH_LONG).show()
+                        } finally {
+                            saving = false
+                        }
+                    }
                 },
-                enabled = canSave,
+                enabled = canSave && !saving,
                 modifier = Modifier.fillMaxWidth().height(56.dp).testTag("account_data_save")
             )
         }

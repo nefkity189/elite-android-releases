@@ -22,6 +22,7 @@ class EliteApplication : Application(), Configuration.Provider {
         }
         com.elite.sch.app.weather.UpgradeFeatures.start(this)
         com.elite.sch.app.data.cloud.CloudPlanSync.start(this)
+        com.elite.sch.app.data.cloud.ProfileSettingsCloudSync.start(this)
         com.google.firebase.auth.FirebaseAuth.getInstance().addAuthStateListener {
             if (it.currentUser != null) com.elite.sch.app.worker.scheduleAutomaticHealthHistory(this)
         }

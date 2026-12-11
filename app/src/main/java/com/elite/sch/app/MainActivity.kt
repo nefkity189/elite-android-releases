@@ -681,6 +681,17 @@ fun AppNavigation(
 
     val profileExtrasStore = remember { com.elite.sch.app.account.ProfileExtrasStore.get(context) }
     val profileExtras by profileExtrasStore.extras.collectAsStateWithLifecycle(initialValue = com.elite.sch.app.account.ProfileExtras())
+    val photoUid = (accountState as? AuthState.SignedIn)?.account?.uid
+    val accountPhotoPath = profileExtras.photoPath.takeIf { profileExtras.photoOwnerUid == photoUid }
+    val photoRefreshKey = when (state.currentScreen) {
+        is AppScreen.Profile -> "profile"
+        is AppScreen.AccountData -> "account"
+        else -> null
+    }
+    LaunchedEffect(photoUid, photoRefreshKey) {
+        if (photoUid != null) runCatching { profileExtrasStore.syncPhotoFromCloud(context, photoUid) }
+            .onFailure { android.util.Log.w("ProfilePhoto", "Não foi possível atualizar a foto da nuvem", it) }
+    }
 
     val isMainTabScreen = state.currentScreen is AppScreen.Today ||
             state.currentScreen is AppScreen.FullPlan ||
@@ -930,7 +941,7 @@ fun AppNavigation(
                             onAccountSignOut = viewModel::onSignOutConfirm,
                             onAccountUfConfirm = viewModel::onUfConfirm,
                             onAccountDelete = viewModel::onAccountDelete,
-                            accountPhotoPath = profileExtras.photoPath,
+                            accountPhotoPath = accountPhotoPath,
                             onOpenAccountData = { viewModel.navigateTo(AppScreen.AccountData) },
                             onOpenAppearance = { viewModel.navigateTo(AppScreen.Appearance) }
                         )
@@ -945,18 +956,16 @@ fun AppNavigation(
                             com.elite.sch.app.ui.screens.AccountDataScreen(
                                 account = signedInAccount,
                                 userName = state.userName,
-                                photoPath = profileExtras.photoPath,
+                                photoPath = accountPhotoPath,
                                 birthDate = profileExtras.birthDate,
                                 dialog = accountDialog,
                                 onBack = viewModel::navigateBack,
                                 onSave = { name, birth, newPhoto ->
-                                    if (name != state.userName) viewModel.setUserName(name)
-                                    appScope.launch {
-                                        profileExtrasStore.setBirthDate(birth)
-                                        if (newPhoto != null && !profileExtrasStore.savePhoto(context, newPhoto)) {
-                                            android.widget.Toast.makeText(context, "Não foi possível usar essa foto.", android.widget.Toast.LENGTH_SHORT).show()
-                                        }
+                                    if (newPhoto != null) check(profileExtrasStore.savePhoto(context, signedInAccount.uid, newPhoto)) {
+                                        "Não foi possível ler essa foto. Escolha outra imagem."
                                     }
+                                    profileExtrasStore.setBirthDate(birth)
+                                    if (name != state.userName) viewModel.setUserName(name)
                                 },
                                 onPickUf = { viewModel.openAccountDialog(AccountDialog.UfSheet) },
                                 onRequestSignOut = { viewModel.openAccountDialog(AccountDialog.SignOut) },
