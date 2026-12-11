@@ -31,6 +31,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -97,13 +98,18 @@ import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -118,6 +124,7 @@ import androidx.compose.ui.semantics.semantics
 import com.elite.sch.app.ui.components.stepTypeColor
 import com.elite.sch.app.service.RunState
 import com.elite.sch.app.ui.components.FreeRunLayout
+import com.elite.sch.app.ui.components.TimerWithHeartRate
 import com.elite.sch.app.ui.components.MapViewComposable
 import com.elite.sch.app.ui.components.MetricBlock
 import com.elite.sch.app.ui.components.rememberEliteWindowSizeClass
@@ -234,6 +241,10 @@ fun ActiveRunScreen(
 
     val distanceKm = "%.2f".format(runState.totalDistanceMeters / 1000.0)
     val heartSensor by com.elite.sch.app.service.HeartRateSensor.state.collectAsState()
+    // FC só vale com leitura de menos de 15 s (mesma regra de antes); alimenta o selo ao lado do cronômetro.
+    val heartBpm: Int? = heartSensor.bpm?.takeIf { android.os.SystemClock.elapsedRealtime() - heartSensor.measuredAt < 15000 }
+    // Clima lido uma única vez: o chip (cabeçalho) e o alerta (RunWeatherOverlay) usam o mesmo resultado.
+    val weather = com.elite.sch.app.weather.rememberWeather(runState.currentMapPoint)
 
     val locationManager = remember { context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager }
     val isDeviceGpsEnabled = locationManager?.isProviderEnabled(LocationManager.GPS_PROVIDER) ?: true
@@ -266,6 +277,24 @@ fun ActiveRunScreen(
         var mapDark by rememberSaveable { mutableStateOf(false) }
         var mapStreetNames by rememberSaveable { mutableStateOf(true) }
         var bottomBlockHeightPx by remember { mutableStateOf(0) }
+        // Duas visualizações da corrida: "detalhada" (padrão, medidas grandes + mapa embaixo) e "mapa em destaque"
+        // (mapa em tela cheia + painel compacto). A escolha é lembrada para as próximas corridas.
+        val runUiPrefs = remember { context.getSharedPreferences("elite_run_ui", Context.MODE_PRIVATE) }
+        var mapFocusPref by rememberSaveable { mutableStateOf(runUiPrefs.getBoolean("map_focus", false)) }
+        // Sem mapa (GPS desligado) não há o que destacar: cai na visualização detalhada.
+        val mapFocus = mapFocusPref && showMapDuringRun && runState.isGpsRequested
+        val setMapFocus: (Boolean) -> Unit = { value ->
+            mapFocusPref = value
+            runUiPrefs.edit().putBoolean("map_focus", value).apply()
+        }
+        // Degradê sobre o mapa acompanha a base real do bloco de medidas (hero): sem isso, no mapa claro
+        // a linha de Altitude/Ganho ficava depois do ponto em que o degradê fixo já tinha zerado.
+        var heroBottomInRoot by remember { mutableStateOf(0f) }
+        // Base da pilha do topo (cabeçalho + aviso + coach [+ hero na visualização detalhada]); no mapa em destaque
+        // a bússola desce para ficar abaixo do aviso/coach em vez de bater neles.
+        var topStackBottomInRoot by remember { mutableStateOf(0f) }
+        var scrimTopInRoot by remember { mutableStateOf(0f) }
+        var scrimHeightPx by remember { mutableStateOf(0) }
         val mapBaseStyle = remember(mapBaseStyleName) { MapBaseStyle.valueOf(mapBaseStyleName) }
         val mapOnline = !mapPreferences.useOfflineMap
         val toastOnlineOnly = { android.widget.Toast.makeText(context, "Disponível só no mapa online", android.widget.Toast.LENGTH_SHORT).show() }
@@ -354,10 +383,23 @@ fun ActiveRunScreen(
             .background(Background)
             .statusBarsPadding()
             .navigationBarsPadding()
+            // Origem comum (topo/altura da área útil) para o hero, o mapa e o degradê (HANDOFF v5/v6)
+            .onGloballyPositioned {
+                scrimTopInRoot = it.positionInRoot().y
+                scrimHeightPx = it.size.height
+            }
             .testTag("screen_active_run")
     ) {
-        // ============ MAPA EM TELA CHEIA (background) ============
-        if (showMapDuringRun && runState.isGpsRequested) {
+        // ============ MAPA SÓ ABAIXO DO BLOCO DE MEDIDAS (HANDOFF v6) ============
+        // O mapa não fica mais atrás do cronômetro e das medidas: ele começa na base do hero e vai até o fim da tela
+        // (a barra de ações fica por cima). Só é criado depois que o hero foi medido, para não "pular" de tamanho.
+        val mapDensity = LocalDensity.current
+        val mapTopDp = if (mapFocus) 0.dp else with(mapDensity) { (heroBottomInRoot - scrimTopInRoot).coerceAtLeast(0f).toDp() }
+        val mapBottomInsetDp = with(mapDensity) { bottomBlockHeightPx.toDp() }
+        val mapCompassTopDp = if (mapFocus) with(mapDensity) {
+            maxOf(80.dp.toPx(), topStackBottomInRoot - scrimTopInRoot + 8.dp.toPx()).toDp()
+        } else 16.dp
+        if (showMapDuringRun && runState.isGpsRequested && scrimHeightPx > 0 && (mapFocus || heroBottomInRoot > 0f)) {
             MapViewComposable(
                 points = runState.routePoints ?: emptyList(),
                 currentLocation = runState.currentMapPoint,
@@ -369,21 +411,56 @@ fun ActiveRunScreen(
                             darkEnabled = mapDark,
                             baseStyle = mapBaseStyle,
                             showStreetNames = mapStreetNames,
+                // Bússola 16dp abaixo do topo do mapa (que agora começa na base do hero) (HANDOFF v4/v6)
+                // Mapa em destaque: a bússola fica logo abaixo da engrenagem (que ocupa y 16..72dp)
+                compassTopOffset = mapCompassTopDp,
+                // Câmera centraliza o ponto na parte do mapa que não fica sob a barra de ações
+                cameraBottomInset = mapBottomInsetDp,
                 modifier = Modifier
                     .fillMaxSize()
+                    .padding(top = mapTopDp)
                     .testTag("map_view_realtime")
             )
 
-            // Gradiente vertical Elite sobre o mapa (SPEC seção 7):
-            // 0.00 → 0.96, 0.30 → 0.94, 0.43 → 0.90, 0.53 → 0.00, 0.76 → 0.00, 1.00 → 0.85
+            // Gradiente sobre o mapa (HANDOFF v6): sólido (Background) até a base do hero, que é onde o mapa começa,
+            // some em 40dp (borda suave de cima do mapa); trecho de baixo (0.76 → 0.85) como antes.
             // Cor base: Elite Background (#0A0B09). Desenhar acima do mapa, abaixo do conteúdo.
             // Não esticar para baixo do ponto de posição (ele apagaria o trajeto).
+            // Enquanto o hero não foi medido, usa as paradas fixas originais (EliteTopScrimStops).
+            val scrimFadePx = with(LocalDensity.current) { 40.dp.toPx() }
+            val scrimTopFocusPx = with(LocalDensity.current) { 150.dp.toPx() }
+            val scrimStops = remember(heroBottomInRoot, scrimTopInRoot, scrimHeightPx, scrimFadePx, scrimTopFocusPx, mapFocus) {
+                if (mapFocus && scrimHeightPx > 0) {
+                    // Mapa em destaque: só um véu leve em cima (para os chips de GPS/clima e a engrenagem) e embaixo
+                    val h = scrimHeightPx.toFloat()
+                    arrayOf(
+                        0.00f to 0.65f,
+                        (scrimTopFocusPx / h).coerceAtMost(0.40f) to 0.00f,
+                        0.82f to 0.00f,
+                        1.00f to 0.45f,
+                    )
+                } else if (scrimHeightPx <= 0 || heroBottomInRoot <= 0f) {
+                    EliteTopScrimStops
+                } else {
+                    val h = scrimHeightPx.toFloat()
+                    val heroEnd = ((heroBottomInRoot - scrimTopInRoot) / h).coerceIn(0.20f, 0.80f)
+                    val fadeEnd = (heroEnd + scrimFadePx / h).coerceAtMost(0.90f)
+                    val bottomStart = maxOf(0.76f, fadeEnd).coerceAtMost(0.99f)
+                    arrayOf(
+                        0.00f to 1.00f,
+                        heroEnd to 1.00f,
+                        fadeEnd to 0.00f,
+                        bottomStart to 0.00f,
+                        1.00f to 0.85f,
+                    )
+                }
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            colorStops = EliteTopScrimStops
+                            colorStops = scrimStops
                                 .map { (fraction, alpha) -> fraction to Background.copy(alpha = alpha) }
                                 .toTypedArray()
                         )
@@ -412,13 +489,29 @@ fun ActiveRunScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top
             ) {
-                // GPS Status Chip (esquerda) - HTML: .chip{margin-top:8px;height:32px}
-                GpsStatusChip(
-                    runState = runState,
+                // Grupo esquerdo: chip de GPS + chip de clima (HANDOFF v1/v3).
+                // weight(1f) + padding(end = 8.dp): ocupa de x=16 até 8dp antes da engrenagem.
+                // O chip de clima é medido depois do GPS e recebe só o espaço que sobrar.
+                Row(
                     modifier = Modifier
-                        .padding(top = 8.dp)
-                        .testTag("gps_chip"),
-                )
+                        .weight(1f)
+                        .padding(end = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    // GPS Status Chip - HTML: .chip{margin-top:8px;height:32px}
+                    GpsStatusChip(
+                        runState = runState,
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .testTag("gps_chip"),
+                    )
+                    // Clima compacto: área de toque 48dp (y 16..64), pílula visual 32dp (y 24..56).
+                    // Sem padding(top): a área de 48dp já centraliza a pílula na altura do chip de GPS.
+                    if (weather != null) {
+                        com.elite.sch.app.weather.WeatherChip(weather, compact = true)
+                    }
+                }
 
                 // O RadialMenu é desenhado como overlay na raiz (abaixo), para abrir por cima de tudo
                 Spacer(modifier = Modifier.size(RunnaTheme.FabSize))
@@ -443,14 +536,50 @@ fun ActiveRunScreen(
                     ),
                 testTag = "battery_warning"
             )
-            if (heartSensor.bpm != null && android.os.SystemClock.elapsedRealtime() - heartSensor.measuredAt < 15000) {
-                Text("Frequência cardíaca: ${heartSensor.bpm} bpm", color = Text, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            if (runState.coachEnabled && !runState.isCompetition) {
+                val muted = runState.coachMutedUntilMillis > System.currentTimeMillis()
+                Row(
+                    modifier = Modifier.fillMaxWidth().then(
+                        if (mapFocus) Modifier
+                            // top = 16dp: a engrenagem (56dp, de y 16 a 72) invadia a borda de cima da pílula
+                            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(RunnaTheme.Glass)
+                            .border(BorderStroke(1.dp, RunnaTheme.Line), RoundedCornerShape(16.dp))
+                            .padding(start = 14.dp, end = 2.dp)
+                        else Modifier.padding(horizontal = 16.dp)
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = when {
+                            muted -> "Coach em pausa"
+                            runState.coachSpeaking -> "Coach falando"
+                            !runState.voiceEnabled -> "Áudio desligado"
+                            else -> "Coach acompanhando"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextColor,
+                        modifier = Modifier.weight(1f).testTag("coach_speech_status")
+                    )
+                    TextButton(onClick = {
+                        context.startService(Intent(context, com.elite.sch.app.service.RunTrackingService::class.java).apply {
+                            action = com.elite.sch.app.service.RunTrackingService.ACTION_MUTE_COACH
+                        })
+                    }, modifier = Modifier.testTag("coach_mute_ten_minutes")) {
+                        Text(if (muted) "Reativar" else "Silenciar 10 min", color = Olive)
+                    }
+                }
             }
 
             // --- HERO: Timer + Mode + Stats ---
             // HTML: .hero{padding-top:14px;display:flex;flex-direction:column;align-items:center}
-            Column(
-                modifier = Modifier.fillMaxWidth(),
+            // No mapa em destaque o hero não é desenhado: tempo, ritmo e distância vão para o painel compacto.
+            if (!mapFocus) Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onGloballyPositioned { heroBottomInRoot = it.boundsInRoot().bottom },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 // padding-top: 14dp (como HTML .hero)
@@ -461,7 +590,8 @@ fun ActiveRunScreen(
                         runState = runState,
                         totalTimeFormatted = totalTimeFormatted,
                         progress = 0f,
-                        testTag = "free_run_layout"
+                        testTag = "free_run_layout",
+                        heartBpm = heartBpm
                     )
                 } else {
                     // Layout para treino estruturado (compatibilidade)
@@ -498,6 +628,8 @@ fun ActiveRunScreen(
                                     Spacer(modifier = Modifier.height(8.dp))
                         
                                     // Timer with TimerRing (progress arc) - Teal for active, Amber for paused
+                                    // Selo de FC à esquerda do anel; anel centralizado (weight 1f nas duas pontas).
+                                    TimerWithHeartRate(heartBpm = heartBpm) {
                                     TimerRing(
                                         timeFormatted = totalTimeFormatted,
                                         progress = if (steps.isNotEmpty()) {
@@ -515,6 +647,7 @@ fun ActiveRunScreen(
                                                                                                                                                         textColor = if (runState.isPaused) Amber else Text,
                                         testTag = "timer_ring"
                                     )
+                                    }
                                     Spacer(modifier = Modifier.height(8.dp))
                         
                                     // Stats row (distance + pace)
@@ -540,8 +673,24 @@ fun ActiveRunScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
+                    .onGloballyPositioned { topStackBottomInRoot = it.positionInRoot().y }
             ) {
                 if (showMapDuringRun && runState.isGpsRequested) {
+                                        // Botão para trocar para o mapa em destaque (canto superior esquerdo do mapa)
+                                        if (!mapFocus) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopStart)
+                                                    .padding(start = 16.dp, top = 16.dp)
+                                            ) {
+                                                MapControlButton(
+                                                    icon = Icons.Filled.Fullscreen,
+                                                    onClick = { setMapFocus(true) },
+                                                    desc = "Mapa em destaque",
+                                                    testTag = "run_expand_map"
+                                                )
+                                            }
+                                        }
                                         // "Seguindo você" pill - canto inferior esquerdo do spacer
                                         // HTML: .follow{position:absolute;left:16px;bottom:14px;padding:7px 13px;border-radius:15px}
                                         // O texto muda conforme o modo escolhido em Perfil > Modo de câmera padrão
@@ -574,7 +723,30 @@ fun ActiveRunScreen(
                                         modifier = Modifier.fillMaxWidth().onSizeChanged { bottomBlockHeightPx = it.height },
                                         verticalArrangement = Arrangement.Bottom
                                     ) {
-                                        if (runState.nextStep != null && !isFreeRun) {
+                                        if (mapFocus) {
+                                            val panelStatus = when {
+                                                runState.isPaused -> "Pausado"
+                                                isFreeRun -> "Corrida livre"
+                                                else -> "$stepActionLabel · Etapa ${runState.currentStepIndex + 1} de ${steps.size}"
+                                            }
+                                            val panelColor = when {
+                                                runState.isPaused -> Amber
+                                                isFreeRun -> Olive
+                                                else -> stepColor
+                                            }
+                                            RunMapPanel(
+                                                statusText = panelStatus,
+                                                statusColor = panelColor,
+                                                timeFormatted = totalTimeFormatted,
+                                                paceFormatted = runState.averagePaceFormatted,
+                                                distanceKm = "%.2f".format(runState.totalDistanceMeters / 1000.0),
+                                                heartBpm = heartBpm,
+                                                nextStepText = if (runState.nextStep != null && !isFreeRun)
+                                                    "A seguir: ${runState.nextStep.instruction} ${runState.nextStep.durationFormatted}" else null,
+                                                onCollapse = { setMapFocus(false) },
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                                            )
+                                        } else if (runState.nextStep != null && !isFreeRun) {
                                             Card(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
@@ -708,6 +880,13 @@ fun ActiveRunScreen(
                 }
             }
         }
+
+        com.elite.sch.app.weather.RunWeatherOverlay(
+            weather = weather,
+            sessionKey = runState.sessionStartMillis,
+            elapsedSeconds = runState.elapsedSeconds,
+            active = runState.isRunning && !runState.isPaused && !runState.isCompetition
+        )
 
         // ============ OVERLAY: fechar menu ao tocar fora + RadialMenu ============
         if (radialOpen) {
@@ -1230,3 +1409,81 @@ fun HoldToFinishGradientButton(
         }
     }
                     }
+
+/**
+ * Painel compacto da visualização "mapa em destaque": faixa de status (corrida livre / etapa / pausado) com o botão
+ * de voltar à visualização detalhada, e as medidas principais (tempo, ritmo, distância e, se houver sensor, FC).
+ * Usa só dados que a tela já tem; não cria funções novas.
+ */
+@Composable
+private fun RunMapPanel(
+    statusText: String,
+    statusColor: Color,
+    timeFormatted: String,
+    paceFormatted: String,
+    distanceKm: String,
+    heartBpm: Int?,
+    nextStepText: String?,
+    onCollapse: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(RunnaTheme.Glass)
+            .border(BorderStroke(1.dp, RunnaTheme.Line), shape)
+            .testTag("run_map_panel")
+    ) {
+        // Faixa de status
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(statusColor.copy(alpha = 0.16f))
+                .padding(start = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = statusText,
+                style = com.elite.sch.app.ui.theme.EliteTextStyles.BodySmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                color = statusColor,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).testTag("run_map_panel_status")
+            )
+            androidx.compose.material3.IconButton(onClick = onCollapse, modifier = Modifier.size(44.dp).testTag("run_collapse_map")) {
+                Icon(Icons.Filled.FullscreenExit, contentDescription = "Voltar à visualização detalhada", tint = RunnaTheme.Text)
+            }
+        }
+        // Medidas
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RunMapMetric("Tempo", timeFormatted, Modifier.weight(1f))
+            RunMapMetric("Ritmo (min/km)", paceFormatted, Modifier.weight(1f))
+            RunMapMetric("Distância (km)", distanceKm, Modifier.weight(1f))
+            if (heartBpm != null) RunMapMetric("FC (bpm)", "$heartBpm", Modifier.weight(0.8f))
+        }
+        if (nextStepText != null) {
+            Text(
+                text = nextStepText,
+                style = com.elite.sch.app.ui.theme.EliteTextStyles.BodySmall,
+                color = RunnaTheme.Muted,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun RunMapMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = com.elite.sch.app.ui.theme.EliteNumberStyles.MetricMedium, color = RunnaTheme.Text, maxLines = 1)
+        Text(label, style = com.elite.sch.app.ui.theme.EliteTextStyles.BodySmall, color = RunnaTheme.Muted, maxLines = 1)
+    }
+}

@@ -229,12 +229,13 @@ fun DateChangeDialogSection(
 
     if (showEndDatePicker) {
         val minEnd = activePlan?.let {
-            try { LocalDate.parse(it.dataInicio).plusWeeks(PlanGenerator.getMinimumWeeks(frequenciaExercicio).toLong()).minusDays(1) } catch (_: Exception) { null }
+            try { com.elite.sch.app.generator.PlanRegenerator.minimumEndDate(it, frequenciaExercicio) } catch (_: Exception) { null }
         } ?: currentDate
         EliteDatePickerDialog(
             initial = selectedEndDate,
             minDate = if (minEnd.isBefore(currentDate)) currentDate else minEnd,
-            maxDate = currentDate.plusWeeks(16),
+            maxDate = activePlan?.let { com.elite.sch.app.generator.PlanRegenerator.maximumEndDate(it, currentDate).coerceAtLeast(currentDate) }
+                ?: currentDate.plusWeeks(16),
             onConfirm = {
                 selectedEndDate = it
                 showEndDatePicker = false
@@ -312,8 +313,7 @@ fun DateChangeDialogSection(
                         }
                     }
                 } else {
-                    val minWeeks = PlanGenerator.getMinimumWeeks(frequenciaExercicio)
-                    val errorMessage = previewError ?: "Data inválida. O plano deve ter no mínimo $minWeeks semanas desde o início e no máximo 16 semanas restantes a partir de hoje."
+                    val errorMessage = previewError ?: "Data inválida. Escolha uma data dentro dos limites de duração do seu plano."
                     EliteCard(
                         shape = EliteShape.md,
                         modifier = Modifier

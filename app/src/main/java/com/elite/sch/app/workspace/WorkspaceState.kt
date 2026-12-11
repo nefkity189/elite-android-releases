@@ -44,6 +44,7 @@ data class WorkspaceState(
     ),
     val dataInicio: LocalDate = LocalDate.now(),
     val totalSemanas: Int = 9,
+    val trainingInterview: com.elite.sch.app.generator.TrainingInterview? = null,
     val minSemanas: Int = 6,
     val dismissBatteryWarning: Boolean = false,
     val voiceEnabled: Boolean = true,
@@ -99,7 +100,8 @@ data class RunSummaryData(
     val elapsedSeconds: Long,
     val totalDistanceMeters: Double,
     val gpsDiagnostics: com.elite.sch.app.tracker.GpsDiagnostics? = null,
-    val routePoints: List<com.elite.sch.app.ui.state.MapPoint> = emptyList()
+    val routePoints: List<com.elite.sch.app.ui.state.MapPoint> = emptyList(),
+    val continuousRunMeters: Double? = null
 )
 
 /**
@@ -121,6 +123,8 @@ sealed interface AppScreen {
     data object CoachSettings : AppScreen
     data object HealthSettings : AppScreen
     data object PrivacyData : AppScreen
+    data object AccountData : AppScreen
+    data object Appearance : AppScreen
     data object ActiveRun : AppScreen
     data object WorkoutSummary : AppScreen
     data object PlanAdjustments : AppScreen

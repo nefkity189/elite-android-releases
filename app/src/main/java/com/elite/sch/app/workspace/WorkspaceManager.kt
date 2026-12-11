@@ -68,6 +68,17 @@ class WorkspaceManager(
 
     // Jobs de observação ativos
     private val observeJobs = mutableListOf<Job>()
+    private var hydrationJob: Job? = null
+
+    suspend fun suspendForAccountChange() {
+        hydrationJob?.cancel()
+        hydrationJob?.join()
+        observeJobs.forEach { it.cancel() }
+        observeJobs.forEach { it.join() }
+        observeJobs.clear()
+        currentRepository = null
+        _currentWorkspace.value = WorkspaceState()
+    }
 
     init {
         // Inicializa o workspace da modalidade salva
@@ -119,7 +130,7 @@ class WorkspaceManager(
         startObservations()
 
         // Carrega perfil e plano ativo (apenas ACTIVE + aceite registrado = acceptedAt > 0)
-        scope.launch {
+        hydrationJob = scope.launch {
             val profile = newRepo.runnerProfile.firstOrNull()
             val activePlan = newRepo.activePlan.firstOrNull()
 
@@ -162,13 +173,14 @@ class WorkspaceManager(
                 }
 
                 // Se já tem plano ativo COM ACEITE, vai para Today; senão, verifica onboarding
-                if (hasAcceptedPlan) {
+                // Keep the OAuth destination requested while the database was loading.
+                if (current.currentScreen !is AppScreen.HealthSettings && hasAcceptedPlan) {
                     updated = updated.copy(
                         currentScreen = AppScreen.Today,
                         screenStack = listOf(AppScreen.Today),
                         goalSelected = true
                     )
-                } else {
+                } else if (current.currentScreen !is AppScreen.HealthSettings) {
                     // Fluxo de onboarding condicional:
                     // - Se já completou onboarding para esta modalidade, vai direto para GoalSelection
                     // - Se nunca completou, começa do Welcome
@@ -209,6 +221,9 @@ class WorkspaceManager(
                                 current.currentScreen is AppScreen.Progress ||
                                 current.currentScreen is AppScreen.Profile ||
                                 current.currentScreen is AppScreen.PrivacyData ||
+                                current.currentScreen is AppScreen.AccountData ||
+                                current.currentScreen is AppScreen.Appearance ||
+                                current.currentScreen is AppScreen.HealthSettings ||
                                 current.currentScreen is AppScreen.ActiveRun ||
                                 current.currentScreen is AppScreen.PlanAdjustments ||
                                 current.currentScreen is AppScreen.WorkoutSummary) {
@@ -223,7 +238,10 @@ class WorkspaceManager(
                                 AppScreen.Today
                             } else if (current.currentScreen is AppScreen.Today ||
                                 current.currentScreen is AppScreen.Profile ||
-                                current.currentScreen is AppScreen.PrivacyData) {
+                                current.currentScreen is AppScreen.PrivacyData ||
+                                current.currentScreen is AppScreen.AccountData ||
+                                current.currentScreen is AppScreen.Appearance ||
+                                current.currentScreen is AppScreen.HealthSettings) {
                                 current.currentScreen
                             } else {
                                 AppScreen.Welcome
@@ -349,6 +367,20 @@ class WorkspaceManager(
     /**
      * Gera preview do plano usando o gerador tradicional (para 5K).
      */
+    fun generatePersonalizedPlan(input: com.elite.sch.app.generator.TrainingInterview) {
+        val state = _currentWorkspace.value
+        try {
+            val plan = com.elite.sch.app.generator.PersonalizedPlanGenerator.generate(
+                input, state.modality, state.dataInicio, state.diasSelecionados)
+            _uiStateUpdate { it.copy(previewPlan = plan, totalSemanas = input.weeks, trainingInterview = input,
+                frequenciaExercicio = if (input.weeklyKm == 0) "Nada" else "Outros",
+                previewErrorMessage = null) }
+            navigateTo(AppScreen.PlanPreview)
+        } catch (e: IllegalArgumentException) {
+            _uiStateUpdate { it.copy(previewErrorMessage = e.message ?: "Revise as respostas do plano.") }
+        }
+    }
+
     fun generatePreview() {
         val state = _currentWorkspace.value
         try {
@@ -464,7 +496,16 @@ class WorkspaceManager(
             avisoDistanciaAtivo = state.avisoDistanciaAtivo,
             avisoDistanciaMetros = state.avisoDistanciaMetros
         )
-        val planId = repo.saveProfileAndGeneratePlan(profile, previewPlan)
+        val planId = try {
+            repo.saveProfileAndGeneratePlan(profile, previewPlan)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            _uiStateUpdate { it.copy(isLoading = false) }
+            throw cancelled
+        } catch (error: Exception) {
+            android.util.Log.e("PersonalizedPlan", "Could not save plan", error)
+            _uiStateUpdate { it.copy(isLoading = false, previewErrorMessage = "Não foi possível salvar. Finalize uma corrida em andamento ou tente novamente.") }
+            return
+        }
 
         // Marca o plano como aceito e ativo
         val accepted = repo.acceptPlan(planId)
@@ -669,8 +710,9 @@ class WorkspaceManager(
      * Define dias por semana.
      */
     fun setDiasPorSemana(count: Int) {
-        val safeCount = count.coerceIn(2, 3)
-        val defaultDays = PlanGenerator.getDefaultDays(safeCount)
+        val long = currentModality in DatabaseProvider.longModalities
+        val safeCount = count.coerceIn(if(long) com.elite.sch.app.generator.LongDistancePlanGenerator.daysRange(currentModality) else 2..3)
+        val defaultDays = if (safeCount <= 3) PlanGenerator.getDefaultDays(safeCount) else if(safeCount == 4) listOf(DayOfWeek.TUESDAY,DayOfWeek.THURSDAY,DayOfWeek.SATURDAY,DayOfWeek.SUNDAY) else listOf(DayOfWeek.TUESDAY,DayOfWeek.WEDNESDAY,DayOfWeek.THURSDAY,DayOfWeek.SATURDAY,DayOfWeek.SUNDAY)
         _uiStateUpdate {
             it.copy(
                 diasPorSemana = safeCount,
@@ -689,7 +731,7 @@ class WorkspaceManager(
                 currentDays.remove(day)
             } else {
                 val forbidden = currentDays.flatMap { listOf(it.minus(1), it.plus(1)) }.toSet()
-                if (day !in forbidden && currentDays.size < current.diasPorSemana) {
+                if ((currentModality in DatabaseProvider.longModalities || day !in forbidden) && currentDays.size < current.diasPorSemana) {
                     currentDays.add(day)
                 }
             }
@@ -740,7 +782,7 @@ class WorkspaceManager(
         }
 
         // Para modalidades com distância, consulta o banco específico para verificar ACTIVE + aceite
-        if (modality in setOf("plano_2_5k", "plano_5k", "plano_10k")) {
+        if (modality in DatabaseProvider.paidModalities) {
             val db = DatabaseProvider.getDatabase(modality, application)
             val repo = PlanRepository(
                 database = db,
@@ -760,7 +802,7 @@ class WorkspaceManager(
                 AppScreen.Today
             } else {
                 when (modality) {
-                    "plano_5k", "plano_2_5k", "plano_10k" -> AppScreen.DaysSelection
+                    in DatabaseProvider.paidModalities -> AppScreen.DaysSelection
                     else -> AppScreen.GoalSelection
                 }
             }
@@ -876,7 +918,9 @@ class WorkspaceManager(
             it.copy(
                 runSummaryData = RunSummaryData(
                     sessionStartMillis = runState.sessionStartMillis.takeIf { it > 0 },
-                    sessionEndMillis = runState.sessionEndMillis.takeIf { it > 0 },
+                    // The finish button can reach this callback before ACTION_STOP is dispatched.
+                    sessionEndMillis = runState.sessionEndMillis.takeIf { it > 0 } ?: System.currentTimeMillis(),
+                    continuousRunMeters = runState.continuousRunMeters,
                     workoutId = workoutId,
                     workoutTitle = workoutTitle,
                     elapsedSeconds = elapsedSeconds,
@@ -1110,9 +1154,11 @@ class WorkspaceManager(
      * Cancela observadores ativos antes de limpar os bancos para evitar crashes.
      * Após limpeza, remove arquivos de backup, limpa DataStore e hidrata workspace limpo.
      */
-    suspend fun clearAllDataForAllModalities(onResult: (Boolean) -> Unit = {}) {
+    suspend fun clearAllDataForAllModalities(cloudUser: String? = com.elite.sch.app.data.cloud.CloudPlanSync.uid(), onResult: (Boolean) -> Unit = {}) {
         withContext(Dispatchers.IO) {
+            val clearedCloudModalities = mutableListOf<String>()
             try {
+                com.elite.sch.app.data.cloud.CloudPlanSync.beforeClear(application)
                 // 1. Cancela todos os observadores ativos e lembretes agendados
                 observeJobs.forEach { it.cancel() }
                 observeJobs.clear()
@@ -1136,7 +1182,8 @@ class WorkspaceManager(
                     DatabaseProvider.MODALIDADE_LIVRE,
                     DatabaseProvider.MODALIDADE_2_5K,
                     DatabaseProvider.MODALIDADE_5K,
-                    DatabaseProvider.MODALIDADE_10K
+                    DatabaseProvider.MODALIDADE_10K,
+            DatabaseProvider.MODALIDADE_21K, DatabaseProvider.MODALIDADE_42K, DatabaseProvider.MODALIDADE_50K
                 )
 
                 var allSuccess = true
@@ -1154,6 +1201,7 @@ class WorkspaceManager(
                             db.planDao().clearAllPlans()
                             db.runnerProfileDao().clearProfile()
                         }
+                        clearedCloudModalities.add(modality)
                     } catch (e: Exception) {
                         android.util.Log.e("WorkspaceManager", "Erro ao limpar banco da modalidade $modality", e)
                         allSuccess = false
@@ -1177,6 +1225,9 @@ class WorkspaceManager(
                     }
                     return@withContext
                 }
+
+                com.elite.sch.app.account.AccountLocalData.forgetCurrent(application)
+                com.elite.sch.app.progression.ModeCloudSync.markCleared(application, cloudUser)
 
                 // 4. Reseta estado do wizard
                 resetWizardState()
@@ -1241,6 +1292,8 @@ class WorkspaceManager(
                 withContext(Dispatchers.Main) {
                     onResult(false)
                 }
+            } finally {
+                com.elite.sch.app.data.cloud.CloudPlanSync.afterClear(application, clearedCloudModalities, user = cloudUser)
             }
         }
     }

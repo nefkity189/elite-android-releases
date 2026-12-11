@@ -20,8 +20,8 @@ android {
     applicationId = "com.elite.sch.app"
     minSdk = 26
     targetSdk = 37
-    versionCode = 87
-    versionName = "1.2.0"
+    versionCode = 88
+    versionName = "1.2.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     buildConfigField("boolean", "PLAY_DISTRIBUTION", (distributionChannel == "play").toString())

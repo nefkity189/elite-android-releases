@@ -18,6 +18,17 @@ data class RegenerationResult(
 
 object PlanRegenerator {
 
+    fun minimumEndDate(plan: PlanEntity, frequency: String): LocalDate {
+        val minWeeks = if (plan.modalidade == "plano_10k") {
+            if (frequency == "Nada") 12 else 9
+        } else PlanGenerator.getMinimumWeeks(frequency)
+        return LocalDate.parse(plan.dataInicio).plusWeeks(minWeeks.toLong()).minusDays(1)
+    }
+
+    fun maximumEndDate(plan: PlanEntity, today: LocalDate): LocalDate =
+        if (plan.modalidade == "plano_10k") LocalDate.parse(plan.dataInicio).plusWeeks(52).minusDays(1)
+        else today.plusWeeks(16)
+
     /**
      * Função pura que recalcula o plano de treino:
      * - Treinos concluídos ou pulados nunca mudam.
@@ -28,7 +39,7 @@ object PlanRegenerator {
      * - Distribui as semanas restantes até a nova data final, apenas nos dias escolhidos e sem dois dias seguidos.
      * - A data do último treino não passa da nova data final.
      * - Respeita o mínimo de semanas exigido pelo perfil (8 para "Nada", 6 nos demais) a partir do início do plano.
-     * - Respeita o máximo de 16 semanas restantes a partir de hoje.
+     * - Respeita 52 semanas totais no 10K; nos demais, 16 semanas restantes a partir de hoje.
      */
     fun regenerate(
         plan: PlanEntity,
@@ -40,21 +51,21 @@ object PlanRegenerator {
         etapaDeRetomada: Int? = null
     ): RegenerationResult {
         val planStartDate = LocalDate.parse(plan.dataInicio)
-        val minTotalWeeks = PlanGenerator.getMinimumWeeks(frequenciaExercicio)
+        val minEndDate = minimumEndDate(plan, frequenciaExercicio)
+        val minTotalWeeks = (java.time.temporal.ChronoUnit.DAYS.between(planStartDate, minEndDate.plusDays(1)) / 7).toInt()
 
         // Duração mínima a partir da data de início do plano:
-        val minEndDate = planStartDate.plusWeeks(minTotalWeeks.toLong()).minusDays(1)
         if (newEndDate.isBefore(minEndDate)) {
             throw IllegalArgumentException(
                 "A data final deve respeitar a duração mínima de $minTotalWeeks semanas a partir do início do plano ($minEndDate)."
             )
         }
 
-        // Máximo de 16 semanas restantes a partir de hoje
-        val maxRemainingEndDate = today.plusWeeks(16)
+        val maxRemainingEndDate = maximumEndDate(plan, today)
         if (newEndDate.isAfter(maxRemainingEndDate)) {
             throw IllegalArgumentException(
-                "A nova data final não pode ultrapassar o limite de 16 semanas restantes ($maxRemainingEndDate)."
+                "A nova data final não pode ultrapassar $maxRemainingEndDate" +
+                    if (plan.modalidade == "plano_10k") " (52 semanas desde o início)." else " (16 semanas restantes)."
             )
         }
 
@@ -120,6 +131,26 @@ object PlanRegenerator {
             } else {
                 candidate = candidate.plusDays(1)
             }
+        }
+
+        if (currentWorkouts.any { it.titulo.startsWith(PersonalizedPlanGenerator.TITLE_PREFIX) }) {
+            val remaining = toDelete.sortedBy { it.data }
+            require(newWorkoutDates.size >= remaining.size) {
+                "Esta data não comporta os treinos restantes com descanso. Escolha uma data final mais distante."
+            }
+            // Keep the personalized sessions intact; calendar changes must not restore generic stages.
+            val occupied = immutableWorkouts.map { LocalDate.parse(it.data) }.toSet()
+            val slots = newWorkoutDates.filter { date -> occupied.none { kotlin.math.abs(java.time.temporal.ChronoUnit.DAYS.between(it, date)) < 2 } }
+            require(slots.size >= remaining.size) { "Não há dias livres suficientes para preservar os treinos e o descanso." }
+            val moved = remaining.mapIndexed { index, workout ->
+                val slotIndex = if (remaining.size <= 1) 0 else index * (slots.size - 1) / (remaining.size - 1)
+                val date = slots[slotIndex]
+                workout.copy(id = 0, data = date.toString(),
+                    semanaIndex = (java.time.temporal.ChronoUnit.DAYS.between(planStartDate, date) / 7).toInt() + 1)
+            }
+            val last = (immutableWorkouts + moved).maxOfOrNull { LocalDate.parse(it.data) } ?: newEndDate
+            val weeks = ((java.time.temporal.ChronoUnit.DAYS.between(planStartDate, last) / 7).toInt() + 1).coerceAtLeast(minTotalWeeks)
+            return RegenerationResult(toDelete, moved, plan.copy(dataFim = last.toString(), totalSemanas = weeks, diasPorSemana = daysToUse.size), weeks, last)
         }
 
         // Agrupamento em semanas: se a última semana preservada está incompleta, completá-la primeiro

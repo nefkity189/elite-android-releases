@@ -177,14 +177,14 @@ object HeartRateSensor {
             val characteristic = standard ?: if (hryFineMode) notifyChar else if (fitProMode) fitProNotifyChar else null
             val descriptor = characteristic?.getDescriptor(cccdId)
 
-                    if (BuildConfig.DEBUG) {
-                        val services = connection.services?.map { it.uuid.toString() } ?: emptyList()
-                        val chars = proprietary?.characteristics?.map { it.uuid.toString() } ?: emptyList()
-                        Log.d("HryFine", "Services discovered: $services")
-                        Log.d("HryFine", "HryFine characteristics: $chars")
-                        Log.d("HryFine", "hryFineMode=$hryFineMode, standard=$standard, writeChar=$writeChar, notifyChar=$notifyChar")
-                    }
-            
+            if (BuildConfig.DEBUG) {
+                val services = connection.services?.map { it.uuid.toString() } ?: emptyList()
+                val chars = proprietary?.characteristics?.map { it.uuid.toString() } ?: emptyList()
+                Log.d("HryFine", "Services discovered: $services")
+                Log.d("HryFine", "HryFine characteristics: $chars")
+                Log.d("HryFine", "hryFineMode=$hryFineMode, standard=$standard, writeChar=$writeChar, notifyChar=$notifyChar")
+            }
+    
             if (status != BluetoothGatt.GATT_SUCCESS || characteristic == null || descriptor == null) { mutable.value = mutable.value.copy(status = "Sensor sem serviço de batimentos compatível."); return }
             try {
                 if (!connection.setCharacteristicNotification(characteristic, true)) { mutable.value = mutable.value.copy(status = "Não foi possível receber batimentos."); return }
@@ -229,9 +229,9 @@ object HeartRateSensor {
         override fun onCharacteristicWrite(connection: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int): Unit = synchronized(HeartRateSensor) {
             if (connection === gatt && hryFineMode && characteristic.uuid == UUID.fromString(HryFineProtocol.WRITE)) {
                 writing = false
-                        if (BuildConfig.DEBUG) {
-                            Log.d("HryFine", "Write result: status=$status (${if (status == BluetoothGatt.GATT_SUCCESS) "SUCCESS" else "FAIL"})")
-                        }
+                if (BuildConfig.DEBUG) {
+                    Log.d("HryFine", "Write result: status=$status (${if (status == BluetoothGatt.GATT_SUCCESS) "SUCCESS" else "FAIL"})")
+                }
                 if (status == BluetoothGatt.GATT_SUCCESS) sendNextHryFine()
                 else { writeQueue.clear(); mutable.value = mutable.value.copy(status = "HryFine: não foi possível solicitar a medição. Inicie pelo relógio.") }
             }
@@ -327,10 +327,10 @@ object HeartRateSensor {
         val connection = gatt ?: return
         val characteristic = connection.getService(UUID.fromString(HryFineProtocol.SERVICE))?.getCharacteristic(UUID.fromString(HryFineProtocol.WRITE)) ?: return
         val bytes = writeQueue.removeFirst()
-            if (BuildConfig.DEBUG) {
-                val hex = bytes.joinToString(" ") { String.format("%02X", it) }
-                Log.d("HryFine", "Write queued: len=${bytes.size}, hex=$hex")
-            }
+        if (BuildConfig.DEBUG) {
+            val hex = bytes.joinToString(" ") { String.format("%02X", it) }
+            Log.d("HryFine", "Write queued: len=${bytes.size}, hex=$hex")
+        }
         try {
             @Suppress("DEPRECATION")
             characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE

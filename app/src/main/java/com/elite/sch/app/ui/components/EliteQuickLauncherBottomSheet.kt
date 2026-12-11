@@ -1,6 +1,8 @@
 package com.elite.sch.app.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +25,11 @@ import androidx.compose.material.icons.filled.DirectionsRun
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.runtime.*
+import com.elite.sch.app.ui.theme.Olive
+import com.elite.sch.app.ui.theme.Red
+import com.elite.sch.app.ui.theme.Brass
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -67,9 +74,18 @@ fun EliteQuickLauncherBottomSheet(
     onSelectModality: (String) -> Unit,
     isPremium: Boolean = false,
     onOpenCompetition: () -> Unit = {},
-    onOpenPaywall: () -> Unit = {}
+    onOpenPaywall: () -> Unit = {},
+    longModeAccess: Map<String, LongPlanAccess> = emptyMap()
 ) {
     if (!isOpen) return
+    var locked by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val nextLocked = listOf("plano_10k", "plano_21k", "plano_42k", "plano_50k").firstOrNull { longModeAccess[it]?.unlocked == false }
+    locked?.let { (title, mode) ->
+        val access = longModeAccess[mode] ?: LongPlanAccess(false, "Avaliando seu histórico. Aguarde um instante.")
+        LaunchedEffect(access.unlocked) { if (access.unlocked) locked = null }
+        LongPlanLockedDialog(title, access, { locked = null }, {
+        locked = null; onDismiss(); onStartFreeRun()
+    }) }
 
     ModalBottomSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -80,6 +96,7 @@ fun EliteQuickLauncherBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (longModeAccess.isNotEmpty()) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .padding(horizontal = 20.dp)
                 .navigationBarsPadding()
                 .padding(bottom = 28.dp)
@@ -162,13 +179,32 @@ fun EliteQuickLauncherBottomSheet(
                     icon = Icons.Default.Speed,
                     accentColor = EliteTextAccent2,
                     onClick = {
-                        onDismiss()
-                        onSelectModality("plano_10k")
+                        val access = longModeAccess["plano_10k"]
+                        if (access == null || access.unlocked) { onDismiss(); onSelectModality("plano_10k") }
+                        else locked = "Treino 10k" to "plano_10k"
                     },
-                    testTag = "btn_menu_treino_10k"
+                    testTag = "btn_menu_treino_10k",
+                    locked = longModeAccess["plano_10k"]?.unlocked == false,
+                    progress = if (nextLocked == "plano_10k") longModeAccess["plano_10k"]?.progress else null
                 )
             }
 
+            if (longModeAccess.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    listOf("plano_21k" to "Meia maratona", "plano_42k" to "Maratona").forEach { (mode, title) ->
+                        val access = longModeAccess[mode] ?: LongPlanAccess(false, "A avaliação do seu histórico ainda não está disponível.")
+                        MenuCard(title, Icons.Default.Flag, if (mode == "plano_21k") Olive else Red, {
+                            if (access.unlocked) { onDismiss(); onSelectModality(mode) } else locked = title to mode
+                        }, "btn_menu_$mode", locked = !access.unlocked, progress = if (nextLocked == mode) access.progress else null)
+                    }
+                }
+                Row(Modifier.fillMaxWidth()) {
+                    val access = longModeAccess["plano_50k"] ?: LongPlanAccess(false, "A avaliação do seu histórico ainda não está disponível.")
+                    MenuCard("Ultra", Icons.Default.Flag, Brass, {
+                        if (access.unlocked) { onDismiss(); onSelectModality("plano_50k") } else locked = "Ultra" to "plano_50k"
+                    }, "btn_menu_plano_50k", locked = !access.unlocked, progress = if (nextLocked == "plano_50k") access.progress else null)
+                }
+            }
             PremiumCompetitionCard(
                 isPremium = isPremium,
                 onClick = {
@@ -187,11 +223,13 @@ private fun RowScope.MenuCard(
     icon: ImageVector,
     accentColor: Color,
     onClick: () -> Unit,
-    testTag: String
+    testTag: String,
+    locked: Boolean = false,
+    progress: Float? = null
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = accentColor,
+        color = if (locked) accentColor.copy(alpha = 0.38f) else accentColor,
         modifier = Modifier
             .weight(1f)
             .height(96.dp)
@@ -219,9 +257,14 @@ private fun RowScope.MenuCard(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = Color.White.copy(alpha = if (locked) 0.82f else 1f)
                 )
             }
+            if (locked) Icon(Icons.Default.Lock, contentDescription = "Bloqueado", tint = Color.White,
+                modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(20.dp))
+            if (locked && progress != null) androidx.compose.material3.LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) },
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp), color = Color.White,
+                trackColor = Color.White.copy(alpha = 0.15f))
             // Ícone decorativo no canto direito
             Icon(
                 imageVector = icon,

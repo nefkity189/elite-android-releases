@@ -30,6 +30,7 @@ object AdjustmentPresentation {
         AdaptiveEngine.REGRA_ESFORCO_ALTO_2X -> "Etapa repetida"
         AdaptiveEngine.REGRA_AVANCAR -> "Avanço de etapa"
         AdaptiveEngine.REGRA_PULADOS_2X -> "Retorno gradual"
+        AdaptiveEngine.REGRA_CLIMA -> "Treino de hoje aliviado por clima"
         else -> "Ajuste no plano"
     }
 

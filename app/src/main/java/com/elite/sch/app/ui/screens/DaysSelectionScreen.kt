@@ -78,7 +78,9 @@ fun DaysSelectionScreen(
     nextButtonText: String? = null,
     modifier: Modifier = Modifier,
     isLoading: Boolean = false,
-    isEmpty: Boolean = false
+    isEmpty: Boolean = false,
+    daysRange: IntRange = 2..4,
+    allowConsecutiveDays: Boolean = false
 ) {
     BackHandler(onBack = onBackClick)
 
@@ -158,7 +160,7 @@ Column(
                 EliteStepper(
                     value = diasPorSemana,
                     onValueChange = onDiasPorSemanaChange,
-                    range = 2..4,
+                    range = daysRange,
                     label = "dias por semana",
                     modifier = Modifier.fillMaxWidth(),
                     minusTestTag = "days_minus",
@@ -206,7 +208,7 @@ Column(
                 ) {
                     weekDays.forEach { (day, label) ->
                         val isSelected = diasSelecionados.contains(day)
-                        val isNeighborDisabled = !isSelected && day in forbiddenNeighbors
+                        val isNeighborDisabled = !allowConsecutiveDays && !isSelected && day in forbiddenNeighbors
                         val isLimitReached = !isSelected && diasSelecionados.size >= diasPorSemana
                         val isClickable = isSelected || (!isNeighborDisabled && !isLimitReached)
 
@@ -263,7 +265,8 @@ Column(
                         )
                         Spacer(modifier = Modifier.width(EliteSpacing.xs))
                         Text(
-                            text = "Escolha dias com um dia de descanso entre eles. Os dias vizinhos são desabilitados automaticamente.",
+                            text = if (allowConsecutiveDays) "Reserve descanso no dia seguinte ao longão. Você escolherá o dia do longão na revisão."
+                                else "Escolha dias com um dia de descanso entre eles. Os dias vizinhos são desabilitados automaticamente.",
                             style = MaterialTheme.typography.bodySmall,
                             color = TextMuted
                         )

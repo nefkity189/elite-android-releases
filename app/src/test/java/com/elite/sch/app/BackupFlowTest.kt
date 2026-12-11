@@ -51,13 +51,13 @@ class BackupFlowTest {
         return checkNotNull(result)
     }
 
-    @Test fun freshExportIncludesAllFourLocalModes() {
+    @Test fun freshExportIncludesAllSevenLocalModes() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val file = awaitResult<File> { BackupManager(context).exportBackup(callback = it) }.getOrThrow()
         val data = JSONObject(file.readText())
         val modes = data.getJSONArray("modalities")
-        assertEquals(4, modes.length())
-        assertEquals(setOf("livre", "plano_2_5k", "plano_5k", "plano_10k"),
+        assertEquals(7, modes.length())
+        assertEquals(setOf("livre", "plano_2_5k", "plano_5k", "plano_10k", "plano_21k", "plano_42k", "plano_50k"),
             (0 until modes.length()).map { modes.getJSONObject(it).getString("modality") }.toSet())
     }
 

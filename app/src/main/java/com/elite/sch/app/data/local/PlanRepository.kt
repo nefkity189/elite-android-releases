@@ -60,6 +60,21 @@ class PlanRepository(
     fun getActivePlanForModality(modality: String): Flow<PlanEntity?> =
         planDao.getActivePlan(modalidade = modality)
 
+    suspend fun applyMissedRecovery(preview: com.elite.sch.app.generator.MissedRecoveryPreview) = database.withTransaction {
+        check(preview.originalPlan.modalidade == modalidade && preview.today == LocalDate.now()) { "O plano ou o dia mudou. Reabra a prévia." }
+        check(activeRunDao.getActiveRun() == null) { "Finalize a corrida em andamento antes de reorganizar." }
+        val plan = planDao.getPlanById(preview.originalPlan.id)
+        check(plan == preview.originalPlan && plan?.status == PlanEntity.STATUS_ATIVO) { "O plano mudou. Reabra a prévia." }
+        check(getActiveAdjustment(preview.originalPlan.id, preview.today).firstOrNull() == null) { "Finalize a pausa do plano antes de reorganizar." }
+        val workouts = workoutDao.getWorkoutsForPlanList(preview.originalPlan.id)
+        check(workouts.sortedBy { it.id } == preview.originalWorkouts.sortedBy { it.id }) { "Os treinos mudaram. Reabra a prévia antes de confirmar." }
+        preview.updates.forEach { workoutDao.updateWorkout(it) }
+        if (preview.updatedPlan != preview.originalPlan) {
+            planDao.updatePlan(preview.updatedPlan)
+            profileDao.getProfile().firstOrNull()?.let { profileDao.insertProfile(it.copy(totalSemanas = preview.updatedPlan.totalSemanas)) }
+        }
+    }
+
     suspend fun updateNome(nome: String) {
         profileDao.updateNome(nome)
     }
@@ -160,7 +175,8 @@ class PlanRepository(
     suspend fun saveProfileAndGeneratePlan(
         profile: RunnerProfileEntity,
         generatedPlan: GeneratedPlan
-    ): Long {
+    ): Long = database.withTransaction {
+        check(activeRunDao.getActiveRun() == null) { "Finalize a corrida atual antes de trocar o plano." }
         // Arquiva qualquer plano anterior
         planDao.archiveActivePlans()
 
@@ -193,6 +209,9 @@ class PlanRepository(
         val distanciaAlvoM = when (generatedPlan.modalidade) {
             "plano_2_5k" -> 2500
             "plano_10k" -> 10000
+            "plano_21k" -> 21097
+            "plano_42k" -> 42195
+            "plano_50k" -> 50000
             else -> 5000 // plano_5k or default
         }
         val planEntity = PlanEntity(
@@ -229,7 +248,7 @@ class PlanRepository(
             )
         }
         workoutDao.insertWorkouts(workoutEntities)
-        return planId
+        planId
     }
 
     /**
@@ -271,8 +290,9 @@ class PlanRepository(
         anotacoes: String? = null,
         diagnostics: com.elite.sch.app.tracker.GpsDiagnostics? = null,
         sessionStartMillis: Long? = null,
-        sessionEndMillis: Long? = null
-    ): Long {
+        sessionEndMillis: Long? = null,
+        continuousRunMeters: Double? = null
+    ): Long = database.withTransaction {
         val id = workoutLogDao.insertLog(
             WorkoutLogEntity(
                 workoutId = workoutId,
@@ -284,6 +304,7 @@ class PlanRepository(
                 finalizadoEm = System.currentTimeMillis(),
                 sessionStartMillis = sessionStartMillis,
                 sessionEndMillis = sessionEndMillis,
+                continuousRunMeters = continuousRunMeters?.takeIf { it.isFinite() && it >= 0 && it <= distanciaMetros },
                 gpsRecebidas = diagnostics?.received ?: 0,
                 gpsAceitas = diagnostics?.accepted ?: 0,
                 gpsRejPrecisao = diagnostics?.rejectedAccuracy ?: 0,
@@ -300,7 +321,7 @@ class PlanRepository(
             concluidoEm = System.currentTimeMillis()
         )
         activeRunDao.clearActiveRun()
-        return id
+        id
     }
 
     val allWorkoutLogs: Flow<List<WorkoutLogEntity>> = workoutLogDao.getAllLogs()
@@ -516,7 +537,8 @@ class PlanRepository(
             DatabaseProvider.MODALIDADE_LIVRE,
             DatabaseProvider.MODALIDADE_2_5K,
             DatabaseProvider.MODALIDADE_5K,
-            DatabaseProvider.MODALIDADE_10K
+            DatabaseProvider.MODALIDADE_10K,
+            DatabaseProvider.MODALIDADE_21K, DatabaseProvider.MODALIDADE_42K, DatabaseProvider.MODALIDADE_50K
         )
         for (modality in modalities) {
             val db = DatabaseProvider.getDatabase(modality, context)
@@ -654,7 +676,8 @@ class PlanRepository(
         regiaoDor: String?,
         today: LocalDate,
         sessionStartMillis: Long? = null,
-        sessionEndMillis: Long? = null
+        sessionEndMillis: Long? = null,
+        continuousRunMeters: Double? = null
     ): Pair<Long, AdaptiveResult?> {
         return database.withTransaction {
             val logId = finishRunWithLog(
@@ -666,7 +689,8 @@ class PlanRepository(
                 anotacoes = anotacoes,
                 diagnostics = diagnostics,
                 sessionStartMillis = sessionStartMillis,
-                sessionEndMillis = sessionEndMillis
+                sessionEndMillis = sessionEndMillis,
+                continuousRunMeters = continuousRunMeters
             )
             var pendente: AdaptiveResult? = null
             try {
@@ -768,6 +792,29 @@ class PlanRepository(
         return true
     }
 
+    /** Explicit, idempotent action; no forecast can modify the plan by itself. */
+    suspend fun easeTodayForWeather(workoutId: Long, today: LocalDate, reductionPercent: Int = 10): Boolean = database.withTransaction {
+        require(reductionPercent in setOf(10, 15, 25))
+        val before = workoutDao.getWorkoutById(workoutId) ?: return@withTransaction false
+        if (before.status != WorkoutEntity.STATUS_PLANEJADO || before.data != today.toString() || activeRunDao.getActiveRun() != null)
+            return@withTransaction false
+        val plan = planDao.getPlanById(before.planId) ?: return@withTransaction false
+        if (plan.status != PlanEntity.STATUS_ATIVO || plan.modalidade != modalidade) return@withTransaction false
+        if (autoAdjustmentDao.getAll().any { it.ativo && it.regra == AdaptiveEngine.REGRA_CLIMA && it.workoutOrigemId == workoutId })
+            return@withTransaction false
+        val originalSteps = WorkoutStepConverter.fromJson(before.passosJson)
+        if (originalSteps.none { it.type == com.elite.sch.app.model.StepType.RUN }) return@withTransaction false
+        val after = com.elite.sch.app.generator.PersonalizedPlanGenerator.easeWorkout(before, reductionPercent).copy(
+            resumoEtapa = "Clima: corrida aliviada em cerca de $reductionPercent%; aquecimento, caminhada e desaceleração preservados.")
+        val reducedSteps = WorkoutStepConverter.fromJson(after.passosJson)
+        if (originalSteps.zip(reducedSteps).none { (a, b) -> a.type == com.elite.sch.app.model.StepType.RUN &&
+                if (a.isDistanceBased) (b.distanceMeters ?: 0) < a.distanceMeters!! else b.durationSeconds < a.durationSeconds })
+            return@withTransaction false
+        applyAdaptiveResult(before.planId, workoutId, AdaptiveResult(AdaptiveEngine.REGRA_CLIMA, null,
+            listOf(WorkoutChange(before, after)), 0, false))
+        true
+    }
+
     /** Desfaz um ajuste: restaura os treinos que ainda estão planejados e marca como desfeito. */
     suspend fun undoAdjustment(adjustmentId: Long) {
         database.withTransaction {
@@ -778,6 +825,15 @@ class PlanRepository(
                 val o = antes.getJSONObject(i)
                 val atual = workoutDao.getWorkoutById(o.getLong("id")) ?: continue
                 if (atual.status != WorkoutEntity.STATUS_PLANEJADO) continue
+                if (adj.regra == AdaptiveEngine.REGRA_CLIMA) {
+                    val changes = org.json.JSONArray(adj.depoisJson)
+                    val expected = (0 until changes.length()).map { changes.getJSONObject(it) }.firstOrNull { it.getLong("id") == atual.id }
+                    check(expected != null && atual.etapaIndex == expected.getInt("etapaIndex") &&
+                        atual.resumoEtapa == expected.getString("resumoEtapa") && atual.passosJson == expected.getString("passosJson") &&
+                        atual.duracaoMinutos == expected.getInt("duracaoMinutos") && atual.duracaoCorridaMinutos == expected.getInt("duracaoCorridaMinutos")) {
+                        "O treino recebeu novas alterações depois do alívio por clima."
+                    }
+                }
                 workoutDao.updateWorkout(
                     atual.copy(
                         etapaIndex = o.getInt("etapaIndex"),

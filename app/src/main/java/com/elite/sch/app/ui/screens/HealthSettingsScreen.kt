@@ -77,9 +77,23 @@ fun HealthSettingsScreen(onBack: () -> Unit) {
     var saveWorkouts by remember { mutableStateOf(preferences.getBoolean("saveWorkouts", true)) }
     var maxHeartRate by remember { mutableIntStateOf(preferences.getInt("maxHeartRate", 190).coerceIn(140, 220)) }
     var confirmHistory by remember { mutableStateOf(false) }
+    var confirmAutomatic by remember { mutableStateOf(false) }
+    var pendingAutomatic by remember { mutableStateOf(false) }
+    var automaticHistory by remember { mutableStateOf(preferences.getBoolean("autoHealthHistory", false)) }
+    var routeWriteGranted by remember { mutableStateOf(false) }
     var showWatchHelp by remember { mutableStateOf(false) }
+    var section by remember { mutableIntStateOf(0) }
+    var showZones by remember { mutableStateOf(false) }
     var showAllDevices by remember { mutableStateOf(false) }
-    val permissionLauncher = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { tick++ }
+    val permissionLauncher = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
+        if (pendingAutomatic && granted.containsAll(writePermissions)) {
+            preferences.edit().putBoolean("autoHealthHistory", true).putBoolean("saveWorkouts", true).apply()
+            automaticHistory = true; saveWorkouts = true
+            com.elite.sch.app.worker.scheduleAutomaticHealthHistory(context)
+        }
+        pendingAutomatic = false
+        tick++
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) tick++ }
@@ -94,6 +108,8 @@ fun HealthSettingsScreen(onBack: () -> Unit) {
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptySet<String>() }
             writeGranted = grantedSet.containsAll(writePermissions)
             readGranted = WatchHeartRate.readPermission in grantedSet
+            routeWriteGranted = HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE in grantedSet
+            if (writeGranted) com.elite.sch.app.worker.scheduleAutomaticHealthHistory(context)
         } else { writeGranted = false; readGranted = false }
     }
     LaunchedEffect(Unit) {
@@ -112,6 +128,16 @@ fun HealthSettingsScreen(onBack: () -> Unit) {
     }
 
     if (confirmHistory) AlertDialog(onDismissRequest = { confirmHistory = false }, title = { Text("Enviar treinos anteriores?") }, text = { Text("Os treinos salvos neste aparelho serão enviados ao Health Connect. Os que já foram enviados serão ignorados.") }, confirmButton = { TextButton(onClick = { confirmHistory = false; com.elite.sch.app.worker.scheduleHealthHistory(context) }) { Text("Enviar histórico") } }, dismissButton = { TextButton(onClick = { confirmHistory = false }) { Text("Cancelar") } })
+    if (confirmAutomatic) AlertDialog(onDismissRequest = { confirmAutomatic = false }, title = { Text("Salvar todas as corridas automaticamente?") },
+        text = { Text("O ELITE enviará suas corridas gravadas aqui, novas e anteriores, para o Health Connect: tempo, distância e percurso GPS quando autorizado. Envios pendentes serão retomados automaticamente. Atividades importadas de outros apps não serão reenviadas. Outros apps só acessam esses dados com sua permissão no Android.") },
+        confirmButton = { TextButton(onClick = {
+            confirmAutomatic = false
+            if (writeGranted && routeWriteGranted) {
+                preferences.edit().putBoolean("autoHealthHistory", true).putBoolean("saveWorkouts", true).apply()
+                automaticHistory = true; saveWorkouts = true
+                com.elite.sch.app.worker.scheduleAutomaticHealthHistory(context)
+            } else { pendingAutomatic = true; permissionLauncher.launch(writePermissions + HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE) }
+        }) { Text("Ativar salvamento automático") } }, dismissButton = { TextButton(onClick = { confirmAutomatic = false }) { Text("Agora não") } })
     BackHandler(onBack = onBack)
     if (showWatchHelp) ModalBottomSheet(onDismissRequest = { showWatchHelp = false }, containerColor = Background) {
         Column(Modifier.fillMaxWidth().heightIn(max = 650.dp).navigationBarsPadding()) {
@@ -136,12 +162,31 @@ fun HealthSettingsScreen(onBack: () -> Unit) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar", tint = TextColor) }
             Text("Saúde e sensores", color = TextColor, fontFamily = EliteBodyFont, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
+        TabRow(selectedTabIndex = section, containerColor = Background, contentColor = Olive) {
+            listOf("Relógios", "Health Connect", "Batimentos").forEachIndexed { index, label ->
+                Tab(selected = section == index, onClick = { section = index }, text = { Text(label, fontSize = 13.sp) })
+            }
+        }
+        key(section) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
                 Text("Relógio e batimentos", color = TextColor, fontFamily = EliteDisplayFont, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 32.sp)
                 Text("Conecte seu relógio ou cinta para ver os batimentos durante a corrida e também no resumo do treino.", color = TextMuted, fontSize = 14.sp, lineHeight = 20.sp)
             }
 
+            if (section == 0) DeviceConnectionsCard(onOtherDevices = { showWatchHelp = true })
+            if (section == 1) {
+            SectionCard(title = "Importar do Health Connect", subtitle = "Corridas dos seus apps de saúde no histórico de Corrida livre.",
+                chip = { StatusChip(if (available) "Disponível" else "Indisponível", if (available) Tone.Ok else Tone.Off) }) {
+                when {
+                    available -> HealthImportControls(onSettings = ::openHealthConnectSettings)
+                    needsUpdate -> PrimaryAction("Atualizar Health Connect") { openStore() }
+                    else -> Text("Health Connect indisponível neste aparelho.", color = TextMuted)
+                }
+            }
+
+            }
+            if (section == 2) {
             // 1. Ao vivo (Bluetooth)
             val liveBpm = sensor.bpm?.takeIf { sensorNow - sensor.measuredAt < 15000 }
             val compatible = sensor.devices.filter { it.first in sensor.compatible }
@@ -209,21 +254,27 @@ fun HealthSettingsScreen(onBack: () -> Unit) {
                 }
             }
 
+            }
+            if (section == 1) {
             // 3. Salvar corridas no Health Connect (escrita)
             SectionCard(
                 title = "Salvar corridas no Health Connect",
-                subtitle = "Envia tempo e distância das suas corridas para outros apps de saúde.",
+                subtitle = "Salva suas corridas dos planos e da Corrida livre. Outros apps autorizados podem ler os dados.",
                 chip = { when { writeGranted && saveWorkouts -> StatusChip("Ativo", Tone.Ok); writeGranted -> StatusChip("Pausado", Tone.Off); available -> StatusChip("Falta permissão", Tone.Warn); else -> StatusChip("Indisponível", Tone.Off) } }
             ) {
                 if (available && writeGranted) {
+                    HealthSyncStatus()
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) { Text("Salvar treinos", color = TextColor); Text("Tempo e distância de cada corrida", color = TextMuted, fontSize = 13.sp) }
-                        Switch(checked = saveWorkouts, onCheckedChange = { saveWorkouts = it; preferences.edit().putBoolean("saveWorkouts", it).apply() }, colors = SwitchDefaults.colors(checkedTrackColor = Olive))
+                        Column(Modifier.weight(1f)) { Text("Salvar novas corridas", color = TextColor); Text("Tempo, distância e GPS autorizado", color = TextMuted, fontSize = 13.sp) }
+                        Switch(checked = saveWorkouts, onCheckedChange = { saveWorkouts = it; preferences.edit().putBoolean("saveWorkouts", it).apply(); if (it) com.elite.sch.app.worker.scheduleAutomaticHealthHistory(context) }, colors = SwitchDefaults.colors(checkedTrackColor = Olive))
                     }
+                    if (automaticHistory) Text("Verificação automática de envios pendentes ativada.", color = TextMuted)
+                    else PrimaryAction("Salvar todas automaticamente") { confirmAutomatic = true }
+                    if (!routeWriteGranted) SecondaryAction("Permitir salvar mapas GPS") { permissionLauncher.launch(setOf(HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE)) }
                     if (saveWorkouts) SecondaryAction("Enviar treinos anteriores") { confirmHistory = true }
                     SecondaryAction("Gerenciar permissões") { openHealthConnectSettings() }
                 } else if (available) {
-                    PrimaryAction("Permitir salvar corridas") { permissionLauncher.launch(writePermissions) }
+                    PrimaryAction("Permitir salvar corridas") { confirmAutomatic = true }
                 } else if (needsUpdate) {
                     Text("Atualize o app Health Connect na Play Store para usar este recurso.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
                     PrimaryAction("Atualizar Health Connect") { openStore() }
@@ -232,6 +283,10 @@ fun HealthSettingsScreen(onBack: () -> Unit) {
                 }
             }
 
+            }
+            if (section == 2) {
+            TextButton(onClick = { showZones = !showZones }) { Text(if (showZones) "Ocultar zonas de batimento" else "Ajustar zonas de batimento", color = Olive) }
+            if (showZones) {
             // 4. Zonas
             SectionCard(
                 title = "Zonas de batimento",
@@ -255,10 +310,13 @@ fun HealthSettingsScreen(onBack: () -> Unit) {
                 }
             }
 
+            }
+            }
             Text("Os dados ficam no seu aparelho e, quando autorizado, no Health Connect. Os batimentos não são enviados ao ranking.", color = TextMuted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
             TextButton(onClick = { context.startActivity(Intent(context, com.elite.sch.app.HealthPrivacyActivity::class.java)) }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Privacidade dos dados de saúde", color = Olive) }
         }
     }
+}
 }
 
 private enum class Tone { Ok, Warn, Off }

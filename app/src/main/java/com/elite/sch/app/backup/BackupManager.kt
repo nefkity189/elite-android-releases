@@ -37,7 +37,8 @@ class BackupManager(private val context: Context) {
         DatabaseProvider.MODALIDADE_LIVRE,
         DatabaseProvider.MODALIDADE_2_5K,
         DatabaseProvider.MODALIDADE_5K,
-        DatabaseProvider.MODALIDADE_10K
+        DatabaseProvider.MODALIDADE_10K,
+            DatabaseProvider.MODALIDADE_21K, DatabaseProvider.MODALIDADE_42K, DatabaseProvider.MODALIDADE_50K
     )
 
     /**
@@ -177,6 +178,7 @@ class BackupManager(private val context: Context) {
             exportedAt = System.currentTimeMillis(),
             appVersion = getAppVersion(),
             modalities = modalityBackups,
+            modeUnlocks = com.elite.sch.app.progression.ModeUnlockStore.read(context),
             coachSettings = context.getSharedPreferences("coach_settings", Context.MODE_PRIVATE).all.filterValues { it is Boolean || it is Int || it is String }.mapValues { it.value!! },
             healthSettings = context.getSharedPreferences("health_settings", Context.MODE_PRIVATE).all.filter { (key, value) -> validHealthBackupSetting(key, value) }.mapValues { it.value!! }
         )
@@ -185,13 +187,13 @@ class BackupManager(private val context: Context) {
     /**
      * Exporta dados de uma modalidade específica.
      */
-    private suspend fun exportModality(db: BaseAppDatabase, modality: String): ModalityBackup {
+    internal suspend fun exportModality(db: BaseAppDatabase, modality: String, includeRoutes: Boolean = true): ModalityBackup {
         return db.withTransaction {
             val profile = db.runnerProfileDao().getProfileSync()
             val plans = db.planDao().getAll()
             val workouts = db.workoutDao().getAll()
             val workoutLogs = db.workoutLogDao().getAll()
-            val routePoints = db.routePointDao().getAll()
+            val routePoints = if (includeRoutes) db.routePointDao().getAll() else emptyList()
             val checkins = db.checkinDao().getAll()
             val planAdjustments = db.planAdjustmentDao().getAll()
             val autoAdjustments = db.autoAdjustmentDao().getAll()
@@ -212,10 +214,26 @@ class BackupManager(private val context: Context) {
         }
     }
 
+    internal suspend fun captureAccountData(): JSONObject = exportAllModalities().toJson()
+
+    internal fun validateAccountData(data: JSONObject?): AppBackup {
+        val backup = data?.let(::parseBackup) ?: AppBackup(modalities = modalities.map(::ModalityBackup))
+        require(isVersionCompatible(backup.version) && backup.modalities.map { it.modality }.toSet() == modalities.toSet() && backup.modalities.size == modalities.size)
+        return backup
+    }
+
+    internal suspend fun restoreAccountData(data: JSONObject?) {
+        restoreAllModalities(validateAccountData(data), preserveUnlocks = false)
+    }
+
+    internal suspend fun saveBeforeCloudRestore() {
+        writeBackupToFile(exportAllModalities())
+    }
+
     /**
      * Restaura dados de todas as modalidades.
      */
-    private suspend fun restoreAllModalities(appBackup: AppBackup) {
+    private suspend fun restoreAllModalities(appBackup: AppBackup, preserveUnlocks: Boolean = true) {
         for (modalityBackup in appBackup.modalities) {
             val db = DatabaseProvider.getDatabase(modalityBackup.modality, context)
             restoreModality(db, modalityBackup)
@@ -234,6 +252,7 @@ class BackupManager(private val context: Context) {
                 ReminderScheduler.cancelReminder(context, modalityBackup.modality)
             }
         }
+        com.elite.sch.app.progression.ModeUnlockStore.restore(context, appBackup.modeUnlocks, preserveUnlocks)
         appBackup.coachSettings?.let { settings ->
             val editor = context.getSharedPreferences("coach_settings", Context.MODE_PRIVATE).edit().clear()
             settings.forEach { (key, value) ->
@@ -261,7 +280,7 @@ class BackupManager(private val context: Context) {
     /**
      * Restaura dados de uma modalidade específica.
      */
-    private suspend fun restoreModality(db: BaseAppDatabase, backup: ModalityBackup) {
+    internal suspend fun restoreModality(db: BaseAppDatabase, backup: ModalityBackup) {
         db.withTransaction {
             // Limpa dados existentes primeiro
             db.workoutDao().clearAll()
@@ -350,6 +369,7 @@ class BackupManager(private val context: Context) {
             exportedAt = exportedAt,
             appVersion = appVersion,
             modalities = modalityBackups,
+            modeUnlocks = com.elite.sch.app.progression.ModeUnlockStore.parseBackup(jsonObject),
             healthSettings = jsonObject.optJSONObject("healthSettings")?.let { settings ->
                 settings.keys().asSequence().mapNotNull { key ->
                     val value = settings.opt(key)
@@ -365,6 +385,7 @@ class BackupManager(private val context: Context) {
                         "targetPace" -> value is Int && value in 180..900
                         "speechRate" -> value is Int && value in 0..2
                         "voice" -> value is String && value.length <= 512
+                        "tone" -> value is String && value in setOf("direct", "partner", "calm")
                         else -> false
                     }
                     if (valid && value != null) key to value else null
@@ -376,7 +397,7 @@ class BackupManager(private val context: Context) {
     /**
      * Parseia um ModalityBackup do JSON.
      */
-    private fun parseModalityBackup(json: JSONObject): ModalityBackup {
+    internal fun parseModalityBackup(json: JSONObject): ModalityBackup {
         val modality = json.getString("modality")
 
         val profile = json.optJSONObject("profile")?.let { parseRunnerProfile(it) }
@@ -425,7 +446,12 @@ class BackupManager(private val context: Context) {
             modoAjuste = json.optString("modoAjuste", "cauteloso"),
             alertasRitmoAtivos = json.optBoolean("alertasRitmoAtivos", true),
             avisoDistanciaAtivo = json.optBoolean("avisoDistanciaAtivo", true),
-            avisoDistanciaMetros = json.optInt("avisoDistanciaMetros", 1000)
+            avisoDistanciaMetros = json.optInt("avisoDistanciaMetros", 1000),
+            atualizadoEm = json.optLong("atualizadoEm", 0),
+            ritmoAtualSegKm = json.optInt("ritmoAtualSegKm", 0).takeIf { it > 0 },
+            ritmoOrigem = json.optString("ritmoOrigem", "").takeIf { it.isNotEmpty() },
+            showMapDuringRun = json.optBoolean("showMapDuringRun", true),
+            defaultCameraMode = json.optString("defaultCameraMode", "follow_user")
         )
     }
 
@@ -508,6 +534,7 @@ class BackupManager(private val context: Context) {
             finalizadoEm = json.optLong("finalizadoEm", System.currentTimeMillis()),
             sessionStartMillis = json.optLong("sessionStartMillis", 0).takeIf { it > 0 },
             sessionEndMillis = json.optLong("sessionEndMillis", 0).takeIf { it > 0 },
+            continuousRunMeters = json.optDouble("continuousRunMeters").takeIf { it.isFinite() && it >= 0 && it <= json.optDouble("distanciaMetros", 0.0) },
             anotacoes = json.optString("anotacoes", "").nullIfEmpty(),
             gpsRecebidas = json.optInt("gpsRecebidas", 0),
             gpsAceitas = json.optInt("gpsAceitas", 0),
@@ -687,6 +714,7 @@ private fun AppBackup.toJson(): JSONObject {
     json.put("version", version)
     json.put("exportedAt", exportedAt)
     json.put("appVersion", appVersion)
+    json.put("modeUnlocks", JSONArray(modeUnlocks.sorted()))
     coachSettings?.let { json.put("coachSettings", JSONObject(it)) }
     healthSettings?.let { json.put("healthSettings", JSONObject(it)) }
 
@@ -700,7 +728,7 @@ private fun AppBackup.toJson(): JSONObject {
 }
 
 /** Extensão para serialização do ModalityBackup para JSON. */
-private fun ModalityBackup.toJson(): JSONObject {
+internal fun ModalityBackup.toJson(): JSONObject {
     val json = JSONObject()
     json.put("modality", modality)
 
@@ -746,6 +774,11 @@ private fun RunnerProfileEntity.toJson(): JSONObject {
         put("alertasRitmoAtivos", alertasRitmoAtivos)
         put("avisoDistanciaAtivo", avisoDistanciaAtivo)
         put("avisoDistanciaMetros", avisoDistanciaMetros)
+        put("atualizadoEm", atualizadoEm)
+        put("ritmoAtualSegKm", ritmoAtualSegKm)
+        put("ritmoOrigem", ritmoOrigem)
+        put("showMapDuringRun", showMapDuringRun)
+        put("defaultCameraMode", defaultCameraMode)
     }
 }
 
@@ -798,6 +831,7 @@ private fun WorkoutLogEntity.toJson(): JSONObject {
         put("finalizadoEm", finalizadoEm)
         put("sessionStartMillis", sessionStartMillis)
         put("sessionEndMillis", sessionEndMillis)
+        continuousRunMeters?.let { put("continuousRunMeters", it) }
         anotacoes?.let { put("anotacoes", it) }
         put("gpsRecebidas", gpsRecebidas)
         put("gpsAceitas", gpsAceitas)
@@ -867,6 +901,7 @@ private fun ActiveRunEntity.toJson(): JSONObject {
         put("workoutId", workoutId)
         put("startTimeMillis", startTimeMillis)
         put("elapsedRealtimeBase", elapsedRealtimeBase)
+        continuousRunMeters?.let { put("continuousRunMeters", it) }
         put("pausedElapsedMillis", pausedElapsedMillis)
         put("isPaused", isPaused)
         put("totalDistanceMeters", totalDistanceMeters)
@@ -877,6 +912,6 @@ private fun ActiveRunEntity.toJson(): JSONObject {
 
 internal fun validHealthBackupSetting(key: String, value: Any?): Boolean = when {
     key == "maxHeartRate" -> value is Int && value in 140..220
-    key == "saveWorkouts" -> value is Boolean
+    key == "saveWorkouts" || key == "autoHealthHistory" -> value is Boolean
     else -> false
 }

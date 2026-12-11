@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material.icons.outlined.Tune
@@ -64,6 +65,7 @@ import com.elite.sch.app.ui.components.SectionTitle
 import com.elite.sch.app.ui.components.SettingsGroup
 import com.elite.sch.app.ui.components.SettingsNotice
 import com.elite.sch.app.ui.components.SwitchRow
+import com.elite.sch.app.ui.theme.EliteAppearance
 import com.elite.sch.app.ui.theme.EliteSpacing
 import com.elite.sch.app.ui.theme.Background
 import com.elite.sch.app.ui.theme.Card as CardColor
@@ -111,7 +113,11 @@ fun ProfileScreen(
     onAccountDialogDismiss: () -> Unit = {},
     onAccountSignOut: () -> Unit = {},
     onAccountUfConfirm: (String) -> Unit = {},
-    modifier: Modifier = Modifier
+    accountPhotoPath: String? = null,
+    onOpenAccountData: () -> Unit = {},
+    onOpenAppearance: () -> Unit = {},
+    modifier: Modifier = Modifier,
+    onAccountDelete: suspend (String) -> Unit = { error("Exclusão indisponível nesta tela.") }
 ) {
     val context = LocalContext.current
     var nameInput by remember(userName) { mutableStateOf(userName) }
@@ -218,29 +224,32 @@ fun ProfileScreen(
                 )
             }
 
-            ProfileHeader(
-                userName = userName,
-                onEditClick = {
-                    showNameEditor = !showNameEditor
-                    nameInput = userName
-                    nameSavedMessage = false
-                },
-                isEditing = showNameEditor
-            )
-
-            if (showNameEditor) {
-                NameEditor(
-                    nameInput = nameInput,
-                    onNameChange = { nameInput = it; nameSavedMessage = false },
-                    onSaveClick = {
-                        onUserNameChange(nameInput.trim())
-                        nameSavedMessage = true
+            // Com conta conectada, o nome local passa a ser editado em Dados da conta.
+            if (accountState !is AuthState.SignedIn) {
+                ProfileHeader(
+                    userName = userName,
+                    onEditClick = {
+                        showNameEditor = !showNameEditor
+                        nameInput = userName
+                        nameSavedMessage = false
                     },
-                    nameSavedMessage = nameSavedMessage
+                    isEditing = showNameEditor
                 )
-            }
 
-            SectionTitle("Conta")
+                if (showNameEditor) {
+                    NameEditor(
+                        nameInput = nameInput,
+                        onNameChange = { nameInput = it; nameSavedMessage = false },
+                        onSaveClick = {
+                            onUserNameChange(nameInput.trim())
+                            nameSavedMessage = true
+                        },
+                        nameSavedMessage = nameSavedMessage
+                    )
+                }
+
+                SectionTitle("Conta")
+            }
             AccountCard(
                 state = accountState,
                 dialog = accountDialog,
@@ -250,14 +259,26 @@ fun ProfileScreen(
                 onRequestSignOut = { onAccountDialog(AccountDialog.SignOut) },
                 onSignOut = onAccountSignOut,
                 onDismissDialog = onAccountDialogDismiss,
-                onUfConfirm = onAccountUfConfirm
+                onUfConfirm = onAccountUfConfirm,
+                onDeleteAccount = onAccountDelete,
+                photoPath = accountPhotoPath,
+                onOpenAccountData = onOpenAccountData
             )
+            SettingsGroup {
+                NavRow(
+                    icon = Icons.Outlined.Palette,
+                    title = "Aparência",
+                    description = "${EliteAppearance.palette.name} · fundo ${if (EliteAppearance.pureBlack) "preto puro" else "padrão"}",
+                    onClick = onOpenAppearance,
+                    testTag = "nav_appearance"
+                )
+            }
 
             SectionTitle("Durante a corrida")
             SettingsGroup {
                 NavRow(
                     icon = Icons.Outlined.Shield,
-                    title = "Health Connect",
+                    title = "Relógios e Health Connect",
                     description = "Permissões e sincronização dos treinos",
                     onClick = onOpenHealth
                 )

@@ -2,12 +2,14 @@ package com.elite.sch.app.ui.components.account
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.*
@@ -40,18 +42,31 @@ fun AccountCard(
     onSignOut: () -> Unit,
     onDismissDialog: () -> Unit,
     onUfConfirm: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDeleteAccount: suspend (String) -> Unit = { error("Exclusão indisponível nesta tela.") },
+    photoPath: String? = null,
+    onOpenAccountData: () -> Unit = {}
 ) {
+    // Sair da conta e Excluir conta e dados agora ficam em Dados da conta (AccountDataScreen).
+    // Os parâmetros onRequestSignOut e onDeleteAccount continuam aqui só por compatibilidade.
     var login by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var selectedUf by remember { mutableStateOf<String?>(null) }
     val signedIn = state as? AuthState.SignedIn
-    val shape = RoundedCornerShape(18.dp)
-    Column(
-        modifier = modifier.fillMaxWidth().clip(shape).background(Card).border(1.dp, Line, shape).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(13.dp)
-    ) {
-        if (signedIn == null) {
+    if (signedIn != null) {
+        AccountSummaryCard(
+            account = signedIn.account,
+            photoPath = photoPath,
+            onOpen = onOpenAccountData,
+            onPickUf = { selectedUf = signedIn.account.uf; onPickUf() },
+            modifier = modifier
+        )
+    } else {
+        val shape = RoundedCornerShape(18.dp)
+        Column(
+            modifier = modifier.fillMaxWidth().clip(shape).background(Card).border(1.dp, Line, shape).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(13.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(OliveSoft), contentAlignment = Alignment.Center) {
                     Icon(Icons.Outlined.Person, null, tint = Olive)
@@ -86,34 +101,64 @@ fun AccountCard(
             ) {
                 Text("Entrar com e-mail")
             }
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(OliveSoft).border(2.dp, OliveDark, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
-                    Text(signedIn.account.displayName.split(" ").mapNotNull { it.firstOrNull() }.take(2).joinToString(""), color = Olive, fontWeight = FontWeight.Bold)
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(signedIn.account.displayName, color = Text, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                    Text(signedIn.account.email, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
-                }
-                Text("● Conectado", modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Ok.copy(alpha = .16f)).padding(horizontal = 8.dp, vertical = 5.dp), color = Ok, fontSize = 10.sp, maxLines = 1)
-            }
-            HorizontalDivider(color = Line)
-            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Outlined.Place, null, tint = TextMuted)
-                Column(Modifier.weight(1f)) {
-                    Text("Estado", color = Text, fontWeight = FontWeight.Medium)
-                    Text(if (signedIn.account.uf == null) "Escolha para aparecer no ranking local" else "Usado no ranking Meu estado", color = if (signedIn.account.uf == null) Amber else TextMuted, style = MaterialTheme.typography.labelSmall)
-                }
-                TextButton(onClick = { selectedUf = signedIn.account.uf; onPickUf() }, modifier = Modifier.testTag("acct.in.uf")) {
-                    Text(signedIn.account.uf ?: "Escolher", color = Olive)
-                }
-            }
-            HorizontalDivider(color = Line)
-            OutlinedButton(onClick = onRequestSignOut, modifier = Modifier.fillMaxWidth().height(48.dp).testTag("acct.in.signout"), colors = ButtonDefaults.outlinedButtonColors(contentColor = Text)) { Text("Sair da conta") }
         }
     }
+    AccountDialogs(dialog = dialog, selectedUf = selectedUf, onDismissDialog = onDismissDialog, onSignOut = onSignOut, onUfConfirm = onUfConfirm)
+}
 
-    if (dialog == AccountDialog.SignOut) EliteDialog("Sair da conta?", onDismiss = onDismissDialog, text = "Seu plano e seus treinos continuam salvos neste aparelho.", confirmLabel = "Sair", onConfirm = onSignOut, destructive = true)
+/** Cartão do Perfil quando há conta: identidade + seta que abre Dados da conta. Falta o estado? Avisa aqui. */
+@Composable
+fun AccountSummaryCard(
+    account: UserAccount,
+    photoPath: String?,
+    onOpen: () -> Unit,
+    onPickUf: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(18.dp)
+    Column(modifier.fillMaxWidth().clip(shape).background(Card).border(1.dp, Line, shape)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 82.dp).clickable(onClick = onOpen).padding(14.dp).testTag("acct.in.open"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            ProfileAvatar(initials = accountInitials(account.displayName), photo = photoPath, size = 52.dp, corner = 16.dp)
+            Column(Modifier.weight(1f)) {
+                Text(account.displayName, color = Text, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(account.email, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
+            }
+            Text("● Conectado", modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Ok.copy(alpha = .16f)).padding(horizontal = 8.dp, vertical = 5.dp), color = Ok, fontSize = 10.sp, maxLines = 1)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Abrir dados da conta", tint = TextMuted)
+        }
+        if (account.uf == null) {
+            HorizontalDivider(color = Line)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onPickUf).padding(horizontal = 14.dp).testTag("acct.in.uf"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(Icons.Outlined.Place, null, tint = Amber)
+                Text("Escolha seu estado para entrar no ranking", modifier = Modifier.weight(1f), color = Amber, style = MaterialTheme.typography.labelSmall)
+                Text("Escolher", color = Olive, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            }
+        }
+    }
+}
+
+internal fun accountInitials(displayName: String): String =
+    displayName.split(" ").mapNotNull { it.firstOrNull() }.take(2).joinToString("")
+
+/** Confirmação de saída e folha de escolha do estado. Usado pelo Perfil e por Dados da conta. */
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+fun AccountDialogs(
+    dialog: AccountDialog,
+    selectedUf: String?,
+    onDismissDialog: () -> Unit,
+    onSignOut: () -> Unit,
+    onUfConfirm: (String) -> Unit
+) {
+    if (dialog == AccountDialog.SignOut) EliteDialog("Sair da conta?", onDismiss = onDismissDialog, text = "Seus planos e históricos ficam guardados neste aparelho para esta conta. Ao sair, eles deixam de aparecer. Entre novamente na mesma conta para recuperá-los.", confirmLabel = "Sair", onConfirm = onSignOut, destructive = true)
     if (dialog == AccountDialog.UfSheet) {
         var choice by remember(dialog) { mutableStateOf(selectedUf) }
         ModalBottomSheet(onDismissRequest = onDismissDialog, containerColor = com.elite.sch.app.ui.theme.Surface, contentColor = Text) {

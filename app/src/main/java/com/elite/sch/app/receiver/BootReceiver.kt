@@ -22,7 +22,8 @@ class BootReceiver : BroadcastReceiver() {
                         DatabaseProvider.MODALIDADE_LIVRE,
                         DatabaseProvider.MODALIDADE_2_5K,
                         DatabaseProvider.MODALIDADE_5K,
-                        DatabaseProvider.MODALIDADE_10K
+                        DatabaseProvider.MODALIDADE_10K,
+            DatabaseProvider.MODALIDADE_21K, DatabaseProvider.MODALIDADE_42K, DatabaseProvider.MODALIDADE_50K
                     )
 
                     modalidades.forEach { modality ->

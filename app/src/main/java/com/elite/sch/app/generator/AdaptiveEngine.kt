@@ -63,6 +63,7 @@ object AdaptiveEngine {
     const val REGRA_ESFORCO_ALTO_2X = "ESFORCO_ALTO_2X"
     const val REGRA_AVANCAR = "AVANCAR"
     const val REGRA_PULADOS_2X = "PULADOS_2X"
+    const val REGRA_CLIMA = "CLIMA"
 
     const val MODO_CAUTELOSO = "cauteloso"
     const val MODO_EQUILIBRADO = "equilibrado"
@@ -77,6 +78,7 @@ object AdaptiveEngine {
         REGRA_ESFORCO_ALTO_2X -> "Dois treinos puxados seguidos: vamos repetir esta etapa antes de avançar."
         REGRA_AVANCAR -> "Seus últimos treinos foram tranquilos: dá para voltar a avançar uma etapa."
         REGRA_PULADOS_2X -> "Você pulou dois treinos: o plano volta algumas etapas para o retorno ser gradual."
+        REGRA_CLIMA -> "Clima: você escolheu aliviar a corrida do treino de hoje. Os próximos treinos não mudaram."
         else -> ""
     }
 
@@ -166,7 +168,7 @@ object AdaptiveEngine {
             ) {
                 val mudancas = futurosDeCorrida.mapNotNull { w ->
                     val nova = (w.etapaIndex + 1).coerceAtMost(9)
-                    if (nova == w.etapaIndex) null else WorkoutChange(w, rebuild(w, nova))
+                    if (nova == w.etapaIndex) null else rebuild(w, nova).takeIf { it != w }?.let { WorkoutChange(w, it) }
                 }
                 if (mudancas.isNotEmpty()) {
                     return AdaptiveResult(
@@ -302,6 +304,9 @@ object AdaptiveEngine {
 
     /** Recria passos, resumo e durações a partir da tabela de progressão. */
     private fun rebuild(w: WorkoutEntity, etapa: Int): WorkoutEntity {
+        if (w.titulo.startsWith(PersonalizedPlanGenerator.TITLE_PREFIX)) {
+            return if (etapa < w.etapaIndex) PersonalizedPlanGenerator.easeWorkout(w).copy(etapaIndex = etapa.coerceAtLeast(1)) else w
+        }
         val steps = ProgressionTable.buildStepsForStage(etapa)
         val total = steps.sumOf { it.durationSeconds }
         val corrida = steps.filter { it.type == StepType.RUN }.sumOf { it.durationSeconds }
@@ -328,6 +333,7 @@ object AdaptiveEngine {
      * da etapa. Devolve null se nada mudar.
      */
     private fun addWalk(w: WorkoutEntity, extra: Int, maxExtra: Int): WorkoutEntity? {
+        if (w.titulo.startsWith(PersonalizedPlanGenerator.TITLE_PREFIX)) return PersonalizedPlanGenerator.easeWorkout(w)
         val atuais = WorkoutStepConverter.fromJson(w.passosJson)
         val originaisWalk = ProgressionTable.buildStepsForStage(w.etapaIndex)
             .filter { it.type == StepType.WALK }

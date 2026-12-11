@@ -148,11 +148,29 @@ fun WorkoutSummaryScreen(
     modalidadeLabel: String? = null,
     diagnostics: com.elite.sch.app.tracker.GpsDiagnostics? = null,
     ajustesAutomaticos: Boolean = true,
+    speakSummary: Boolean = false,
     onPainChange: (dor: Int, regiaoDor: String?) -> Unit = { _, _ -> },
     onSaveLog: (esforco: Int, anotacoes: String?) -> Unit,
     onClose: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    var summarySpoken by androidx.compose.runtime.saveable.rememberSaveable(sessionStartMillis, elapsedSeconds, totalDistanceMeters) { mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(context, speakSummary, isDetailOnly) {
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        var disposed = false
+        var engine: android.speech.tts.TextToSpeech? = null
+        if (speakSummary && !isDetailOnly && !summarySpoken) {
+            engine = android.speech.tts.TextToSpeech(context) { status -> handler.post {
+                val tts = engine
+                if (!disposed && !summarySpoken && status == android.speech.tts.TextToSpeech.SUCCESS && tts != null &&
+                    tts.setLanguage(java.util.Locale.forLanguageTag("pt-BR")) >= android.speech.tts.TextToSpeech.LANG_AVAILABLE) {
+                    if (tts.speak(com.elite.sch.app.tracker.CoachEngine.spokenSummary(elapsedSeconds, totalDistanceMeters),
+                            android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "elite-summary") == android.speech.tts.TextToSpeech.SUCCESS) summarySpoken = true
+                }
+            } }
+        }
+        onDispose { disposed = true; handler.removeCallbacksAndMessages(null); engine?.stop(); engine?.shutdown() }
+    }
     val scope = rememberCoroutineScope()
     var rpeValue by remember { mutableIntStateOf(initialRpe ?: 6) }
     var dorValue by remember { mutableIntStateOf(0) }
@@ -456,7 +474,7 @@ fun WorkoutSummaryScreen(
                         )
                         Spacer(modifier = Modifier.width(EliteSpacing.md))
                         Text(
-                            text = "Corrida registrada sem dados de rota GPS. Tempo e passos foram gravados normalmente.",
+                            text = "Trajeto GPS indisponível neste aparelho. O treino pode ter sido gravado sem localização ou restaurado de um backup antigo que não incluía a rota. Tempo e passos foram preservados.",
                             style = MaterialTheme.typography.bodySmall,
                             color = TextMuted,
                             lineHeight = 18.sp

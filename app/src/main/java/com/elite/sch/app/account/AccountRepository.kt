@@ -19,9 +19,9 @@ interface AccountRepository {
     val authState: StateFlow<AuthState>
     suspend fun signIn(login: String, password: String)
     suspend fun signInWithGoogle(idToken: String)
-    suspend fun signOut()
-    suspend fun deleteAccount()
+    suspend fun signOut(preserveLocalData: Boolean = true)
     suspend fun updateUf(uf: String)
+    suspend fun requestDeletion(uid: String)
 }
 
 class FirebaseAccountRepository(private val store: AccountStore, private val application: android.content.Context) : AccountRepository {
@@ -40,7 +40,11 @@ class FirebaseAccountRepository(private val store: AccountStore, private val app
             return
         }
         mutableState.value = AuthState.SigningIn
-        runCatching { persistFirebaseUser(user) }
+        runCatching {
+            AccountLocalData.claimLegacy(application, user.uid)
+            AccountLocalData.switchTo(application, user.uid)
+            kotlinx.coroutines.withTimeout(4_000L) { persistFirebaseUser(user) }
+        }
             .onSuccess { account ->
                 store.save(account)
                 mutableState.value = AuthState.SignedIn(account)
@@ -51,10 +55,14 @@ class FirebaseAccountRepository(private val store: AccountStore, private val app
     }
 
     override suspend fun signIn(login: String, password: String) {
+        firebaseAuth.currentUser?.uid?.let { AccountLocalData.claimLegacy(application, it) }
         mutableState.value = AuthState.SigningIn
         try {
+            checkNoActiveRun()
             val result = firebaseAuth.signInWithEmailAndPassword(login.trim(), password).awaitResult()
             val user = result.user ?: error("O Firebase não retornou o usuário.")
+            AccountLocalData.claimLegacy(application, user.uid)
+            AccountLocalData.switchTo(application, user.uid)
             val account = persistFirebaseUser(user)
             store.save(account)
             mutableState.value = AuthState.SignedIn(account)
@@ -64,11 +72,15 @@ class FirebaseAccountRepository(private val store: AccountStore, private val app
     }
 
     override suspend fun signInWithGoogle(idToken: String) {
+        firebaseAuth.currentUser?.uid?.let { AccountLocalData.claimLegacy(application, it) }
         mutableState.value = AuthState.SigningIn
         try {
+            checkNoActiveRun()
             val credential = GoogleAuthProvider.getCredential(idToken, null)
             val result = firebaseAuth.signInWithCredential(credential).awaitResult()
             val user = result.user ?: error("O Firebase não retornou o usuário Google.")
+            AccountLocalData.claimLegacy(application, user.uid)
+            AccountLocalData.switchTo(application, user.uid)
             val account = persistFirebaseUser(user)
             store.save(account)
             mutableState.value = AuthState.SignedIn(account)
@@ -77,14 +89,42 @@ class FirebaseAccountRepository(private val store: AccountStore, private val app
         }
     }
 
-    override suspend fun signOut() {
-        firebaseAuth.currentUser?.uid?.let {
-            com.elite.sch.app.data.competition.CompetitionSync.clearArchivedSessions(application, it)
-            com.elite.sch.app.data.competition.CompetitionSync.clearRejectedSession(application, it)
-        }
-        firebaseAuth.signOut(); store.save(null); mutableState.value = AuthState.SignedOut
+    private fun checkNoActiveRun() {
+        val run = com.elite.sch.app.service.RunTrackingService.runState.value
+        check(!run.isRunning && !run.isPaused) { "Finalize a corrida antes de trocar de conta." }
     }
-    override suspend fun deleteAccount() = signOut()
+
+    override suspend fun signOut(preserveLocalData: Boolean) {
+        val uid = firebaseAuth.currentUser?.uid ?: (mutableState.value as? AuthState.SignedIn)?.account?.uid
+        mutableState.value = AuthState.SigningIn
+        try {
+            uid?.let {
+                AccountLocalData.claimLegacy(application, it)
+                if (preserveLocalData) AccountLocalData.switchTo(application, null)
+                com.elite.sch.app.data.competition.CompetitionSync.clearArchivedSessions(application, it)
+                com.elite.sch.app.data.competition.CompetitionSync.clearRejectedSession(application, it)
+            }
+            firebaseAuth.signOut()
+            store.save(null)
+            mutableState.value = AuthState.SignedOut
+        } catch (error: Exception) {
+            mutableState.value = AuthState.Error("Não foi possível concluir a saída. Seus dados foram preservados; entre novamente para tentar.")
+            throw error
+        }
+    }
+
+    override suspend fun requestDeletion(uid: String) {
+        check(firebaseAuth.currentUser?.uid == uid) { "A conta mudou. Abra a confirmação novamente." }
+        val ref = firestore.collection("accountDeletions").document(uid)
+        // Transações exigem rede: o pedido não fica enfileirado offline após uma mensagem de falha.
+        firestore.runTransaction { tx ->
+            check(firebaseAuth.currentUser?.uid == uid) { "A conta mudou. Abra a confirmação novamente." }
+            val existing = tx.get(ref)
+            if (!existing.exists()) tx.set(ref, mapOf("status" to "pending", "confirmed" to true,
+                "requestedAt" to FieldValue.serverTimestamp()))
+            else check(existing.getString("status") in listOf("pending", "completed")) { "Pedido inválido." }
+        }.awaitResult()
+    }
     override suspend fun updateUf(uf: String) {
         if (uf !in BRAZIL_UFS) return
         val current = (mutableState.value as? AuthState.SignedIn)?.account ?: return

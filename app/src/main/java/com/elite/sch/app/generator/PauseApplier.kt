@@ -116,6 +116,8 @@ object PauseApplier {
                         "reduzido" -> {
                             if (isPast) {
                                 workout.copy(status = WorkoutEntity.STATUS_PAUSADO)
+                            } else if (workout.titulo.startsWith(PersonalizedPlanGenerator.TITLE_PREFIX)) {
+                                PersonalizedPlanGenerator.easeWorkout(workout)
                             } else {
                                 val newStage = (workout.etapaIndex - 1).coerceAtLeast(1)
                                 val stageProgression = ProgressionTable.getStage(newStage)

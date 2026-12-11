@@ -4,7 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 
-private val EliteDarkColorScheme = darkColorScheme(
+private fun eliteDarkColorScheme() = darkColorScheme(
     primary = EliteTurquoise,
     onPrimary = OnPrimaryDark,
     primaryContainer = PrimaryContainerDark,
@@ -40,7 +40,7 @@ fun EliteTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = EliteDarkColorScheme,
+        colorScheme = eliteDarkColorScheme(),
         typography = Typography,
         shapes = EliteShapes,
         content = content

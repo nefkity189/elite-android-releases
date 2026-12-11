@@ -60,7 +60,8 @@ object ReminderScheduler {
             DatabaseProvider.MODALIDADE_LIVRE,
             DatabaseProvider.MODALIDADE_2_5K,
             DatabaseProvider.MODALIDADE_5K,
-            DatabaseProvider.MODALIDADE_10K
+            DatabaseProvider.MODALIDADE_10K,
+            DatabaseProvider.MODALIDADE_21K, DatabaseProvider.MODALIDADE_42K, DatabaseProvider.MODALIDADE_50K
         ).forEach { modality ->
             workManager.cancelUniqueWork(getWorkName(modality))
         }

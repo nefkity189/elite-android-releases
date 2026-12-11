@@ -15,7 +15,7 @@ import com.elite.sch.app.data.local.entities.WorkoutLogEntity
  * Qualquer versão futura do app deve manter compatibilidade com esta estrutura,
  * permitindo que backups criados em versões anteriores sejam restaurados.
  */
-const val BACKUP_VERSION = "1.0"
+const val BACKUP_VERSION = "1.2"
 
 /**
  * Dados exportados de um banco de dados por modalidade.
@@ -44,7 +44,8 @@ data class AppBackup(
     val appVersion: String = "1.0.0",
     val modalities: List<ModalityBackup> = emptyList(),
     val coachSettings: Map<String, Any>? = null,
-    val healthSettings: Map<String, Any>? = null
+    val healthSettings: Map<String, Any>? = null,
+    val modeUnlocks: Set<String> = emptySet()
 )
 
 /**

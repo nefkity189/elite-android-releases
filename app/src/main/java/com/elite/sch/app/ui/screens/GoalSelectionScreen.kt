@@ -10,10 +10,18 @@ import androidx.compose.material.icons.filled.DirectionsRun
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.runtime.*
+import com.elite.sch.app.ui.components.LongPlanAccess
+import com.elite.sch.app.ui.components.LongPlanLockedDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,26 +45,39 @@ import com.elite.sch.app.ui.theme.Text as TextColor
  * Chamada por MainActivity.kt no estado AppScreen.GoalSelection.
  */
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 fun GoalSelectionScreen(
     onSelectModality: (String) -> Unit,
     onStartFreeRun: () -> Unit,
     onOpenCompetition: () -> Unit,
-    isPremium: Boolean
+    isPremium: Boolean,
+    longModeAccess: Map<String, LongPlanAccess> = emptyMap()
 ) {
+    var showPlans by rememberSaveable { mutableStateOf(false) }
+    var locked by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val nextLocked = listOf("plano_10k", "plano_21k", "plano_42k", "plano_50k").firstOrNull { longModeAccess[it]?.unlocked == false }
+    locked?.let { (title, mode) ->
+        val access = longModeAccess[mode] ?: LongPlanAccess(false, "Avaliando seu histórico. Aguarde um instante.")
+        LaunchedEffect(access.unlocked) { if (access.unlocked) locked = null }
+        LongPlanLockedDialog(title, access, { locked = null }, { locked = null; onStartFreeRun() })
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-    val compact = maxHeight < 650.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f
+    val sheetMaxHeight = maxHeight * .9f
+    HomeHero(Modifier.fillMaxSize().background(Background).statusBarsPadding().navigationBarsPadding(),
+        fullScreen = true, onRevealPlans = { showPlans = true })
+    if (showPlans) ModalBottomSheet(onDismissRequest = { showPlans = false },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Background) {
     Column(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
+            .heightIn(max = sheetMaxHeight)
             .background(Background)
-            .statusBarsPadding()
             .navigationBarsPadding()
-            .then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+            .verticalScroll(rememberScrollState())
 
             .testTag("screen_goal_selection"),
         verticalArrangement = Arrangement.Bottom
     ) {
-        HomeHero(modifier = if (compact) Modifier.height(220.dp) else Modifier.weight(1f).heightIn(min = 220.dp))
         Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 16.dp)) {
         Text(
             text = "Escolha seu plano",
@@ -103,15 +124,39 @@ fun GoalSelectionScreen(
                 title = "Treino 10k",
                 icon = Icons.Default.Speed,
                 accentColor = Brass,
-                onClick = { onSelectModality("plano_10k") },
-                testTag = "btn_goal_treino_10k"
+                onClick = {
+                    val access = longModeAccess["plano_10k"]
+                    if (access == null || access.unlocked) onSelectModality("plano_10k") else locked = "Treino 10k" to "plano_10k"
+                },
+                testTag = "btn_goal_treino_10k",
+                locked = longModeAccess["plano_10k"]?.unlocked == false,
+                progress = if (nextLocked == "plano_10k") longModeAccess["plano_10k"]?.progress else null
             )
+        }
+        if (longModeAccess.isNotEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                listOf("plano_21k" to "Meia maratona", "plano_42k" to "Maratona").forEach { (mode, title) ->
+                    val access = longModeAccess[mode] ?: LongPlanAccess(false, "A avaliação do seu histórico ainda não está disponível.")
+                    GoalCard(title, Icons.Default.Flag, if (mode == "plano_21k") Olive else Red,
+                        { if (access.unlocked) onSelectModality(mode) else locked = title to mode },
+                        "btn_goal_$mode", locked = !access.unlocked, progress = if (nextLocked == mode) access.progress else null)
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth()) {
+                val access = longModeAccess["plano_50k"] ?: LongPlanAccess(false, "A avaliação do seu histórico ainda não está disponível.")
+                GoalCard("Ultra", Icons.Default.Flag, Brass,
+                    { if (access.unlocked) onSelectModality("plano_50k") else locked = "Ultra" to "plano_50k" },
+                    "btn_goal_plano_50k", locked = !access.unlocked, progress = if (nextLocked == "plano_50k") access.progress else null)
+            }
         }
         Spacer(Modifier.height(16.dp))
         com.elite.sch.app.ui.components.competition.PremiumCompetitionCard(
             isPremium = isPremium, onClick = onOpenCompetition, animateSheen = false
         )
         }
+    }
     }
 }
 }
@@ -125,14 +170,16 @@ private fun RowScope.GoalCard(
     icon: ImageVector,
     accentColor: Color,
     onClick: () -> Unit,
-    testTag: String
+    testTag: String,
+    locked: Boolean = false,
+    progress: Float? = null
 ) {
     Box(
         modifier = Modifier
             .weight(1f)
             .heightIn(min = 80.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(accentColor)
+            .background(if (locked) accentColor.copy(alpha = 0.38f) else accentColor)
             .clickable(onClick = onClick)
             .testTag(testTag)
     ) {
@@ -152,9 +199,14 @@ private fun RowScope.GoalCard(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = Color.White.copy(alpha = if (locked) 0.82f else 1f)
             )
         }
+        if (locked) Icon(Icons.Default.Lock, contentDescription = "Bloqueado", tint = Color.White,
+            modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(20.dp))
+        if (locked && progress != null) androidx.compose.material3.LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) },
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp), color = Color.White,
+            trackColor = Color.White.copy(alpha = 0.15f))
         Icon(
             imageVector = icon,
             contentDescription = null,

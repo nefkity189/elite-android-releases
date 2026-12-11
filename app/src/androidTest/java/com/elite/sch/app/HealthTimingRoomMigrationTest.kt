@@ -39,7 +39,7 @@ class HealthTimingRoomMigrationTest {
             try {
                 helper.writableDatabase
                 helper.close()
-                val database = Room.databaseBuilder(context, type, name).addMigrations(BaseMigrations.MIGRATION_14_15).build()
+                val database = Room.databaseBuilder(context, type, name).addMigrations(BaseMigrations.MIGRATION_14_15, BaseMigrations.MIGRATION_15_16).build()
                 try {
                     database.openHelper.writableDatabase.query("SELECT duracaoSegundos, sessionStartMillis, sessionEndMillis FROM workout_log WHERE id = 7").use { cursor ->
                         assertTrue(cursor.moveToFirst())

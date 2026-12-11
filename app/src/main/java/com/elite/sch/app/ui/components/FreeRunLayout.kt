@@ -36,7 +36,8 @@ fun FreeRunLayout(
     totalTimeFormatted: String,
     progress: Float = 0.0f,
     modifier: Modifier = Modifier,
-    testTag: String = "free_run_layout"
+    testTag: String = "free_run_layout",
+    heartBpm: Int? = null
 ) {
     Column(
         modifier = modifier.fillMaxWidth().testTag(testTag),
@@ -44,13 +45,19 @@ fun FreeRunLayout(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // TimerRing (112px) com anel de progresso - verde-água (Teal) para corrida livre
-        TimerRing(
-            timeFormatted = totalTimeFormatted,
-            progress = progress,
-            progressColor = RunnaTheme.Teal,
-            textColor = RunnaTheme.Text,
-            testTag = "timer_ring"
-        )
+        // Selo de FC à esquerda do anel (some quando não há leitura recente); o anel continua centralizado.
+        TimerWithHeartRate(
+            heartBpm = heartBpm,
+            modifier = Modifier.padding(horizontal = RunnaTheme.ActionBarPadding)
+        ) {
+            TimerRing(
+                timeFormatted = totalTimeFormatted,
+                progress = progress,
+                progressColor = RunnaTheme.Teal,
+                textColor = RunnaTheme.Text,
+                testTag = "timer_ring"
+            )
+        }
 
         // Rótulo "Corrida livre" em verde-água, 12px, peso 500 - conforme spec HANDOFF
         Text(

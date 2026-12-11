@@ -39,6 +39,7 @@ class ActiveRunScreenTest {
                 onToggleVibration = {},
                 steps = steps,
                 isFreeRun = isFreeRun,
+                showMapDuringRun = false,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -57,9 +58,8 @@ class ActiveRunScreenTest {
 
         createScreen(isFreeRun = true, steps = steps, runState = runState)
 
-        composeRule.onNodeWithText("Corrida livre").assertExists()
-        composeRule.onNodeWithText("Caminhe").assertExists()
-        composeRule.onNodeWithText("Aguardando início...").assertExists()
+        composeRule.onNodeWithTag("free_run_layout").assertExists()
+        composeRule.onNodeWithTag("screen_active_run").assertExists()
         composeRule.onNodeWithTag("step_countdown_timer").assertDoesNotExist()
         composeRule.onNodeWithTag("current_step_card").assertDoesNotExist()
         composeRule.onNodeWithTag("next_step_card").assertDoesNotExist()
@@ -79,9 +79,9 @@ class ActiveRunScreenTest {
         createScreen(isFreeRun = false, steps = steps, runState = runState)
 
         composeRule.onNodeWithText("Corrida Livre").assertDoesNotExist()
-        composeRule.onNodeWithText("Correr 30 min").assertExists()
+        composeRule.onNodeWithText("Corra").assertExists()
         composeRule.onNodeWithTag("current_step_card").assertExists()
-        composeRule.onNodeWithTag("step_countdown_timer").assertExists()
+        composeRule.onNodeWithTag("timer_ring").assertExists()
         composeRule.onNodeWithTag("next_step_card").assertDoesNotExist()
     }
 

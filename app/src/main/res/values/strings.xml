@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Elite</string>
+    <string name="app_name">ELITE</string>
     <string name="notification_action_pause">Pausar</string>
     <string name="notification_action_resume">Retomar</string>
     <string name="voice_km_milestone_singular">Um quilômetro. Tempo %1$d minutos e %2$d segundos. Ritmo médio %3$d e %4$d por quilômetro.</string>

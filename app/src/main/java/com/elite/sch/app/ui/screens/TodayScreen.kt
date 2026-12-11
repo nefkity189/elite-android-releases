@@ -158,6 +158,9 @@ import com.elite.sch.app.ui.theme.Card as CardColor
 import com.elite.sch.app.ui.theme.Olive
 import com.elite.sch.app.ui.theme.OnOlive
 import com.elite.sch.app.ui.theme.Red
+import com.elite.sch.app.ui.theme.RedText
+import com.elite.sch.app.ui.theme.Amber
+import androidx.compose.runtime.collectAsState
 import com.elite.sch.app.ui.theme.RunnaTextFont
 import com.elite.sch.app.ui.theme.Text as TextColor
 import com.elite.sch.app.ui.theme.TextMuted
@@ -190,6 +193,7 @@ fun TodayScreen(
     adaptiveSuggestion: com.elite.sch.app.generator.AdaptiveResult? = null,
     ajustesAutomaticos: Boolean = true,
     onUndoAdjustment: (Long) -> Unit = {},
+    onEaseWeatherWorkout: (Long, Int) -> Unit = { _, _ -> },
     onOpenAdjustments: () -> Unit = {},
     onAcceptSuggestion: () -> Unit = {},
     onDismissSuggestion: () -> Unit = {},
@@ -202,6 +206,8 @@ fun TodayScreen(
     onConfirmPreWorkoutCheckin: (energia: Int, sono: Int) -> Unit = { _, _ -> },
     onClosePreWorkoutCheckin: () -> Unit = {},
     onOpenPreWorkoutCheckin: (WorkoutEntity) -> Unit = {},
+    currentModality: String = "plano_5k",
+    voiceEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -484,8 +490,53 @@ fun TodayScreen(
         if (userName.isNotBlank()) userName.trim().first().uppercase() else "A"
     }
 
+    val weather = com.elite.sch.app.weather.rememberWeather()
+    var referencePace by remember(currentModality) { mutableStateOf<Int?>(null) }
+    var briefingReady by remember(currentModality) { mutableStateOf(false) }
+    LaunchedEffect(showPreWorkoutCheckin, currentModality) {
+        briefingReady = false
+        referencePace = null
+        val auth = runCatching { com.google.firebase.auth.FirebaseAuth.getInstance() }.getOrNull()
+        val owner = auth?.currentUser?.uid
+        if (showPreWorkoutCheckin && owner != null && com.elite.sch.app.account.AccountLocalData.ready(context, owner)) {
+            val pace = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.elite.sch.app.data.local.DatabaseProvider.getDatabase(currentModality, context).runnerProfileDao().getProfileSync()?.ritmoAtualSegKm
+            }
+            if (auth.currentUser?.uid == owner) referencePace = pace
+        }
+        briefingReady = showPreWorkoutCheckin
+    }
+    val briefing = com.elite.sch.app.tracker.CoachEngine.weatherBriefing(preWorkoutCheckinWorkout?.titulo ?: "Treino",
+        weather?.takeUnless { it.stale }?.reading?.feelsLikeC, referencePace)
+    val latestBriefing by androidx.compose.runtime.rememberUpdatedState(briefing)
+    DisposableEffect(showPreWorkoutCheckin, voiceEnabled, briefingReady) {
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        var disposed = false
+        var engine: android.speech.tts.TextToSpeech? = null
+        if (showPreWorkoutCheckin && briefingReady && voiceEnabled && context.getSharedPreferences("coach_settings", Context.MODE_PRIVATE).getBoolean("enabled", false)) {
+            engine = android.speech.tts.TextToSpeech(context) { status -> handler.post {
+                val tts = engine
+                if (!disposed && status == android.speech.tts.TextToSpeech.SUCCESS && tts != null &&
+                    tts.setLanguage(java.util.Locale.forLanguageTag("pt-BR")) >= android.speech.tts.TextToSpeech.LANG_AVAILABLE)
+                    tts.speak(latestBriefing, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "elite-briefing")
+            } }
+        }
+        onDispose { disposed = true; handler.removeCallbacksAndMessages(null); engine?.stop(); engine?.shutdown() }
+    }
+    val upgradeFeatures by com.elite.sch.app.weather.UpgradeFeatures.state.collectAsState()
+    var weatherDismissed by androidx.compose.runtime.saveable.rememberSaveable(todayWorkout?.id, currentDate.toString()) { mutableStateOf(false) }
+    val hotWeather = weather?.takeUnless { it.stale }?.takeIf { it.reading.feelsLikeC >= 25 || (it.reading.dewPointC ?: Double.NEGATIVE_INFINITY) >= 21 }
+    val hasRunningSteps = remember(todayWorkout?.passosJson) {
+        runCatching { todayWorkout?.let { com.elite.sch.app.data.local.WorkoutStepConverter.fromJson(it.passosJson) }
+            .orEmpty().any { it.type == com.elite.sch.app.model.StepType.RUN } }.getOrDefault(false)
+    }
+    val showWeatherNotice = upgradeFeatures.easeButton && !weatherDismissed && hotWeather != null &&
+        !com.elite.sch.app.weather.WeatherAssessor.assess(hotWeather.reading).thunder &&
+        selectedDate == currentDate && todayWorkout?.data == currentDate.toString() &&
+        todayWorkout.status == WorkoutEntity.STATUS_PLANEJADO && hasRunningSteps && activePauseAdjustment == null && activeRunToRecover == null &&
+        autoAdjustments.none { it.ativo && it.regra == com.elite.sch.app.generator.AdaptiveEngine.REGRA_CLIMA && it.workoutOrigemId == todayWorkout.id }
     val hasNotices = activePauseAdjustment != null || activeRunToRecover != null ||
-        adaptiveSuggestion != null || recentAdjView != null
+        adaptiveSuggestion != null || recentAdjView != null || showWeatherNotice
     val totalWeeks = remember(allWorkouts) { allWorkouts.maxOfOrNull { it.semanaIndex } ?: 0 }
 
     BoxWithConstraints(
@@ -507,7 +558,11 @@ fun TodayScreen(
         ) {
         // --- Cabeçalho ---
         Column {
-            Text(text = headerDateText, style = runnaUi(13f), color = RunnaTheme.Muted)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(text = headerDateText, style = runnaUi(13f), color = RunnaTheme.Muted, modifier = Modifier.weight(1f))
+                if (weather != null) com.elite.sch.app.weather.WeatherChip(weather)
+            }
             Text(
                 text = headerGreeting,
                 style = runnaNum(if (shortScreen) 28 else 32, FontWeight.Bold),
@@ -528,6 +583,9 @@ fun TodayScreen(
         }
 
         // --- Avisos (aparecem só quando existem) ---
+        if (showWeatherNotice && hotWeather != null) {
+            WeatherWorkoutNotice(hotWeather, onEase = { onEaseWeatherWorkout(todayWorkout!!.id, com.elite.sch.app.weather.weatherRunReductionPercent(hotWeather.reading.feelsLikeC)) }, onDismiss = { weatherDismissed = true })
+        }
         if (activePauseAdjustment != null) {
             val fimFormatted = try {
                 LocalDate.parse(activePauseAdjustment.fim).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
@@ -702,6 +760,7 @@ fun TodayScreen(
     // P12: Check-in pré-treino (Bottom Sheet)
     PreWorkoutCheckinBottomSheet(
         isOpen = showPreWorkoutCheckin,
+        briefing = briefing,
         onDismiss = onClosePreWorkoutCheckin,
         onConfirm = { energia, sono ->
             onConfirmPreWorkoutCheckin(energia, sono)
@@ -1150,6 +1209,21 @@ private fun RunnaWeekStrip(
 
 private class NoticeAction(val label: String, val tag: String, val primary: Boolean, val onClick: () -> Unit)
 
+@Composable
+internal fun WeatherWorkoutNotice(weather: com.elite.sch.app.weather.CachedWeather, onEase: () -> Unit, onDismiss: () -> Unit) {
+    val assessment = com.elite.sch.app.weather.WeatherAssessor.assess(weather.reading)
+    val canEase = weather.reading.feelsLikeC >= 30
+    val cooler = weather.coolerHour?.takeUnless { weather.stale }?.let {
+        val time = java.time.Instant.ofEpochMilli(it.timeMillis).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM HH:mm"))
+        " Previsão mais fresca em $time: sensação estimada de ${kotlin.math.round(it.feelsLikeC).toInt()}°. Confira as condições antes de sair."
+    }.orEmpty()
+    RunnaNotice(title = if (assessment.label == "Ar úmido" || assessment.label == "Ar muito úmido") assessment.label else if (assessment.level == com.elite.sch.app.weather.WeatherLevel.HIGH) "Calor forte hoje" else "Calor pede atenção",
+        body = "Sensação estimada à sombra de ${kotlin.math.round(weather.reading.feelsLikeC).toInt()}° e umidade de ${kotlin.math.round(weather.reading.humidityPercent).toInt()}%. ${assessment.advice} ${if (weather.reading.feelsLikeC >= 34) "Prefira adiar ou mudar para um horário mais fresco. " else ""}${if (canEase) "Você pode reduzir em cerca de ${com.elite.sch.app.weather.weatherRunReductionPercent(weather.reading.feelsLikeC)}% a parte de corrida de hoje. " else "Mantenha água por perto e procure sombra. "}Corra por esforço confortável, sem forçar o ritmo. A sensação não garante segurança no calor; pare se sentir mal.$cooler",
+        accent = if (assessment.level == com.elite.sch.app.weather.WeatherLevel.HIGH) RedText else Amber,
+        actions = (if (canEase) listOf(NoticeAction("Aliviar treino", "btn_aliviar_treino", true, onEase)) else emptyList()) +
+            NoticeAction("Agora não", "btn_dispensar_clima", false, onDismiss), tag = "card_clima_hoje", actionHeight = 48.dp)
+}
+
 /** Aviso compacto (pausa, recuperação, sugestão, ajuste). */
 @Composable
 private fun RunnaNotice(
@@ -1157,7 +1231,8 @@ private fun RunnaNotice(
     body: String?,
     accent: Color,
     actions: List<NoticeAction>,
-    tag: String
+    tag: String,
+    actionHeight: androidx.compose.ui.unit.Dp = 36.dp
 ) {
     val shape = RoundedCornerShape(16.dp)
     Column(
@@ -1180,7 +1255,7 @@ private fun RunnaNotice(
                 actions.forEach { a ->
                     Box(
                         modifier = Modifier
-                            .height(36.dp)
+                            .height(actionHeight)
                             .clip(RoundedCornerShape(12.dp))
                             .then(if (a.primary) Modifier.background(accent) else Modifier)
                             .clickable(onClick = a.onClick)

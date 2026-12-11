@@ -361,29 +361,29 @@ class OnlineCompetitionRepository(
             }
             if (mission.getString("state") != userUf) throw JoinBlockedException(JoinBlockReason.OTHER_STATE, JoinBlockArgs(roomState = mission.getString("state"), userState = userUf))
             val currentCount = (mission.getLong("playerCount") ?: 0L).toInt()
-                // Permite reentrada se o jogador já está na sala (mesmo que a prova tenha começado)
-                if (player.exists()) {
-                    if (player.contains("withdrawnAt")) throw JoinBlockedException(JoinBlockReason.WITHDRAWN)
-                    // Jogador já existe - apenas retorna a missão atualizada
-                    val startsAt = mission.getTimestamp("startsAt") ?: throw JoinBlockedException(JoinBlockReason.MISSION_INVALID)
-                    val maxPlayers = (mission.getLong("maxPlayers") ?: Int.MAX_VALUE.toLong()).toInt()
-                    return@runTransaction OnlineMission(
-                        id = ref.id,
-                        distance = virtualMission.distance,
-                        startsAt = startsAt,
-                        participants = currentCount,
-                        state = userUf,
-                        timeZone = mission.getString("timeZone") ?: competitionTimeZoneIdForState(userUf),
-                        maxPlayers = maxPlayers
-                    )
-                }
-                // Novo jogador: valida horário usando servidor
+            // Permite reentrada se o jogador já está na sala (mesmo que a prova tenha começado)
+            if (player.exists()) {
+                if (player.contains("withdrawnAt")) throw JoinBlockedException(JoinBlockReason.WITHDRAWN)
+                // Jogador já existe - apenas retorna a missão atualizada
+                val startsAt = mission.getTimestamp("startsAt") ?: throw JoinBlockedException(JoinBlockReason.MISSION_INVALID)
+                val maxPlayers = (mission.getLong("maxPlayers") ?: Int.MAX_VALUE.toLong()).toInt()
+                return@runTransaction OnlineMission(
+                    id = ref.id,
+                    distance = virtualMission.distance,
+                    startsAt = startsAt,
+                    participants = currentCount,
+                    state = userUf,
+                    timeZone = mission.getString("timeZone") ?: competitionTimeZoneIdForState(userUf),
+                    maxPlayers = maxPlayers
+                )
+            }
+            // Novo jogador: valida horário usando servidor
             val maxPlayers = (mission.getLong("maxPlayers") ?: Int.MAX_VALUE.toLong()).toInt()
             val startsAt = mission.getTimestamp("startsAt") ?: throw JoinBlockedException(JoinBlockReason.MISSION_INVALID)
-                if (serverNow - startsAt.toDate().time > DEMO_LATE_JOIN_WINDOW_MS) throw JoinBlockedException(JoinBlockReason.LATE_WINDOW)
-                if (currentCount >= maxPlayers) throw JoinBlockedException(JoinBlockReason.ROOM_FULL)
-                transaction.update(ref, "playerCount", currentCount + 1)
-                transaction.set(playerRef, newPlayerData(user, userDoc))
+            if (serverNow - startsAt.toDate().time > DEMO_LATE_JOIN_WINDOW_MS) throw JoinBlockedException(JoinBlockReason.LATE_WINDOW)
+            if (currentCount >= maxPlayers) throw JoinBlockedException(JoinBlockReason.ROOM_FULL)
+            transaction.update(ref, "playerCount", currentCount + 1)
+            transaction.set(playerRef, newPlayerData(user, userDoc))
             OnlineMission(
                 id = ref.id,
                 distance = virtualMission.distance,
@@ -444,18 +444,18 @@ class OnlineCompetitionRepository(
             if (player.contains("withdrawnAt")) return@runTransaction
             if (player.getTimestamp("finishedAt") != null) return@runTransaction
             
-                val startsAtMs = startsAt?.toDate()?.time ?: Long.MAX_VALUE
-                val hasStarted = startsAtMs <= serverNow
-            
-                if (hasStarted) {
-                    // Prova já começou: registra abandono com timestamp do servidor
-                    transaction.update(playerRef, "withdrawnAt", FieldValue.serverTimestamp())
-                    // Não remove o jogador nem decrementa playerCount - mantém histórico
-                } else {
-                    // Prova não começou: remove jogador completamente
-                    val count = (mission.getLong("playerCount") ?: 0L).toInt()
-                    transaction.delete(playerRef)
-                    transaction.update(ref, "playerCount", (count - 1).coerceAtLeast(0))
+            val startsAtMs = startsAt?.toDate()?.time ?: Long.MAX_VALUE
+            val hasStarted = startsAtMs <= serverNow
+        
+            if (hasStarted) {
+                // Prova já começou: registra abandono com timestamp do servidor
+                transaction.update(playerRef, "withdrawnAt", FieldValue.serverTimestamp())
+                // Não remove o jogador nem decrementa playerCount - mantém histórico
+            } else {
+                // Prova não começou: remove jogador completamente
+                val count = (mission.getLong("playerCount") ?: 0L).toInt()
+                transaction.delete(playerRef)
+                transaction.update(ref, "playerCount", (count - 1).coerceAtLeast(0))
             }
         }.awaitResult()
     }

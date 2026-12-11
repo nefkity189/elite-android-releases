@@ -19,6 +19,7 @@ object GitHubReleaseRepository {
         "https://api.github.com/repos/nefkity189/elite-android-releases/releases/latest"
 
     suspend fun checkForUpdate(context: Context): AppRelease? = withContext(Dispatchers.IO) {
+        if (com.elite.sch.app.BuildConfig.PLAY_DISTRIBUTION) return@withContext null
         val connection = (URL(API_URL).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 8_000

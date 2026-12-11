@@ -14,6 +14,7 @@ import com.elite.sch.app.workspace.GlobalSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.io.File
@@ -159,6 +160,15 @@ class GlobalSessionStore internal constructor(
     /**
      * Limpa completamente o DataStore da sessão global (usado em "Apagar todos os meus dados").
      */
+    internal suspend fun snapshot(): Map<String, String> = dataStore.data.first().asMap().mapKeys { it.key.name }.mapValues { it.value.toString() }
+
+    internal suspend fun restore(values: Map<String, String>) {
+        dataStore.edit { prefs ->
+            prefs.clear()
+            values.forEach { (key, value) -> prefs[stringPreferencesKey(key)] = value }
+        }
+    }
+
     suspend fun clearAll() {
         dataStore.edit { it.clear() }
     }

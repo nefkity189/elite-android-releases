@@ -186,7 +186,7 @@ fun WorkoutDetailsDialog(
     onMarkSkipped: () -> Unit,
     onResetStatus: () -> Unit,
     onDismiss: () -> Unit,
-    state: WorkoutDialogState = WorkoutDialogState.Padrao
+    state: WorkoutDialogState = if (workout.status == WorkoutEntity.STATUS_CONCLUIDO) WorkoutDialogState.Concluido else WorkoutDialogState.Padrao
 ) {
     val dateLabel = try {
         LocalDate.parse(workout.data)

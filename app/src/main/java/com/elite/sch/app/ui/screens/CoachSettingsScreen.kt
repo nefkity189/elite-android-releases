@@ -36,6 +36,10 @@ import com.elite.sch.app.ui.theme.Text as TextColor
 import java.util.Locale
 import kotlin.math.roundToInt
 import com.elite.sch.app.tracker.CoachPhrases
+import com.elite.sch.app.tracker.CoachEngine
+import com.elite.sch.app.tracker.CoachEvent
+import com.elite.sch.app.tracker.CoachTone
+import androidx.compose.ui.platform.testTag
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -45,8 +49,11 @@ fun CoachSettingsScreen(
     onIntervalChange: (Int) -> Unit, onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val upgradeFeatures by com.elite.sch.app.weather.UpgradeFeatures.state.collectAsState()
     val prefs = remember { context.getSharedPreferences("coach_settings", Context.MODE_PRIVATE) }
+    var section by remember { mutableIntStateOf(0) }
     var enabled by remember { mutableStateOf(prefs.getBoolean("enabled", false)) }
+    var tone by remember { mutableStateOf(CoachTone.from(prefs.getString("tone", null))) }
     var distance by remember { mutableStateOf(prefs.getBoolean("distance", true)) }
     var interval by remember { mutableIntStateOf(prefs.getInt("interval", 1000)) }
     var steps by remember { mutableStateOf(prefs.getBoolean("steps", true)) }
@@ -63,7 +70,8 @@ fun CoachSettingsScreen(
     var playing by remember { mutableStateOf(false) }
     val reducedMotion = rememberReducedMotion()
     var defaultVoice by remember { mutableStateOf<android.speech.tts.Voice?>(null) }
-    val sample = CoachPhrases.sample(context, if (enabled) distance else distanceEnabled, if (enabled) interval else distanceMeters, enabled && steps, enabled && pace, enabled && gps, enabled && cheer, enabled && progress, legacy = !enabled)
+    val baseSample = CoachPhrases.sample(context, if (enabled) distance else distanceEnabled, if (enabled) interval else distanceMeters, enabled && steps, enabled && pace, enabled && gps, enabled && cheer, enabled && progress, legacy = !enabled)
+    val sample = if (upgradeFeatures.coachTones && enabled && baseSample != CoachPhrases.silence) CoachEngine.sample(CoachEvent.ENCOURAGEMENT, tone) + " " + baseSample else baseSample
     fun save(key: String, value: Boolean) { prefs.edit().putBoolean(key, value).apply() }
     DisposableEffect(context) {
         val main = Handler(Looper.getMainLooper())
@@ -94,7 +102,8 @@ fun CoachSettingsScreen(
         if (tts.speak(sample, TextToSpeech.QUEUE_FLUSH, null, "coach-preview") == TextToSpeech.SUCCESS) playing = true
     }
     BackHandler(onBack = onBack)
-    Column(Modifier.fillMaxSize().background(Background).statusBarsPadding().navigationBarsPadding()) {
+    // sem navigationBarsPadding(): o Scaffold do app já reserva o espaço da barra de baixo (que cuida do inset do sistema)
+    Column(Modifier.fillMaxSize().background(Background).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar", tint = TextColor) }
             Text("Coach por voz", color = TextColor, fontFamily = EliteBodyFont, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
@@ -141,10 +150,38 @@ fun CoachSettingsScreen(
                     CoachTopic(Icons.Outlined.VolumeUp, "Áudio dos treinos", "Som nas corridas e nas trocas de etapa", voiceEnabled, onVoiceChange)
                     HorizontalDivider(color = Line)
                     CoachTopic(Icons.Outlined.Straighten, "Avisos por distância", "Desligado: não anuncia marcas na corrida livre", distanceEnabled, onDistanceChange)
-                    CoachOptions(listOf(500 to "500 m", 1000 to "1 km", 2000 to "2 km"), distanceMeters, voiceEnabled && distanceEnabled, onIntervalChange)
+                    CoachOptions(listOf(500 to "500 m", 1000 to "1 km", 2000 to "2 km"), distanceMeters, voiceEnabled && distanceEnabled, onSelect = onIntervalChange)
                 }
                 Text("Ligue o Coach para escolher o que ele fala, a voz e o ritmo-alvo.", color = TextMuted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
             } else {
+                TabRow(selectedTabIndex = section, containerColor = Background, contentColor = Olive) {
+                    listOf("Avisos", "Voz e estilo").forEachIndexed { index, label ->
+                        Tab(selected = section == index, onClick = { section = index }, text = { Text(label) })
+                    }
+                }
+                Text(if (section == 0) "Escolha os avisos que ajudam durante a corrida." else "Escolha como o Coach fala. Use Testar voz para ouvir antes de correr.",
+                    color = TextMuted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp))
+                if (section == 1) {
+                if (upgradeFeatures.coachTones) {
+                CoachSection("Tom do Coach")
+                Box(Modifier.testTag("coach_tone_group")) {
+                    SettingsGroup {
+                        CoachOptions(CoachTone.entries.map { it.ordinal to it.label }, tone.ordinal, true,
+                            optionTag = { "coach_tone_${CoachTone.entries[it].key}" }) {
+                            tone = CoachTone.entries[it]
+                            prefs.edit().putString("tone", tone.key).apply()
+                        }
+                        Text(when (tone) {
+                            CoachTone.DIRECT -> "Orientações objetivas e frases curtas."
+                            CoachTone.PARTNER -> "Fala em frases curtas e incentiva a seguir junto com você."
+                            CoachTone.CALM -> "Lembra de respirar e seguir no seu ritmo, com calma."
+                        }, color = TextMuted, fontFamily = EliteBodyFont, fontSize = 13.sp,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
+                    }
+                }
+                }
+                }
+                if (section == 0) {
                 CoachSection("O que o Coach fala")
                 SettingsGroup {
                     CoachTopic(Icons.Outlined.Flag, "Troca de etapa", "Diz o que fazer e por quanto tempo", steps, { steps = it; save("steps", it) })
@@ -181,6 +218,8 @@ fun CoachSettingsScreen(
                     HorizontalDivider(color = Line)
                     CoachTopic(Icons.Outlined.MyLocation, "GPS fraco", "Avisa quando o sinal cai e quando volta", gps, { gps = it; save("gps", it) })
                 }
+                }
+                if (section == 1) {
                 CoachSection("Voz")
                 SettingsGroup {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -199,6 +238,7 @@ fun CoachSettingsScreen(
                         CoachOptions(listOf(0 to "Devagar", 1 to "Normal", 2 to "Rápida"), rate, true) { rate = it; prefs.edit().putInt("speechRate", it).apply(); speakSample(rateChoice = it) }
                     }
                 }
+            }
             }
             Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("A música continua tocando e só abaixa o volume enquanto o Coach fala.", color = TextMuted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
@@ -245,10 +285,10 @@ fun CoachSettingsScreen(
     }
 }
 
-@Composable private fun CoachOptions(options: List<Pair<Int, String>>, selected: Int, enabled: Boolean, onSelect: (Int) -> Unit) {
+@Composable private fun CoachOptions(options: List<Pair<Int, String>>, selected: Int, enabled: Boolean, optionTag: ((Int) -> String)? = null, onSelect: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         options.forEach { (value, label) ->
-            TextButton(onClick = { onSelect(value) }, enabled = enabled, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.textButtonColors(contentColor = if (selected == value) Olive else TextMuted), modifier = Modifier.weight(1f).heightIn(min = 48.dp).background(if (selected == value) OliveSoft else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(12.dp))) { Text(label, fontSize = 14.sp) }
+            TextButton(onClick = { onSelect(value) }, enabled = enabled, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.textButtonColors(contentColor = if (selected == value) Olive else TextMuted), modifier = Modifier.weight(1f).heightIn(min = 48.dp).background(if (selected == value) OliveSoft else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(12.dp)).then(if (optionTag == null) Modifier else Modifier.testTag(optionTag(value)))) { Text(label, fontSize = 14.sp) }
         }
     }
 }

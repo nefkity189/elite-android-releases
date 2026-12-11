@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -110,9 +111,10 @@ private fun RepeatIconButton(
             .semantics {
                 role = Role.Button
                 contentDescription = description
+                if (!enabled) disabled()
                 onClick(label = description) {
                     if (currentEnabled) currentOnStep()
-                    true
+                    currentEnabled
                 }
             }
             .pointerInput(Unit) {

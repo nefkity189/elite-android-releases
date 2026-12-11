@@ -5,6 +5,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +33,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -48,6 +55,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,8 +77,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.elite.sch.app.data.local.entities.RoutePointEntity
@@ -103,6 +115,9 @@ import com.elite.sch.app.ui.theme.LineStrong
 import com.elite.sch.app.ui.theme.CardElevated
 import com.elite.sch.app.ui.theme.Text as TextColor
 import com.elite.sch.app.ui.theme.OliveSoft
+import com.elite.sch.app.ui.theme.EliteDisplayFont
+import com.elite.sch.app.ui.theme.OliveDark
+import com.elite.sch.app.ui.theme.OnOlive
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -193,7 +208,7 @@ fun ProgressScreen(
                                 text = "${logs.size} ${if (logs.size == 1) "corrida" else "corridas"}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                color = TextColor,
                                 modifier = Modifier.padding(horizontal = EliteSpacing.md, vertical = EliteSpacing.xs)
                             )
                         }
@@ -365,24 +380,60 @@ private fun SummaryMetricItem(
 }
 
 /**
- * 2. Gráfico de evolução em Canvas com eixos, rótulos, grade e marcadores de forma distinta
+ * 2. Evolução (layout v2): barras das últimas corridas, uma métrica por vez (Distância ou Ritmo),
+ *    corrida selecionada em destaque com a diferença para a corrida anterior.
+ *    Com poucas corridas, mostra "barras fantasma" para as próximas e uma dica.
  */
+private enum class EvolutionMetric { DISTANCE, PACE }
+
+private const val EVOLUTION_MAX_RUNS = 7
+private const val EVOLUTION_MIN_SLOTS = 5
+
 @Composable
 private fun EvolutionChartCard(
     logs: List<WorkoutLogEntity>
 ) {
     val recentLogs = remember(logs) {
-        logs.take(10).reversed() // As 10 corridas mais recentes, em ordem cronológica
+        logs.take(EVOLUTION_MAX_RUNS).reversed() // mais antigas à esquerda, mais recente à direita
     }
-    var selectedIndex by remember { mutableStateOf<Int?>(null) }
-
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val secondaryColor = EliteChartColors.StreakContent
-    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+    var metric by remember { mutableStateOf(EvolutionMetric.DISTANCE) }
+    var selectedIndex by remember(recentLogs) { mutableStateOf(recentLogs.lastIndex) }
+    val reducedMotion = rememberReducedMotion()
 
     val summaryText = remember(recentLogs) {
         if (recentLogs.size < 2) "Evolução do seu ritmo e distância por corrida."
-        else "Evolução das últimas ${recentLogs.size} corridas registadas."
+        else "Evolução das últimas ${recentLogs.size} corridas registradas."
+    }
+
+    // Valor de cada corrida na métrica escolhida (null = sem dado, ex.: menos de 100 m)
+    val values: List<Double?> = remember(recentLogs, metric) {
+        recentLogs.map { log ->
+            when (metric) {
+                EvolutionMetric.DISTANCE -> log.distanciaMetros / 1000.0
+                EvolutionMetric.PACE -> log.ritmoMedioSegundos
+            }
+        }
+    }
+    // Altura relativa das barras (0..1). Ritmo: quanto mais rápido, mais alta a barra.
+    val fractions: List<Float> = remember(values, metric) {
+        when (metric) {
+            EvolutionMetric.DISTANCE -> {
+                val maxKm = (values.filterNotNull().maxOrNull() ?: 1.0).coerceAtLeast(1.0)
+                values.map { v -> if (v == null) 0f else (v / maxKm).toFloat().coerceIn(0.06f, 1f) }
+            }
+            EvolutionMetric.PACE -> {
+                val speeds = values.map { v -> if (v == null || v <= 0.0) null else 1.0 / v }
+                val minS = speeds.filterNotNull().minOrNull()
+                val maxS = speeds.filterNotNull().maxOrNull()
+                speeds.map { sp ->
+                    when {
+                        sp == null || minS == null || maxS == null -> 0f
+                        maxS - minS < 1e-9 -> 0.6f
+                        else -> (0.25 + 0.75 * (sp - minS) / (maxS - minS)).toFloat()
+                    }
+                }
+            }
+        }
     }
 
     EliteCard(
@@ -393,186 +444,256 @@ private fun EvolutionChartCard(
             .testTag("card_evolution_chart")
     ) {
         Column(modifier = Modifier.padding(EliteSpacing.lg)) {
-            Text(
-                text = "Evolução do Desempenho",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Spacer(modifier = Modifier.height(EliteSpacing.md))
-
-            // Legenda de formas e cores
+            // Título + seletor Distância | Ritmo
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(EliteSpacing.lg),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(primaryColor)
-                    )
-                    Spacer(modifier = Modifier.width(EliteSpacing.xs))
-                    Text(
-                        text = "Km (Círculo)",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .background(secondaryColor)
-                    )
-                    Spacer(modifier = Modifier.width(EliteSpacing.xs))
-                    Text(
-                        text = "Ritmo (Quadrado)",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Text(
+                    text = "Sua evolução",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = TextColor
+                )
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(100.dp))
+                        .background(CardElevated)
+                        .padding(3.dp)
+                        .testTag("evolution_metric_toggle")
+                ) {
+                    EvolutionToggleOption("Distância", metric == EvolutionMetric.DISTANCE) { metric = EvolutionMetric.DISTANCE }
+                    EvolutionToggleOption("Ritmo", metric == EvolutionMetric.PACE) { metric = EvolutionMetric.PACE }
                 }
             }
 
             Spacer(modifier = Modifier.height(EliteSpacing.lg))
 
-            // Exibição do ponto selecionado
-            selectedIndex?.let { idx ->
-                val log = recentLogs.getOrNull(idx)
-                if (log != null) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = CardElevated.copy(alpha = 0.6f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = EliteSpacing.md)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = EliteSpacing.md, vertical = EliteSpacing.md),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+            // Destaque da corrida selecionada
+            val selLog = recentLogs.getOrNull(selectedIndex)
+            val selValue = values.getOrNull(selectedIndex)
+            val prevValue = values.getOrNull(selectedIndex - 1)
+            if (selLog != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().testTag("evolution_highlight"),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Column {
+                        Row(verticalAlignment = Alignment.Bottom) {
                             Text(
-                                text = "Corrida #${idx + 1}",
-                                style = MaterialTheme.typography.labelMedium,
+                                text = evolutionValueText(metric, selValue),
+                                fontFamily = EliteDisplayFont,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                fontSize = 34.sp,
+                                lineHeight = 36.sp,
+                                color = TextColor,
+                                style = TextStyle(fontFeatureSettings = "tnum")
                             )
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "${formatDistance(log.distanciaMetros)} km • ${PaceCalculator.formatPace(log.ritmoMedioSegundos)} min/km",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                text = if (metric == EvolutionMetric.DISTANCE) "km" else "/km",
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = TextMuted,
+                                modifier = Modifier.padding(bottom = 4.dp)
                             )
                         }
+                        Text(
+                            text = "Corrida de ${evolutionDate(selLog.finalizadoEm)}",
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            color = TextMuted
+                        )
                     }
+                    EvolutionDeltaChip(metric = metric, current = selValue, previous = prevValue, hasPrevious = selectedIndex > 0)
                 }
+                Spacer(modifier = Modifier.height(EliteSpacing.lg))
             }
 
-            // Canvas do gráfico
-            Box(
+            // Barras
+            val totalSlots = maxOf(recentLogs.size, EVOLUTION_MIN_SLOTS)
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(180.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                    .height(168.dp)
+                    .testTag("chart_evolution_bars"),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .pointerInput(recentLogs) {
-                            detectTapGestures { tapOffset ->
-                                if (recentLogs.isEmpty()) return@detectTapGestures
-                                val paddingLeft = 40.dp.toPx()
-                                val paddingRight = 20.dp.toPx()
-                                val availableWidth = size.width - paddingLeft - paddingRight
-                                val stepX = if (recentLogs.size > 1) availableWidth / (recentLogs.size - 1) else availableWidth
-
-                                var closestIdx = 0
-                                var minDiff = Float.MAX_VALUE
-                                recentLogs.forEachIndexed { i, _ ->
-                                    val x = paddingLeft + i * stepX
-                                    val diff = kotlin.math.abs(tapOffset.x - x)
-                                    if (diff < minDiff) {
-                                        minDiff = diff
-                                        closestIdx = i
-                                    }
-                                }
-                                selectedIndex = if (selectedIndex == closestIdx) null else closestIdx
+                for (i in 0 until totalSlots) {
+                    val log = recentLogs.getOrNull(i)
+                    if (log == null) {
+                        // Barra fantasma: lugar da próxima corrida
+                        Column(
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(28.dp)
+                                        .height(4.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(LineStrong)
+                                )
                             }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(text = " ", fontSize = 11.sp, lineHeight = 14.sp)
                         }
-                        .testTag("canvas_evolution_chart")
-                ) {
-                    if (recentLogs.isEmpty()) return@Canvas
-
-                    val paddingLeft = 40.dp.toPx()
-                    val paddingRight = 20.dp.toPx()
-                    val paddingTop = 24.dp.toPx()
-                    val paddingBottom = 30.dp.toPx()
-
-                    val chartWidth = size.width - paddingLeft - paddingRight
-                    val chartHeight = size.height - paddingTop - paddingBottom
-
-                    val maxKm = (recentLogs.maxOfOrNull { it.distanciaMetros / 1000.0 } ?: 5.0).coerceAtLeast(3.0)
-                    val stepX = if (recentLogs.size > 1) chartWidth / (recentLogs.size - 1) else chartWidth / 2f
-
-                    // Grade horizontal de fundo (3 linhas)
-                    for (i in 0..2) {
-                        val y = paddingTop + chartHeight * (i / 2f)
-                        drawLine(
-                            color = gridColor,
-                            start = Offset(paddingLeft, y),
-                            end = Offset(size.width - paddingRight, y),
-                            strokeWidth = 1.dp.toPx(),
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f))
+                    } else {
+                        val selected = i == selectedIndex
+                        val animated by animateFloatAsState(
+                            targetValue = fractions[i],
+                            animationSpec = tween(durationMillis = if (reducedMotion) 0 else 350),
+                            label = "evolutionBar$i"
                         )
-                    }
-
-                    // Linha de distância
-                    val distancePath = Path()
-                    recentLogs.forEachIndexed { i, log ->
-                        val km = log.distanciaMetros / 1000.0
-                        val x = paddingLeft + (if (recentLogs.size > 1) i * stepX else chartWidth / 2f)
-                        val y = paddingTop + chartHeight * (1f - (km / maxKm).toFloat())
-
-                        if (i == 0) distancePath.moveTo(x, y)
-                        else distancePath.lineTo(x, y)
-                    }
-
-                    drawPath(
-                        path = distancePath,
-                        color = primaryColor,
-                        style = Stroke(
-                            width = 3.dp.toPx(),
-                            cap = StrokeCap.Round,
-                            join = StrokeJoin.Round
-                        )
-                    )
-
-                    // Marcadores de distância: CÍRCULOS
-                    recentLogs.forEachIndexed { i, log ->
-                        val km = log.distanciaMetros / 1000.0
-                        val x = paddingLeft + (if (recentLogs.size > 1) i * stepX else chartWidth / 2f)
-                        val y = paddingTop + chartHeight * (1f - (km / maxKm).toFloat())
-                        val center = Offset(x, y)
-
-                        val isSelected = selectedIndex == i
-                        drawCircle(color = Color.White, radius = if (isSelected) 8.dp.toPx() else 6.dp.toPx(), center = center)
-                        drawCircle(color = primaryColor, radius = if (isSelected) 6.dp.toPx() else 4.dp.toPx(), center = center)
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { selectedIndex = i },
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        text = evolutionValueText(metric, values[i]),
+                                        fontSize = 11.sp,
+                                        lineHeight = 14.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) TextColor else TextMuted,
+                                        maxLines = 1,
+                                        style = TextStyle(fontFeatureSettings = "tnum")
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .width(28.dp)
+                                            .height((110.dp * animated).coerceAtLeast(4.dp))
+                                            .clip(RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
+                                            .background(if (selected) Olive else Olive.copy(alpha = 0.35f))
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = evolutionDate(log.finalizadoEm),
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                color = if (selected) TextColor else TextMuted,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }
+
+            // Dica / legenda
+            val hint = when {
+                recentLogs.size < 2 -> "Faça mais uma corrida para acompanhar sua evolução."
+                metric == EvolutionMetric.PACE -> "Barras mais altas = ritmo mais rápido. Toque numa barra; a seta compara com a corrida anterior."
+                else -> "Toque numa barra para ver a corrida; a seta compara com a anterior."
+            }
+            Spacer(modifier = Modifier.height(EliteSpacing.md))
+            Text(text = hint, fontSize = 12.sp, lineHeight = 16.sp, color = TextMuted, modifier = Modifier.testTag("evolution_hint"))
         }
     }
 }
 
+@Composable
+private fun EvolutionToggleOption(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(100.dp))
+            .background(if (selected) OliveSoft else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (selected) Olive else TextMuted,
+            maxLines = 1
+        )
+    }
+}
+
+/** Diferença da corrida selecionada para a anterior (verde = melhorou; neutro = piorou ou igual). */
+@Composable
+private fun EvolutionDeltaChip(metric: EvolutionMetric, current: Double?, previous: Double?, hasPrevious: Boolean) {
+    var text = "Primeira corrida"
+    var improved: Boolean? = null // null = neutro sem seta
+    var up = true
+    if (hasPrevious && current != null && previous != null) {
+        when (metric) {
+            EvolutionMetric.DISTANCE -> {
+                val diffKm = current - previous
+                if (kotlin.math.abs(diffKm) < 0.005) {
+                    text = "Igual à anterior"
+                } else {
+                    up = diffKm > 0
+                    improved = diffKm > 0
+                    text = String.format(java.util.Locale.forLanguageTag("pt-BR"), "%.2f km %s", kotlin.math.abs(diffKm), if (diffKm > 0) "a mais" else "a menos")
+                }
+            }
+            EvolutionMetric.PACE -> {
+                val diffSec = Math.round(current - previous).toInt() // negativo = mais rápido
+                if (diffSec == 0) {
+                    text = "Igual à anterior"
+                } else {
+                    up = diffSec < 0
+                    improved = diffSec < 0
+                    text = "${kotlin.math.abs(diffSec)} s/km ${if (diffSec < 0) "mais rápido" else "mais lento"}"
+                }
+            }
+        }
+    } else if (hasPrevious) {
+        text = "Sem comparação"
+    }
+    val tint = if (improved == true) Olive else TextMuted
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(100.dp))
+            .background(if (improved == true) OliveSoft else CardElevated)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .testTag("evolution_delta"),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (improved != null) {
+            Icon(
+                imageVector = if (up) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(14.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+        }
+        Text(text = text, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = tint, maxLines = 1)
+    }
+}
+
+private fun evolutionValueText(metric: EvolutionMetric, value: Double?): String = when (metric) {
+    EvolutionMetric.DISTANCE -> if (value == null) "--" else String.format(java.util.Locale.forLanguageTag("pt-BR"), "%.2f", value)
+    EvolutionMetric.PACE -> PaceCalculator.formatPace(value)
+}
+
+private fun evolutionDate(millis: Long): String =
+    java.time.Instant.ofEpochMilli(millis)
+        .atZone(java.time.ZoneId.systemDefault())
+        .format(DateTimeFormatter.ofPattern("dd/MM"))
+
 /**
- * 3. Marcos / Conquistas calculadas dinamicamente na UI a partir dos logs
+ * 3. Conquistas (layout v2): grade 2x2 sempre visível (sem rolagem lateral), com barra de progresso
+ *    nas que ainda não foram conquistadas e contador "X de 4".
  */
 @Composable
 private fun MilestonesCard(
@@ -580,13 +701,19 @@ private fun MilestonesCard(
 ) {
     val totalKm = logs.sumOf { it.distanciaMetros } / 1000.0
     val maxSingleRunKm = (logs.maxOfOrNull { it.distanciaMetros } ?: 0.0) / 1000.0
+    val bestForOneKm = maxOf(maxSingleRunKm, totalKm)
 
     val milestones = listOf(
-        MilestoneItem("Primeira corrida", "Início da jornada", logs.isNotEmpty()),
-        MilestoneItem("Marca de 1 km", "Primeiro km percorrido", maxSingleRunKm >= 1.0 || totalKm >= 1.0),
-        MilestoneItem("Marca de 3 km", "Superou 3 km numa corrida", maxSingleRunKm >= 3.0),
-        MilestoneItem("Marca de 5 km", "Meta dos 5K atingida!", maxSingleRunKm >= 5.0)
+        MilestoneItem("Primeira corrida", "Concluir 1 corrida", logs.isNotEmpty(),
+            progress = if (logs.isNotEmpty()) 1f else 0f, progressText = "0 de 1 corrida"),
+        MilestoneItem("1 km", "Percorrer 1 km", bestForOneKm >= 1.0,
+            progress = (bestForOneKm / 1.0).toFloat().coerceIn(0f, 1f), progressText = milestoneProgress(bestForOneKm, 1)),
+        MilestoneItem("3 km", "Correr 3 km em uma corrida", maxSingleRunKm >= 3.0,
+            progress = (maxSingleRunKm / 3.0).toFloat().coerceIn(0f, 1f), progressText = milestoneProgress(maxSingleRunKm, 3)),
+        MilestoneItem("5 km", "Correr 5 km em uma corrida", maxSingleRunKm >= 5.0,
+            progress = (maxSingleRunKm / 5.0).toFloat().coerceIn(0f, 1f), progressText = milestoneProgress(maxSingleRunKm, 5))
     )
+    val achievedCount = milestones.count { it.achieved }
 
     EliteCard(
         shape = RoundedCornerShape(20.dp),
@@ -597,73 +724,127 @@ private fun MilestonesCard(
         Column(modifier = Modifier.padding(EliteSpacing.lg)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(
-                    imageVector = Icons.Default.EmojiEvents,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Conquistas do Plano",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.EmojiEvents,
+                        contentDescription = null,
+                        tint = Brass,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Conquistas",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = TextColor
+                    )
+                }
+                Surface(shape = RoundedCornerShape(100.dp), color = CardElevated) {
+                    Text(
+                        text = "$achievedCount de ${milestones.size}",
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextColor,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(milestones) { item ->
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (item.achieved) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = if (item.achieved) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = if (item.achieved) Icons.Default.Check else Icons.Default.EmojiEvents,
-                                contentDescription = null,
-                                tint = if (item.achieved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Column {
-                                Text(
-                                    text = item.title,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (item.achieved) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = item.subtitle,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
+            milestones.chunked(2).forEachIndexed { rowIndex, rowItems ->
+                if (rowIndex > 0) Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    rowItems.forEach { item ->
+                        MilestoneTile(item = item, modifier = Modifier.weight(1f).fillMaxHeight())
                     }
+                    if (rowItems.size == 1) Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }
     }
 }
 
+@Composable
+private fun MilestoneTile(item: MilestoneItem, modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (item.achieved) OliveSoft else CardElevated.copy(alpha = 0.5f),
+        border = BorderStroke(1.dp, if (item.achieved) Olive.copy(alpha = 0.5f) else LineStrong),
+        modifier = modifier
+    ) {
+        Column(modifier = Modifier.padding(12.dp).heightIn(min = 76.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(if (item.achieved) Olive else CardElevated),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (item.achieved) Icons.Default.Check else Icons.Default.Lock,
+                        contentDescription = if (item.achieved) "Conquistada" else "Bloqueada",
+                        tint = if (item.achieved) OnOlive else TextMuted,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = item.title,
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (item.achieved) TextColor else TextMuted,
+                    maxLines = 1
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = item.subtitle,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                color = TextMuted
+            )
+            if (!item.achieved) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(LineStrong)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(item.progress.coerceIn(0f, 1f))
+                            .fillMaxHeight()
+                            .background(Olive)
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(text = item.progressText, fontSize = 11.sp, lineHeight = 14.sp, color = TextMuted, maxLines = 1)
+            }
+        }
+    }
+}
+
+private fun milestoneProgress(currentKm: Double, targetKm: Int): String =
+    String.format(java.util.Locale.forLanguageTag("pt-BR"), "%.1f de %d km", currentKm.coerceAtMost(targetKm.toDouble()), targetKm)
+
 private data class MilestoneItem(
     val title: String,
     val subtitle: String,
-    val achieved: Boolean
+    val achieved: Boolean,
+    val progress: Float,
+    val progressText: String
 )
 
 /**

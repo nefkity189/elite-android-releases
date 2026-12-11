@@ -12,17 +12,14 @@
         <item name="postSplashScreenTheme">@style/Theme.MyApplication</item>
     </style>
 
-    <style name="Theme.MyApplication" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.MyApplication.Base" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/elite_window_background</item>
         <item name="android:colorBackground">@color/elite_window_background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <!-- Ícones claros nas barras do sistema (fundo escuro) -->
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
         <!-- Sem a faixa/linha cinza que o Android põe atrás da barra de navegação -->
-        <item name="android:navigationBarDividerColor">@android:color/transparent</item>
-        <item name="android:enforceNavigationBarContrast">false</item>
-        <item name="android:enforceStatusBarContrast">false</item>
     </style>
+    <style name="Theme.MyApplication" parent="Theme.MyApplication.Base" />
 </resources>

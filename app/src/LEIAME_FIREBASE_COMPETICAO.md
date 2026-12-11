@@ -48,7 +48,7 @@ O app não espelha automaticamente qualquer dado criado no console. Ele só rece
 - Em um perfil existente, atualiza nome e `avatarSeed`, preservando estado e dados de ranking.
 - Alterar UF grava o campo `state` no perfil do usuário autenticado.
 - Login e sincronização de perfil são etapas distintas: se o Auth funcionar e a leitura/gravação do perfil falhar, a UI deve exibir erro e não tratar a sincronização como concluída.
-- `deleteAccount()` atualmente encerra a sessão; não apaga a conta do Firebase Authentication nem os documentos. Não descreva essa ação como exclusão definitiva.
+- O stub `deleteAccount() = signOut()` foi removido. O Perfil oferece Solicitar exclusão da conta e abre `https://elitesch.web.app/excluir-conta.html`. O suporte atende o pedido e deve concluir a remoção de Auth e dados associados; abrir a página ou sair da conta não constitui exclusão definitiva. Procedimento: `HANDOFF/AUDITORIA_PLAY_STORE_2026-12-02.md`.
 
 ## Modelo de dados Firestore
 

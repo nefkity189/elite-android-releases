@@ -45,11 +45,11 @@ private val EliteStepRestPrimitive      = Color(0xFF4A4E40) // blocos de "caminh
 // --- Camada 2: SEMÂNTICOS (usar nas telas e componentes) ---
 
 // Superfícies principais
-val Background      = EliteBackgroundPrimitive
-val Surface         = EliteSurfacePrimitive
-val Card            = EliteCardPrimitive
-val CardElevated    = EliteCardElevatedPrimitive
-val Field           = EliteFieldPrimitive
+val Background: Color get() = if (EliteAppearance.pureBlack) Color(0xFF000000) else EliteBackgroundPrimitive
+val Surface: Color get() = if (EliteAppearance.pureBlack) Color(0xFF060705) else EliteSurfacePrimitive
+val Card: Color get() = if (EliteAppearance.pureBlack) Color(0xFF0C0D0A) else EliteCardPrimitive
+val CardElevated: Color get() = if (EliteAppearance.pureBlack) Color(0xFF14160F) else EliteCardElevatedPrimitive
+val Field: Color get() = if (EliteAppearance.pureBlack) Color(0xFF050604) else EliteFieldPrimitive
 val Line            = EliteLinePrimitive
 val LineStrong      = EliteLineStrongPrimitive
 
@@ -59,10 +59,10 @@ val TextMuted       = EliteTextMutedPrimitive
 val TextDim         = EliteTextDimPrimitive
 
 // Ação e destaque
-val Olive           = EliteOlivePrimitive
-val OliveDark       = EliteOliveDarkPrimitive
-val OliveSoft       = EliteOliveSoftPrimitive
-val OnOlive         = EliteOnOlivePrimitive
+val Olive: Color get() = EliteAppearance.palette.olive
+val OliveDark: Color get() = EliteAppearance.palette.oliveDark
+val OliveSoft: Color get() = EliteAppearance.palette.oliveSoft
+val OnOlive: Color get() = EliteAppearance.palette.onOlive
 val Red             = EliteRedPrimitive
 val RedSoft         = EliteRedSoftPrimitive
 val OnRed           = EliteOnRedPrimitive
@@ -81,16 +81,16 @@ val StepRest        = EliteStepRestPrimitive
 // ============================================================
 
 // Elite aliases
-val EliteBackground = Background
-val EliteCard       = Card
+val EliteBackground get() = Background
+val EliteCard get() = Card
 val EliteBorder     = LineStrong
 val EliteTextPrimary   = Text
 val EliteTextSecondary = TextMuted
 val EliteTextTertiary  = TextDim
-val EliteTurquoise     = Olive       // era teal → agora oliva
+val EliteTurquoise get() = Olive       // era teal → agora oliva
 val ElitePurple        = Brass       // era roxo → agora latão
 val EliteTextAccent2   = Brass       // era roxo claro → latão
-val EliteTealDark      = OliveDark   // era teal dark → oliva dark
+val EliteTealDark get() = OliveDark   // era teal dark → oliva dark
 val EliteFieldBorder   = LineStrong
 val EliteActionOrange  = Red         // era laranja → agora vermelho
 val EliteAlert         = Red
@@ -100,20 +100,20 @@ val EliteWarning      = Amber
 val EliteError        = Red
 
 // Runna aliases
-val RunnaBackground       = Background
+val RunnaBackground get() = Background
 val RunnaGlass            = Glass
 val RunnaGlassElevated    = GlassBar
 val RunnaGlassBorder      = LineStrong
 val RunnaTextPrimary      = Text
 val RunnaTextSecondary    = TextMuted
-val RunnaTeal             = Olive      // era teal → oliva
-val RunnaTealOn           = OnOlive
+val RunnaTeal get() = Olive      // era teal → oliva
+val RunnaTealOn get() = OnOlive
 val RunnaOrange           = Red        // era laranja → vermelho
 val RunnaOrangeOn         = OnRed
 val RunnaRedDot           = Red
 
 // Settings / Profile screen additions (from SPEC perfil)
-val TealSoft     = OliveSoft
+val TealSoft get() = OliveSoft
 val RedLine      = Red.copy(alpha = 0.35f)
 val RedText      = Color(0xFFF0837E) // texto vermelho legível sobre Card (contraste 7:1; #D12B2B puro ficaria em 3,5:1)
 val RedFill      = Red.copy(alpha = 0.30f)
@@ -121,10 +121,10 @@ val OnRedSoft    = Color(0x2EFFF4F0) // rgba(255,244,240,.18) — fundo do ícon
 val TrackOffBorder = LineStrong
 
 // Superfícies específicas
-val EliteBottomBarSurface = Surface
-val EliteCardTop          = Card
-val EliteCardBottom       = CardElevated
-val EliteTrack            = CardElevated
+val EliteBottomBarSurface get() = Surface
+val EliteCardTop get() = Card
+val EliteCardBottom get() = CardElevated
+val EliteTrack get() = CardElevated
 val EliteOnAction         = OnRed
 val EliteShadowOverlay    = Color(0x33000000)
 val EliteDangerContainer  = RedSoft
@@ -132,15 +132,15 @@ val EliteDangerContainer  = RedSoft
 // Gradientes
 // IMPORTANTE: Gradientes teal→roxo (BrandGradient) DEIXAM DE EXISTIR.
 // Use oliva sólido. Mantemos os nomes para compatibilidade, mas apontam para Olive.
-val BrandGradient              = SolidColor(Olive)
-val BrandButtonGradient        = SolidColor(Olive)
+val BrandGradient get() = SolidColor(Olive)
+val BrandButtonGradient get() = SolidColor(Olive)
 val ActionGradient             = SolidColor(Red)
-val BrandGradientVertical      = SolidColor(Olive)
-val CardGradient               = Brush.verticalGradient(listOf(Card, CardElevated))
+val BrandGradientVertical get() = SolidColor(Olive)
+val CardGradient get() = Brush.verticalGradient(listOf(Card, CardElevated))
 val ActionGradientVertical     = SolidColor(Red)
 
 // Status
-val StatusCompleted = Olive
+val StatusCompleted get() = Olive
 val StatusSkipped   = TextMuted
 val StatusPlanned   = Brass
 
@@ -151,16 +151,16 @@ val StatusPlanned   = Brass
 /** Cores das etapas do treino, em um só lugar. */
 object StepColors {
     val Warmup      = Brass
-    val Run         = Olive
+    val Run get() = Olive
     val Walk        = TextMuted
     val Cooldown    = Brass.copy(alpha = 0.5f)
-    val RunContainer = OliveSoft
-    val WalkContainer = CardElevated
+    val RunContainer get() = OliveSoft
+    val WalkContainer get() = CardElevated
 }
 
 /** Cores dos marcadores de rota e dos anéis de meta. */
 object EliteChartColors {
-    val RouteStart        = Olive
+    val RouteStart get() = Olive
     val RouteEnd          = Red
     val RingTurquoiseEnd  = Ok
     val RingPurpleEnd     = Brass
@@ -168,13 +168,13 @@ object EliteChartColors {
     val StreakContent     = Red
 }
 
-val PauseBannerGradientEnd = CardElevated
+val PauseBannerGradientEnd get() = CardElevated
 
 // Compatibilidade com o MaterialTheme
-val PrimaryDark       = Olive
-val OnPrimaryDark     = OnOlive
-val PrimaryContainerDark = OliveSoft
-val OnPrimaryContainerDark = OnOlive
+val PrimaryDark get() = Olive
+val OnPrimaryDark get() = OnOlive
+val PrimaryContainerDark get() = OliveSoft
+val OnPrimaryContainerDark get() = OnOlive
 val SecondaryDark     = Brass
 val OnSecondaryDark   = Text
 val SecondaryContainerDark = Brass.copy(alpha = 0.14f)
@@ -183,19 +183,19 @@ val TertiaryDark      = Red
 val OnTertiaryDark    = OnRed
 val TertiaryContainerDark = RedSoft
 val OnTertiaryContainerDark = OnRed
-val SurfaceVariantDark = CardElevated
-val SurfaceContainerDark = Card
-val SurfaceContainerHighDark = CardElevated
+val SurfaceVariantDark get() = CardElevated
+val SurfaceContainerDark get() = Card
+val SurfaceContainerHighDark get() = CardElevated
 val OutlineVariantDark = LineStrong
 val ScrimDark         = Color.Black
 val InverseSurfaceDark = Text
-val InverseOnSurfaceDark = Background
+val InverseOnSurfaceDark get() = Background
 
 // Aliases para uso direto nas telas (compatibilidade semântica)
-val ElitePrimary              = PrimaryDark
-val EliteOnPrimary            = OnPrimaryDark
-val ElitePrimaryContainer     = PrimaryContainerDark
-val EliteOnPrimaryContainer   = OnPrimaryContainerDark
+val ElitePrimary get() = PrimaryDark
+val EliteOnPrimary get() = OnPrimaryDark
+val ElitePrimaryContainer get() = PrimaryContainerDark
+val EliteOnPrimaryContainer get() = OnPrimaryContainerDark
 val EliteSecondary            = SecondaryDark
 val EliteOnSecondary          = OnSecondaryDark
 val EliteSecondaryContainer   = SecondaryContainerDark
@@ -204,9 +204,9 @@ val EliteTertiary             = TertiaryDark
 val EliteOnTertiary           = OnTertiaryDark
 val EliteTertiaryContainer    = TertiaryContainerDark
 val EliteOnTertiaryContainer  = OnTertiaryContainerDark
-val EliteSurfaceVariant       = SurfaceVariantDark
+val EliteSurfaceVariant get() = SurfaceVariantDark
 val EliteOnSurfaceVariant     = OutlineVariantDark
-val EliteSurface              = SurfaceContainerDark
+val EliteSurface get() = SurfaceContainerDark
 val EliteOnSurface            = Text
 
 
@@ -235,5 +235,5 @@ val FollowTextSize = 12.5.sp
 
 // Cores do leque
 val GlassElevated = GlassBar
-val ItemOffBg = CardElevated
-val TealOn = OnOlive
+val ItemOffBg get() = CardElevated
+val TealOn get() = OnOlive

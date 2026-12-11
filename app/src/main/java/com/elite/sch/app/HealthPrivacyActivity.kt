@@ -20,10 +20,10 @@ class HealthPrivacyActivity : ComponentActivity() {
             Surface(Modifier.fillMaxSize()) {
                 Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     Text("Seus dados no Health Connect", style = MaterialTheme.typography.headlineSmall)
-                    Text("Com sua autorização, o ELITE salva sessões de corrida e distância no Health Connect. A sessão registra o início e o fim da corrida e é enviada quando você conclui e salva o treino.")
+                    Text("Com sua autorização, o ELITE salva sessões de corrida e distância no Health Connect. Com a permissão específica, também salva o percurso GPS. A sessão registra o início e o fim da corrida e é enviada quando você conclui e salva o treino.")
                     Text("Se você permitir, o ELITE também lê a frequência cardíaca que o seu relógio gravou no Health Connect durante o período de cada corrida. Usamos isso só para mostrar média, mínima, máxima e zonas no resumo do treino. A leitura acontece no aparelho.")
-                    Text("Treinos anteriores só são enviados após sua confirmação em Saúde e sensores. Para registros antigos sem horário inicial, usamos a duração e a data disponíveis para estimar o início.")
-                    Text("Os batimentos da pulseira são usados ao vivo no aparelho e pelo Coach. Não são enviados ao ranking, ao Firebase ou ao GitHub. Esta versão não envia batimentos ou trajetos ao Health Connect.")
+                    Text("Ao ativar Salvar todas automaticamente em Saúde e sensores, suas corridas novas e anteriores são verificadas e envios pendentes são retomados. Registros antigos sem horário inicial usam duração e data disponíveis para estimar o início. O Health Connect complementa, mas não substitui, o backup dos planos e configurações.")
+                    Text("Você também pode importar sessões de corrida, distância e mapas autorizados para Corrida livre. Corridas já presentes não são duplicadas. Os batimentos são consultados no aparelho para exibição no resumo; esta versão não envia batimentos ao Health Connect.")
                     Text("Você pode desativar Salvar treinos, revogar permissões e excluir registros nas configurações do Health Connect. Revogar permissões ou apagar os dados locais não apaga registros já enviados. Não usamos esses dados para publicidade ou venda.")
                     Button(onClick = {
                         runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://elitesch.web.app/privacidade.html#health-connect"))) }

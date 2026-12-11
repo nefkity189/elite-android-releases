@@ -109,6 +109,7 @@ import com.elite.sch.app.service.RunTrackingService
 import com.elite.sch.app.update.AppUpdatePrompt
 import com.elite.sch.app.workspace.AppScreen
 import com.elite.sch.app.ui.MainViewModel
+import com.elite.sch.app.ui.toPlanAccess
 import com.elite.sch.app.account.AccountDialog
 import com.elite.sch.app.account.AuthState
 import com.elite.sch.app.account.REQUIRE_LOGIN_FOR_COMPETITION
@@ -163,6 +164,7 @@ class MainActivity : ComponentActivity() {
     
 
     private fun downloadAppUpdate(release: com.elite.sch.app.update.AppRelease) {
+        if (BuildConfig.PLAY_DISTRIBUTION) return
         runCatching {
             val request = android.app.DownloadManager.Request(Uri.parse(release.apkUrl))
                 .setTitle("Atualização do ELITE ${release.versionName}")
@@ -235,12 +237,21 @@ class MainActivity : ComponentActivity() {
         system.setOnExitAnimationListener { it.remove() }
         enableEdgeToEdge()
         voiceCommander = VoiceCommander(applicationContext)
+        // Aplica a cor/fundo salvos antes de desenhar a primeira tela (leitura rápida de um arquivo pequeno).
+        kotlinx.coroutines.runBlocking { com.elite.sch.app.ui.theme.AppearanceStore.get(applicationContext).restore() }
         setContent {
             EliteTheme {
                 var showSplash by rememberSaveable { mutableStateOf(true) }
                 val restoreFinished by viewModel.restoreFinished.collectAsStateWithLifecycle()
                 val accountState by viewModel.accountState.collectAsStateWithLifecycle()
                 val showLogin = restoreFinished && accountState !is AuthState.SignedIn
+                LaunchedEffect(restoreFinished, accountState) {
+                    if (restoreFinished && accountState is AuthState.SignedIn &&
+                        com.elite.sch.app.service.GarminConnect.isReturnUri(intent?.data)) {
+                        viewModel.navigateTo(AppScreen.HealthSettings)
+                        intent.data = null
+                    }
+                }
                 Box(Modifier.fillMaxSize()) {
                     Surface(
                         modifier = Modifier
@@ -257,6 +268,7 @@ class MainActivity : ComponentActivity() {
                     if (!showSplash && showLogin) {
                         LoginScreen(
                             authState = accountState,
+                            onEmailSignIn = viewModel::onSignInClick,
                             onGoogle = { launchGoogleSignIn(viewModel::onGoogleSignIn) },
                             onTerms = {
                                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://elitesch.web.app/termos.html")))
@@ -267,7 +279,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     if (showSplash) EliteSplash(isReady = { restoreFinished }, onFinished = { showSplash = false })
-                    if (!showSplash && !showLogin) AppUpdatePrompt(onUpdate = ::downloadAppUpdate)
+                    if (!BuildConfig.PLAY_DISTRIBUTION && !showSplash && !showLogin) AppUpdatePrompt(onUpdate = ::downloadAppUpdate)
                 }
             }
         }
@@ -276,6 +288,11 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (com.elite.sch.app.service.GarminConnect.isReturnUri(intent.data) &&
+            viewModel.restoreFinished.value && viewModel.accountState.value is AuthState.SignedIn) {
+            viewModel.navigateTo(AppScreen.HealthSettings)
+            intent.data = null
+        }
         com.elite.sch.app.data.competition.RoomPresenceCoordinator.handleIntent(intent)
     }
 
@@ -585,21 +602,68 @@ fun AppNavigation(
 
     // Menu rápido do ícone central "A": escolha Corrida Livre, Treino de Hoje ou troque de plano.
     val competitionAccessEnabled = true // Acesso aberto enquanto o pagamento não está disponível.
+    val upgradeFeatures by com.elite.sch.app.weather.UpgradeFeatures.state.collectAsStateWithLifecycle()
+    val modeProgress by viewModel.modeProgress.collectAsStateWithLifecycle()
+    val modeProgressError by viewModel.modeProgressError.collectAsStateWithLifecycle()
+    val progressUid = (accountState as? AuthState.SignedIn)?.account?.uid
+    var pendingRouteStart by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    var localRoutesOnlyForUser by remember(progressUid) { mutableStateOf<String?>(null) }
+    LaunchedEffect(progressUid) { pendingRouteStart = null }
+    pendingRouteStart?.let { (owner, start) ->
+        com.elite.sch.app.ui.components.CloudRouteConsentDialog(
+            onAuthorize = {
+                if (com.elite.sch.app.data.cloud.CloudPlanSync.uid() == owner) {
+                    runCatching { com.elite.sch.app.data.cloud.CloudPlanSync.enable(context, includeRoutes = true) }
+                        .onSuccess { pendingRouteStart = null; start() }
+                        .onFailure {
+                            android.util.Log.w("CloudRouteConsent", "Não foi possível salvar a autorização", it)
+                            android.widget.Toast.makeText(context, "Não foi possível salvar a autorização. Tente novamente.", android.widget.Toast.LENGTH_LONG).show()
+                        }
+                } else pendingRouteStart = null
+            },
+            onLocalOnly = {
+                pendingRouteStart = null
+                if (com.elite.sch.app.data.cloud.CloudPlanSync.uid() == owner) {
+                    localRoutesOnlyForUser = owner
+                    start()
+                }
+            },
+            onDismiss = { pendingRouteStart = null })
+    }
+    fun withRouteConsent(modality: String, action: () -> Unit) {
+        val owner = com.elite.sch.app.data.cloud.CloudPlanSync.uid()
+        if (com.elite.sch.app.data.cloud.CloudPlanSync.requiresRouteConsent(context, owner, modality,
+                localOnlyForSession = owner != null && localRoutesOnlyForUser == owner))
+            pendingRouteStart = requireNotNull(owner) to action
+        else action()
+    }
+    fun startPlannedRun(workout: WorkoutEntity, useGps: Boolean, modality: String) {
+        val start = {
+            startRunServiceAndNavigate(context, viewModel, workout, useGps, state.voiceEnabled, state.vibrationEnabled,
+                state.avisoDistanciaAtivo, state.avisoDistanciaMetros, modality)
+        }
+        withRouteConsent(modality, start)
+    }
+    LaunchedEffect(showQuickLauncher, state.currentScreen is AppScreen.GoalSelection, progressUid, upgradeFeatures.longModes, state.workoutLogs, state.workouts) {
+        if (upgradeFeatures.longModes && (showQuickLauncher || state.currentScreen is AppScreen.GoalSelection)) viewModel.refreshModeProgress()
+    }
+    val longModeAccess = if (!upgradeFeatures.longModes) emptyMap() else if (progressUid != null && modeProgress?.uid == progressUid)
+        modeProgress!!.modes.mapValues { it.value.toPlanAccess() }
+    else com.elite.sch.app.progression.ModeProgression.gatedModes.associateWith {
+        com.elite.sch.app.ui.components.LongPlanAccess(false, if (progressUid == null) "Entre na sua conta para avaliar o histórico."
+            else modeProgressError ?: "Avaliando seu histórico. Aguarde um instante.", 0f)
+    }
     val quickLauncherScope = rememberCoroutineScope()
     EliteQuickLauncherBottomSheet(
         isOpen = showQuickLauncher,
         todayWorkout = state.todayWorkout,
         activeModality = state.modality,
+        longModeAccess = longModeAccess,
         onDismiss = { showQuickLauncher = false },
         onStartFreeRun = { appScope.launch { viewModel.selectModality("livre") } },
-        onStartTodayWorkout = { workout -> viewModel.openPreWorkoutCheckin(workout) },
+        onStartTodayWorkout = { workout -> withRouteConsent(state.modality) { viewModel.openPreWorkoutCheckin(workout) } },
         onSelectModality = { modality ->
-            appScope.launch {
-                when (modality) {
-                    "livre" -> viewModel.selectModality("livre")
-                    else -> viewModel.selectModality(modality)
-                }
-            }
+            withRouteConsent(modality) { appScope.launch { viewModel.selectModality(modality) } }
         },
         // Acesso temporariamente aberto enquanto Billing e paywall ficam para a próxima etapa.
         isPremium = competitionAccessEnabled,
@@ -615,6 +679,9 @@ fun AppNavigation(
         }
     )
 
+    val profileExtrasStore = remember { com.elite.sch.app.account.ProfileExtrasStore.get(context) }
+    val profileExtras by profileExtrasStore.extras.collectAsStateWithLifecycle(initialValue = com.elite.sch.app.account.ProfileExtras())
+
     val isMainTabScreen = state.currentScreen is AppScreen.Today ||
             state.currentScreen is AppScreen.FullPlan ||
             state.currentScreen is AppScreen.Progress ||
@@ -622,6 +689,8 @@ fun AppNavigation(
             state.currentScreen is AppScreen.CoachSettings ||
             state.currentScreen is AppScreen.HealthSettings ||
             state.currentScreen is AppScreen.PrivacyData ||
+            state.currentScreen is AppScreen.AccountData ||
+            state.currentScreen is AppScreen.Appearance ||
             state.currentScreen is AppScreen.PlanAdjustments
 
     // Esconder FAB central quando o check-in pré-treino estiver aberto (evita sobreposição com botão confirmar)
@@ -641,6 +710,8 @@ fun AppNavigation(
                         is AppScreen.CoachSettings -> 4
                         is AppScreen.HealthSettings -> 4
                         is AppScreen.PrivacyData -> 4
+                        is AppScreen.AccountData -> 4
+                        is AppScreen.Appearance -> 4
                         is AppScreen.PlanAdjustments -> 4
                         else -> -1
                     },
@@ -680,9 +751,15 @@ fun AppNavigation(
                                 onOpenHistory = { log -> selectedDetailLog = log to state.workouts.find { it.id == log.workoutId } },
                                 onOpenProfile = { viewModel.switchTab(AppScreen.Profile) },
                                 onDeleteHistory = { viewModel.requestHistoryDelete("livre", it, historyDeleteError) },
-                                onConfirmDeleteHistory = { historyToDelete = "livre" to it }
+                                onConfirmDeleteHistory = { historyToDelete = "livre" to it },
+                                onRequestRoutePoints = { viewModel.getRoutePointsForWorkout(it) },
+                                userName = state.userName,
+                                currentDate = state.currentDate
                             )
-                        } else TodayScreen(
+                        } else {
+                        Box(Modifier.fillMaxSize()) {
+                        val weatherModality = state.modality
+                        TodayScreen(
                             todayWorkout = state.todayWorkout,
                             nextWorkout = state.nextWorkout,
                             allWorkouts = state.workouts,
@@ -692,17 +769,7 @@ fun AppNavigation(
                             activePauseAdjustment = state.activePauseAdjustment,
                             currentDate = state.currentDate,
                             onStartRunClick = { workout, useGps ->
-                                startRunServiceAndNavigate(
-                                    context = context,
-                                    viewModel = viewModel,
-                                    workout = workout,
-                                    useGps = useGps,
-                                    voiceEnabled = state.voiceEnabled,
-                                    vibrationEnabled = state.vibrationEnabled,
-                                    avisoDistanciaAtivo = state.avisoDistanciaAtivo,
-                                    avisoDistanciaMetros = state.avisoDistanciaMetros,
-                                    modality = state.modality
-                                )
+                                startPlannedRun(workout, useGps, state.modality)
                             },
                             onResumeActiveRun = { viewModel.navigateTo(AppScreen.ActiveRun) },
                             onDiscardActiveRun = { viewModel.discardActiveRun() },
@@ -722,6 +789,7 @@ fun AppNavigation(
                             adaptiveSuggestion = state.adaptiveSuggestion,
                             ajustesAutomaticos = state.ajustesAutomaticos,
                             onUndoAdjustment = { viewModel.undoAutoAdjustment(it) },
+                            onEaseWeatherWorkout = { id, reduction -> viewModel.easeTodayForWeather(id, weatherModality, reduction) },
                             onOpenAdjustments = { viewModel.navigateTo(AppScreen.PlanAdjustments) },
                             onAcceptSuggestion = {
                                 viewModel.acceptAdaptiveSuggestion(
@@ -734,6 +802,8 @@ fun AppNavigation(
                             isEmpty = state.activePlan == null && state.workouts.isEmpty(),
                             // P12: Check-in pré-treino
                             showPreWorkoutCheckin = state.showPreWorkoutCheckin,
+                            currentModality = state.modality,
+                            voiceEnabled = state.voiceEnabled,
                             preWorkoutCheckinWorkout = state.preWorkoutCheckinWorkout,
                             onConfirmPreWorkoutCheckin = { energia, sono ->
                                 appScope.launch {
@@ -744,49 +814,28 @@ fun AppNavigation(
                                             val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
                                             val isGpsEnabled = lm?.isProviderEnabled(LocationManager.GPS_PROVIDER) ?: true
                                             if (!isGpsEnabled) {
-                                                startRunServiceAndNavigate(
-                                                    context = context,
-                                                    viewModel = viewModel,
-                                                    workout = w,
-                                                    useGps = true,
-                                                    voiceEnabled = state.voiceEnabled,
-                                                    vibrationEnabled = state.vibrationEnabled,
-                                                    avisoDistanciaAtivo = state.avisoDistanciaAtivo,
-                                                    avisoDistanciaMetros = state.avisoDistanciaMetros,
-                                                    modality = state.modality
-                                                )
+                                                startPlannedRun(w, true, state.modality)
                                             } else {
-                                                startRunServiceAndNavigate(
-                                                    context = context,
-                                                    viewModel = viewModel,
-                                                    workout = w,
-                                                    useGps = true,
-                                                    voiceEnabled = state.voiceEnabled,
-                                                    vibrationEnabled = state.vibrationEnabled,
-                                                    avisoDistanciaAtivo = state.avisoDistanciaAtivo,
-                                                    avisoDistanciaMetros = state.avisoDistanciaMetros,
-                                                    modality = state.modality
-                                                )
+                                                startPlannedRun(w, true, state.modality)
                                             }
                                         } else {
-                                            startRunServiceAndNavigate(
-                                                context = context,
-                                                viewModel = viewModel,
-                                                workout = w,
-                                                useGps = false,
-                                                voiceEnabled = state.voiceEnabled,
-                                                vibrationEnabled = state.vibrationEnabled,
-                                                avisoDistanciaAtivo = state.avisoDistanciaAtivo,
-                                                avisoDistanciaMetros = state.avisoDistanciaMetros,
-                                                modality = state.modality
-                                            )
+                                            startPlannedRun(w, false, state.modality)
                                         }
                                     }
                                 }
                             },
                             onClosePreWorkoutCheckin = { viewModel.closePreWorkoutCheckin() },
-                            onOpenPreWorkoutCheckin = { viewModel.openPreWorkoutCheckin(it) }
+                            onOpenPreWorkoutCheckin = { workout -> withRouteConsent(state.modality) { viewModel.openPreWorkoutCheckin(workout) } }
                         )
+                        com.elite.sch.app.ui.components.MissedWorkoutsNotice(
+                            plan = state.activePlan, workouts = state.workouts, today = state.currentDate,
+                            blocked = state.activeRunToRecover != null || state.activePauseAdjustment != null || runState.isRunning || runState.isPaused,
+                            onPreview = { viewModel.previewMissedRecovery(it) },
+                            onApply = { preview, callback -> viewModel.applyMissedRecovery(preview, callback) },
+                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        )
+                        }
+                        }
                     }
 
                     is AppScreen.FullPlan -> {
@@ -879,8 +928,50 @@ fun AppNavigation(
                                 viewModel.dismissAccountDialog()
                             },
                             onAccountSignOut = viewModel::onSignOutConfirm,
-                            onAccountUfConfirm = viewModel::onUfConfirm
+                            onAccountUfConfirm = viewModel::onUfConfirm,
+                            onAccountDelete = viewModel::onAccountDelete,
+                            accountPhotoPath = profileExtras.photoPath,
+                            onOpenAccountData = { viewModel.navigateTo(AppScreen.AccountData) },
+                            onOpenAppearance = { viewModel.navigateTo(AppScreen.Appearance) }
                         )
+                    }
+
+                    is AppScreen.AccountData -> {
+                        val signedInAccount = (accountState as? AuthState.SignedIn)?.account
+                        if (signedInAccount == null) {
+                            // Saiu da conta (ou ela foi removida): não há o que mostrar aqui.
+                            LaunchedEffect(Unit) { viewModel.navigateBack() }
+                        } else {
+                            com.elite.sch.app.ui.screens.AccountDataScreen(
+                                account = signedInAccount,
+                                userName = state.userName,
+                                photoPath = profileExtras.photoPath,
+                                birthDate = profileExtras.birthDate,
+                                dialog = accountDialog,
+                                onBack = viewModel::navigateBack,
+                                onSave = { name, birth, newPhoto ->
+                                    if (name != state.userName) viewModel.setUserName(name)
+                                    appScope.launch {
+                                        profileExtrasStore.setBirthDate(birth)
+                                        if (newPhoto != null && !profileExtrasStore.savePhoto(context, newPhoto)) {
+                                            android.widget.Toast.makeText(context, "Não foi possível usar essa foto.", android.widget.Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                },
+                                onPickUf = { viewModel.openAccountDialog(AccountDialog.UfSheet) },
+                                onRequestSignOut = { viewModel.openAccountDialog(AccountDialog.SignOut) },
+                                onSignOut = viewModel::onSignOutConfirm,
+                                onDismissDialog = viewModel::dismissAccountDialog,
+                                onUfConfirm = viewModel::onUfConfirm,
+                                onDeleteAccount = viewModel::onAccountDelete,
+                                signInMethod = if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+                                        ?.providerData?.any { it.providerId == "google.com" } == true) "Google" else "E-mail e senha"
+                            )
+                        }
+                    }
+
+                    is AppScreen.Appearance -> {
+                        com.elite.sch.app.ui.screens.AppearanceScreen(onBack = viewModel::navigateBack)
                     }
 
                     is AppScreen.HealthSettings -> {
@@ -993,8 +1084,9 @@ fun AppNavigation(
                 if (showCompetition && (accountState as? AuthState.SignedIn)?.account?.uf in com.elite.sch.app.account.BRAZIL_UFS) {
                     CompetitionFlowScreen(runState = runState, onClose = { showCompetition = false }, onActiveRun = { showCompetition = false; viewModel.navigateTo(AppScreen.ActiveRun) }, onSignIn = { showCompetition = false; viewModel.switchTab(AppScreen.Profile) }, onPickState = { showCompetition = false; awaitingCompetitionUf = true; viewModel.switchTab(AppScreen.Profile); viewModel.openAccountDialog(com.elite.sch.app.account.AccountDialog.UfSheet) })
                 } else GoalSelectionScreen(
+                    longModeAccess = longModeAccess,
                     onSelectModality = { modality ->
-                        appScope.launch { viewModel.selectModality(modality) }
+                        withRouteConsent(modality) { appScope.launch { viewModel.selectModality(modality) } }
                     },
                     onStartFreeRun = { appScope.launch { viewModel.selectModality("livre") } },
                     isPremium = competitionAccessEnabled,
@@ -1064,22 +1156,16 @@ fun AppNavigation(
             }
 
             is AppScreen.DaysSelection -> {
-                val isTemplatePlan = state.selectedModality == "plano_2_5k" || state.selectedModality == "plano_10k"
-                val onNextClick: () -> Unit = when (state.selectedModality) {
-                    "plano_2_5k", "plano_10k" -> ({ viewModel.generateTemplatePlan() })
-                    else -> ({ viewModel.navigateTo(AppScreen.DurationSelection) })
-                }
-                DaysSelectionScreen(
-                    diasPorSemana = state.diasPorSemana,
-                    diasSelecionados = state.diasSelecionados,
-                    dataInicio = state.dataInicio,
-                    onDiasPorSemanaChange = { viewModel.setDiasPorSemana(it) },
-                    onDiaToggle = { viewModel.toggleDiaSemana(it) },
-                    onDataInicioChange = { viewModel.setDataInicio(it) },
-                    onNextClick = onNextClick,
-                    onBackClick = { viewModel.navigateBack() },
-                    errorMessage = state.previewErrorMessage,
-                    nextButtonText = if (isTemplatePlan) "Gerar meu plano" else null
+                com.elite.sch.app.ui.screens.TrainingInterviewScreen(
+                    modality = state.modality,
+                    days = state.diasSelecionados, start = state.dataInicio,
+                    daysCount = state.diasPorSemana,
+                    onDaysCount = { viewModel.setDiasPorSemana(it) },
+                    onDayToggle = { viewModel.toggleDiaSemana(it) },
+                    onStart = { viewModel.setDataInicio(it) },
+                    onGenerate = { viewModel.generatePersonalizedPlan(it) },
+                    onBack = { viewModel.navigateBack() }, error = state.previewErrorMessage,
+                    initial = state.trainingInterview
                 )
             }
 
@@ -1099,6 +1185,7 @@ fun AppNavigation(
                 val startPlanScope = rememberCoroutineScope()
                 PlanPreviewScreen(
                     generatedPlan = state.previewPlan,
+                    errorMessage = state.previewErrorMessage,
                     onStartPlanClick = { startPlanScope.launch { viewModel.startPlan() } },
                     onBackClick = { viewModel.navigateBack() },
                     isLoading = state.isLoading,
@@ -1213,6 +1300,7 @@ fun AppNavigation(
                         allCompletedLogs = state.workoutLogs,
                         diagnostics = summary.gpsDiagnostics,
                         ajustesAutomaticos = state.ajustesAutomaticos,
+                        speakSummary = runState.voiceEnabled && runState.coachEnabled && !runState.isCompetition,
                         onPainChange = { d, r -> summaryDor = d; summaryRegiaoDor = r },
                         onSaveLog = { rpe, notes ->
                             viewModel.saveWorkoutSummary(rpe, notes, summaryDor, summaryRegiaoDor)

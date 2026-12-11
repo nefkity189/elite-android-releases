@@ -97,7 +97,7 @@ fun ShareCardPreviewScreen(
             verticalArrangement = Arrangement.Center
         ) {
             Text(
-                text = "COMPARTILHAR NO ELITE",
+                text = "COMPARTILHAR CORRIDA",
                 style = EliteTextStyles.Label,
                 color = TextMuted
             )

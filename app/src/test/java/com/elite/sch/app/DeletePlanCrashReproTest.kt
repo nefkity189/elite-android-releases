@@ -12,6 +12,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.test.resetMain
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -23,7 +27,7 @@ import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [36], application = Application::class)
 class DeletePlanCrashReproTest {
 
     private lateinit var app: Application
@@ -31,7 +35,11 @@ class DeletePlanCrashReproTest {
     @Before
     fun setup() {
         app = ApplicationProvider.getApplicationContext()
+        // O Main pausado do Robolectric não executa o callback enquanto runBlocking aguarda.
+        Dispatchers.setMain(UnconfinedTestDispatcher())
     }
+
+    @After fun teardown() { Dispatchers.resetMain() }
 
     @Test
     fun testWorkspaceClearAllData() = runBlocking {

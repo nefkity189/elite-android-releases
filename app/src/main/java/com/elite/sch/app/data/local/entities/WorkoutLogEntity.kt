@@ -27,5 +27,6 @@ data class WorkoutLogEntity(
     val gpsRejInicio: Int = 0,
     val gpsMaiorIntervaloMs: Long = 0L,
     val sessionStartMillis: Long? = null,
-    val sessionEndMillis: Long? = null
+    val sessionEndMillis: Long? = null,
+    val continuousRunMeters: Double? = null
 )

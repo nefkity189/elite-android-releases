@@ -58,6 +58,30 @@ import com.elite.sch.app.account.UserAccount
 import kotlinx.coroutines.withTimeoutOrNull
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
+    private val _modeProgress = MutableStateFlow<com.elite.sch.app.progression.AccountProgress?>(null)
+    internal val modeProgress = _modeProgress.asStateFlow()
+    private val _modeProgressError = MutableStateFlow<String?>(null)
+    internal val modeProgressError = _modeProgressError.asStateFlow()
+    private var modeProgressJob: Job? = null
+
+    internal fun refreshModeProgress() {
+        modeProgressJob?.cancel()
+        _modeProgress.value = null
+        _modeProgressError.value = null
+        val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: return
+        modeProgressJob = viewModelScope.launch {
+            try {
+                val result = com.elite.sch.app.progression.ProgressHistoryReader.read(getApplication(), uid, System.currentTimeMillis())
+                if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid == uid &&
+                    com.elite.sch.app.account.AccountLocalData.ready(getApplication(), uid)) _modeProgress.value = result
+            } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (error: Exception) {
+                android.util.Log.w("ModeProgress", "Não foi possível avaliar o histórico", error)
+                if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid == uid)
+                    _modeProgressError.value = "Não foi possível avaliar o histórico. Feche e reabra o menu para tentar novamente."
+            }
+        }
+    }
 
     data class PendingHistoryDelete(val modality: String, val log: WorkoutLogEntity)
     private val _pendingHistoryDelete = MutableStateFlow<PendingHistoryDelete?>(null)
@@ -127,6 +151,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }.onFailure { android.util.Log.w("HistoryDelete", "Health Connect não removeu a atividade", it) }
                 context.getSharedPreferences("health_settings", android.content.Context.MODE_PRIVATE).edit()
                     .remove("synced-$modality-$logId-${logForHealth.finalizadoEm}").apply()
+                context.getSharedPreferences("health_settings", android.content.Context.MODE_PRIVATE).edit()
+                    .remove("route-synced-$modality-$logId-${logForHealth.finalizadoEm}").apply()
     }
 
     private val accountRepository = FirebaseAccountRepository(AccountStore.get(application), application)
@@ -153,9 +179,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // Estado do workspace atual (delegado ao WorkspaceManager)
     val uiState: StateFlow<WorkspaceState>
 
+    private var globalSessionJob: Job? = null
+
     init {
         viewModelScope.launch {
-            withTimeoutOrNull(4_000L) { accountRepository.restore() }
+            accountRepository.restore()
+            loadGlobalSessionFromStore()
+            com.elite.sch.app.data.cloud.CloudPlanSync.scheduleAll(application)
             _restoreFinished.value = true
         }
         // Inicializa WorkspaceManager
@@ -178,7 +208,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * Carrega a sessão global do DataStore e observa mudanças para persistência.
      */
     private fun loadGlobalSessionFromStore() {
-        viewModelScope.launch {
+        globalSessionJob?.cancel()
+        globalSessionJob = viewModelScope.launch {
             val session = globalSessionStore.globalSession.first()
             _globalSession.value = session
             // Hidrata o workspace com a última modalidade salva
@@ -203,7 +234,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun onSignInClick(login: String, password: String) {
         if (accountState.value is AuthState.SigningIn) return
         viewModelScope.launch {
+            prepareAccountChange()
             accountRepository.signIn(login, password)
+            reloadAccountWorkspace()
             val signedIn = accountState.value as? AuthState.SignedIn ?: return@launch
             val currentName = _globalSession.value.userName.trim()
             if (currentName.isEmpty() || currentName == "Recruta") setUserName(signedIn.account.displayName)
@@ -213,7 +246,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun onGoogleSignIn(idToken: String) {
         if (accountState.value is AuthState.SigningIn) return
         viewModelScope.launch {
+            prepareAccountChange()
             accountRepository.signInWithGoogle(idToken)
+            reloadAccountWorkspace()
             val signedIn = accountState.value as? AuthState.SignedIn ?: return@launch
             val currentName = _globalSession.value.userName.trim()
             if (currentName.isEmpty() || currentName == "Recruta") setUserName(signedIn.account.displayName)
@@ -226,7 +261,63 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openAccountDialog(dialog: AccountDialog) { _accountDialog.value = dialog }
     fun dismissAccountDialog() { _accountDialog.value = AccountDialog.None }
-    fun onSignOutConfirm() { viewModelScope.launch { accountRepository.signOut(); dismissAccountDialog() } }
+    private suspend fun prepareAccountChange() {
+        historyDeleteJob?.cancel()
+        _pendingHistoryDelete.value = null
+        globalSessionJob?.cancel()
+        globalSessionJob?.join()
+        workspaceManager.suspendForAccountChange()
+        _globalSession.value = GlobalSession()
+        _backupFileExists.value = false
+    }
+
+    private suspend fun reloadAccountWorkspace() {
+        val app = getApplication<Application>()
+        _globalSession.value = globalSessionStore.globalSession.first()
+        workspaceManager.hydrateWorkspace(_globalSession.value.lastActiveModality)
+        loadGlobalSessionFromStore()
+        refreshBackupFileState()
+        com.elite.sch.app.data.cloud.CloudPlanSync.scheduleAll(app)
+    }
+
+    fun onSignOutConfirm() { viewModelScope.launch {
+        try {
+            val run = com.elite.sch.app.service.RunTrackingService.runState.value
+            check(!run.isRunning && !run.isPaused) { "Finalize a corrida antes de sair da conta." }
+            prepareAccountChange()
+            accountRepository.signOut()
+            reloadAccountWorkspace()
+            dismissAccountDialog()
+        } catch (error: Exception) {
+            android.util.Log.w("MainViewModel", "Saída da conta não concluída; dados preservados", error)
+            android.widget.Toast.makeText(getApplication(), "Não foi possível sair. Finalize a corrida e tente novamente. Seus dados foram preservados.", android.widget.Toast.LENGTH_LONG).show()
+        }
+    } }
+    suspend fun onAccountDelete(uid: String) {
+        accountRepository.requestDeletion(uid)
+        // Depois do aceite, a limpeza local não pode transformar a resposta em "pedido falhou".
+        viewModelScope.launch {
+            try {
+                workspaceManager.updateLoadingState(true)
+                val app = getApplication<Application>()
+                app.stopService(android.content.Intent(app, com.elite.sch.app.service.RunTrackingService::class.java))
+                prepareAccountChange()
+                accountRepository.signOut(preserveLocalData = false)
+                com.elite.sch.app.account.AccountLocalData.forget(app, uid)
+                workspaceManager.clearAllDataForAllModalities(cloudUser = null) { success ->
+                    if (success) { modeProgressJob?.cancel(); _modeProgress.value = null }
+                    if (!success) android.widget.Toast.makeText(app, "O pedido de exclusão foi aceito. A limpeza deste aparelho não terminou; use Apagar todos os dados em Privacidade e dados.", android.widget.Toast.LENGTH_LONG).show()
+                }
+                com.elite.sch.app.data.cloud.CloudPlanSync.forgetDeletedAccount(app, uid)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (error: Exception) {
+                android.util.Log.w("MainViewModel", "Pedido de exclusão aceito; limpeza local pendente", error)
+                android.widget.Toast.makeText(getApplication(), "Pedido aceito pelo servidor. Saia da conta e apague os dados deste aparelho em Privacidade e dados.", android.widget.Toast.LENGTH_LONG).show()
+            } finally {
+                workspaceManager.updateLoadingState(false)
+            }
+        }
+    }
     fun onUfConfirm(uf: String) { viewModelScope.launch {
         try {
             accountRepository.updateUf(uf)
@@ -319,27 +410,78 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     suspend fun startPlan() {
-        workspaceManager.startPlan()
+        if (canOpenModality(workspaceManager.getCurrentModality())) workspaceManager.startPlan()
     }
 
     suspend fun backToGoalSelection() {
         workspaceManager.backToGoalSelection()
     }
 
+    private suspend fun canOpenModality(modality: String): Boolean {
+        if (com.elite.sch.app.weather.UpgradeFeatures.state.value.longModes && modality in com.elite.sch.app.progression.ModeProgression.gatedModes) {
+            try {
+                val uid = checkNotNull(com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid) { "Entre na sua conta para avaliar o histórico." }
+                val progress = com.elite.sch.app.progression.ProgressHistoryReader.read(getApplication(), uid, System.currentTimeMillis())
+                check(com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid == uid &&
+                    com.elite.sch.app.account.AccountLocalData.ready(getApplication(), uid)) { "A conta mudou. Reabra o menu." }
+                check(progress.modes.getValue(modality).unlocked) { "Este modo ainda está bloqueado. Consulte os requisitos no menu." }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (error: Exception) {
+                android.widget.Toast.makeText(getApplication(), error.message ?: "Não foi possível avaliar o acesso ao plano.", android.widget.Toast.LENGTH_LONG).show()
+                return false
+            }
+        }
+        return true
+    }
+
     suspend fun selectModality(modality: String) {
+        if (!canOpenModality(modality)) return
         workspaceManager.selectModality(modality)
         _globalSession.value = _globalSession.value.copy(lastActiveModality = modality)
     }
 
     /** Marca o plano atual como aceito e ativo (chamado do PlanPreviewScreen). */
     suspend fun acceptCurrentPlan(): Boolean {
+        if (!canOpenModality(workspaceManager.getCurrentModality())) return false
         val repo = workspaceManager.getRepository() ?: return false
         val plan = workspaceManager.currentWorkspace.value.activePlan ?: return false
         return repo.acceptPlan(plan.id)
     }
 
+    fun generatePersonalizedPlan(input: com.elite.sch.app.generator.TrainingInterview) {
+        viewModelScope.launch {
+            if (canOpenModality(workspaceManager.getCurrentModality())) workspaceManager.generatePersonalizedPlan(input)
+            else workspaceManager.backToGoalSelection()
+        }
+    }
+
     fun generateTemplatePlan() {
-        workspaceManager.generateTemplatePlan()
+        viewModelScope.launch {
+            if (canOpenModality(workspaceManager.getCurrentModality())) workspaceManager.generateTemplatePlan()
+            else workspaceManager.backToGoalSelection()
+        }
+    }
+
+    fun previewMissedRecovery(choice: com.elite.sch.app.generator.RecoveryChoice): Result<com.elite.sch.app.generator.MissedRecoveryPreview> = runCatching {
+        val state = uiState.value
+        val plan = checkNotNull(state.activePlan) { "Abra um plano ativo." }
+        com.elite.sch.app.generator.MissedWorkoutRecovery.preview(plan, state.workouts, state.diasSelecionados, state.currentDate, choice)
+    }
+
+    fun applyMissedRecovery(preview: com.elite.sch.app.generator.MissedRecoveryPreview, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            try {
+                check(!com.elite.sch.app.service.RunTrackingService.runState.value.isRunning &&
+                    !com.elite.sch.app.service.RunTrackingService.runState.value.isPaused) { "Finalize a corrida em andamento antes de reorganizar." }
+                val repo = checkNotNull(workspaceManager.getRepository()) { "Reabra o plano e tente novamente." }
+                repo.applyMissedRecovery(preview)
+                onResult(null)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (error: Exception) {
+                android.util.Log.e("MissedRecovery", "Falha ao reorganizar treinos", error)
+                onResult(error.message ?: "Não foi possível reorganizar. Reabra a prévia e tente novamente.")
+            }
+        }
     }
 
     fun discardActiveRun() {
@@ -372,6 +514,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val summary = workspaceManager.currentWorkspace.value.runSummaryData ?: return
         viewModelScope.launch {
             val repo = workspaceManager.getRepository() ?: return@launch
+            val healthOwner = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
             val pace = PaceCalculator.calculateAveragePaceSeconds(
                 totalSeconds = summary.elapsedSeconds,
                 totalDistanceMeters = summary.totalDistanceMeters
@@ -387,6 +530,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 diagnostics = summary.gpsDiagnostics,
                 sessionStartMillis = summary.sessionStartMillis,
                 sessionEndMillis = summary.sessionEndMillis,
+                continuousRunMeters = summary.continuousRunMeters,
                 dor = dor,
                 regiaoDor = regiaoDor,
                 today = workspaceManager.currentWorkspace.value.currentDate
@@ -398,7 +542,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val required = setOf(androidx.health.connect.client.permission.HealthPermission.getWritePermission(androidx.health.connect.client.records.ExerciseSessionRecord::class), androidx.health.connect.client.permission.HealthPermission.getWritePermission(androidx.health.connect.client.records.DistanceRecord::class))
                 if (runCatching { healthClient.permissionController.getGrantedPermissions().containsAll(required) }.getOrDefault(false)) {
                     val modality = workspaceManager.currentWorkspace.value.modality
-                    val request = androidx.work.OneTimeWorkRequestBuilder<com.elite.sch.app.worker.HealthSyncWorker>().setInputData(androidx.work.workDataOf("modality" to modality, "logId" to logId, "authorizedWrite" to true)).build()
+                    val uid = healthOwner
+                    val request = androidx.work.OneTimeWorkRequestBuilder<com.elite.sch.app.worker.HealthSyncWorker>().addTag("health-sync:$uid").setInputData(androidx.work.workDataOf("uid" to uid, "modality" to modality, "logId" to logId, "authorizedWrite" to true)).build()
                     androidx.work.WorkManager.getInstance(healthContext).enqueueUniqueWork("health-$modality-$logId", androidx.work.ExistingWorkPolicy.KEEP, request)
                 }
             }
@@ -446,7 +591,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun undoAutoAdjustment(adjustmentId: Long) {
         val repo = workspaceManager.getRepository() ?: return
-        viewModelScope.launch { repo.undoAdjustment(adjustmentId) }
+        viewModelScope.launch {
+            try { repo.undoAdjustment(adjustmentId) }
+            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (error: Exception) {
+                android.util.Log.w("MainViewModel", "Não foi possível desfazer o ajuste", error)
+                android.widget.Toast.makeText(getApplication(), "Não foi possível desfazer. O treino pode ter recebido novas alterações.", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    fun easeTodayForWeather(workoutId: Long, expectedModality: String, reductionPercent: Int) {
+        if (workspaceManager.currentWorkspace.value.modality != expectedModality) return
+        val repo = workspaceManager.getRepository() ?: return
+        val run = com.elite.sch.app.service.RunTrackingService.runState.value
+        if (run.isRunning || run.isPaused) return
+        viewModelScope.launch {
+            try {
+                if (!repo.easeTodayForWeather(workoutId, java.time.LocalDate.now(), reductionPercent))
+                    android.widget.Toast.makeText(getApplication(), "O treino mudou ou já foi aliviado. Confira o treino de hoje.", android.widget.Toast.LENGTH_LONG).show()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (error: Exception) {
+                android.util.Log.w("MainViewModel", "Não foi possível aliviar por clima; treino preservado", error)
+                android.widget.Toast.makeText(getApplication(), "Não foi possível aliviar o treino. Tente novamente.", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     fun setAjustesAutomaticos(ativo: Boolean) {
@@ -674,6 +843,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 ReminderScheduler.cancelAllReminders(getApplication())
                 workspaceManager.clearAllDataForAllModalities { success ->
+                    if (success) { modeProgressJob?.cancel(); _modeProgress.value = null }
                     if (success) {
                         onResult(true)
                     } else {
@@ -751,6 +921,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 // (lastActiveModality do DataStore, que persiste entre reinícios)
                 viewModelScope.launch {
                     workspaceManager.hydrateWorkspace(globalSession.value.lastActiveModality)
+                    com.elite.sch.app.data.cloud.CloudPlanSync.uid()?.let {
+                        com.elite.sch.app.progression.ModeCloudSync.schedule(getApplication(), it)
+                    }
                 }
             }
             refreshBackupFileState()
@@ -848,7 +1021,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun getRepository(): PlanRepository? = workspaceManager.getRepository()
 
+    private val modeUnlockListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if ((key == "unlocked" || key == "ignoreBefore") && com.elite.sch.app.weather.UpgradeFeatures.state.value.longModes) refreshModeProgress()
+    }
+    init {
+        getApplication<Application>().getSharedPreferences(com.elite.sch.app.progression.ModeUnlockStore.PREFERENCES, 0)
+            .registerOnSharedPreferenceChangeListener(modeUnlockListener)
+    }
+
     override fun onCleared() {
+        getApplication<Application>().getSharedPreferences(com.elite.sch.app.progression.ModeUnlockStore.PREFERENCES, 0)
+            .unregisterOnSharedPreferenceChangeListener(modeUnlockListener)
         val pending = _pendingHistoryDelete.value
         historyDeleteJob?.cancel()
         if (pending != null) CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {

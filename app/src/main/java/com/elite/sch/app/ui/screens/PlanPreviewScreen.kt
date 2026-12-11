@@ -81,7 +81,8 @@ fun PlanPreviewScreen(
     onBackClick: () -> Unit,
     isLoading: Boolean = false,
     isEmpty: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    errorMessage: String? = null
 ) {
     BackHandler(onBack = onBackClick)
 
@@ -106,7 +107,7 @@ fun PlanPreviewScreen(
     val dateFormatter = DateTimeFormatter.ofPattern("d 'de' MMMM", java.util.Locale.forLanguageTag("pt-BR"))
 
     // Display name for the plan modality
-    val generatedPlanModalidadeDisplay = generatedPlan.modalidade.replace("_", " ").lowercase()
+    val generatedPlanModalidadeDisplay = when (generatedPlan.modalidade) { "plano_2_5k" -> "plano 2,5k"; "plano_10k" -> "plano 10k"; else -> "plano 5k" }
 
     // Determina o total de etapas baseado no tipo de plano
     val totalEtapas = when (generatedPlanModalidadeDisplay) {
@@ -153,7 +154,7 @@ fun PlanPreviewScreen(
                 ) {
                     Column(modifier = Modifier.padding(EliteSpacing.lg)) {
                         Text(
-                            text = "Plano ${generatedPlanModalidadeDisplay}",
+                            text = "Plano ${generatedPlanModalidadeDisplay.removePrefix("plano ")}",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.ExtraBold,
                             color = TextColor
@@ -176,7 +177,7 @@ fun PlanPreviewScreen(
                                 color = Olive
                             )
                             Text(
-                                text = "Meta 5K: ${dateFormatter.format(generatedPlan.dataFim)}",
+                                text = "Meta ${when (generatedPlan.modalidade) { "plano_2_5k" -> "2,5 km"; "plano_10k" -> "10 km"; else -> "5 km" }}: ${dateFormatter.format(generatedPlan.dataFim)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium,
                                 color = Red
@@ -268,7 +269,8 @@ fun PlanPreviewScreen(
                                 )
                             }
                             Text(
-                                text = "Etapa ${sampleWorkout.etapaIndex} de $totalEtapas",
+                                text = if (sampleWorkout.titulo.startsWith(com.elite.sch.app.generator.PersonalizedPlanGenerator.TITLE_PREFIX))
+                                    "${workouts.size} sessões" else "Etapa ${sampleWorkout.etapaIndex} de $totalEtapas",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextMuted
                             )
@@ -277,12 +279,17 @@ fun PlanPreviewScreen(
                         Spacer(modifier = Modifier.height(EliteSpacing.md))
 
                         Text(
-                            text = stage.summary,
+                            text = sampleWorkout.resumoEtapa,
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.SemiBold,
                             color = TextColor
                         )
 
+                        workouts.forEach { workout ->
+                            Text(text = "${workout.data.format(DateTimeFormatter.ofPattern("dd/MM"))}: ${workout.titulo} (${workout.duracaoTotalMinutos} min)",
+                                style = MaterialTheme.typography.bodyMedium, color = TextColor,
+                                modifier = Modifier.padding(vertical = 4.dp))
+                        }
                         Spacer(modifier = Modifier.height(EliteSpacing.xs))
 
                         Text(
@@ -299,6 +306,7 @@ fun PlanPreviewScreen(
             }
         }
 
+        errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         // Bottom bar with checkbox and button
         Surface(
             color = Background,

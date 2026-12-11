@@ -1,6 +1,16 @@
 package com.elite.sch.app.service
 
 import com.elite.sch.app.tracker.CoachPhrases
+import com.elite.sch.app.tracker.CoachEngine
+import com.elite.sch.app.tracker.CoachEvent
+import com.elite.sch.app.tracker.CoachTone
+import com.elite.sch.app.tracker.CoachPriority
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import com.elite.sch.app.tracker.CoachSpeech
+import com.elite.sch.app.tracker.CoachSpeechQueue
 
 import android.annotation.SuppressLint
 import android.app.Notification
@@ -93,6 +103,8 @@ data class RunState(
     val gpsAccuracy: Float? = null,
     val voiceEnabled: Boolean = true,
     val coachEnabled: Boolean = false,
+    val coachSpeaking: Boolean = false,
+    val coachMutedUntilMillis: Long = 0,
     val isCompetition: Boolean = false,
     val vibrationEnabled: Boolean = true,
     val avisoDistanciaAtivo: Boolean = true,
@@ -107,7 +119,8 @@ data class RunState(
     val elevationGainMeters: Int = 0, // Subida acumulada na corrida
     val currentMapPoint: MapPoint? = null, // Ponto atual para o mapa em tempo real
     val routePoints: List<MapPoint> = emptyList(), // Todos os pontos da rota para o mapa
-    val modality: String = "plano_5k" // Default modality for free run detection
+    val modality: String = "plano_5k", // Default modality for free run detection
+    val continuousRunMeters: Double? = null
 )
 
 class RunTrackingService : Service(), TextToSpeech.OnInitListener {
@@ -165,6 +178,14 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
     private var coachGpsWarned = false
     private var coachGpsSeen = false
     private var lastCoachCheer = 0L
+    private val coachEngine = CoachEngine()
+    private val coachQueue = CoachSpeechQueue()
+    private var coachPaceOutsideSince: Long? = null
+    private var lastCoachFuelIndex = 0L
+    private var lastCoachHeartAlert = 0L
+    private var coachSpeechTimeout: Job? = null
+    private fun coachPhrase(event: CoachEvent) = coachEngine.phrase(event,
+        CoachTone.from(getSharedPreferences("coach_settings", MODE_PRIVATE).getString("tone", null)))
     private var currentModality: String = "plano_5k"
 
     // Cronômetro preciso via SystemClock.elapsedRealtime
@@ -176,6 +197,7 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
     // GPS e Distância
     private var gpsSession: GpsSession = GpsSession(0L)
     private var totalDistanceMeters: Double = 0.0
+    private var continuousRunTracker = com.elite.sch.app.tracker.ContinuousRunTracker()
 
     // Pontos da rota para o mapa em tempo real
     private var routePoints = mutableListOf<MapPoint>()
@@ -197,6 +219,7 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
 
         const val ACTION_START = "com.elite.sch.app.service.ACTION_START"
         const val ACTION_ARM_COMPETITION = "com.elite.sch.app.service.ACTION_ARM_COMPETITION"
+        const val ACTION_MUTE_COACH = "com.elite.sch.app.service.ACTION_MUTE_COACH"
         const val ACTION_PAUSE = "com.elite.sch.app.service.ACTION_PAUSE"
         const val ACTION_RESUME = "com.elite.sch.app.service.ACTION_RESUME"
         const val ACTION_STOP = "com.elite.sch.app.service.ACTION_STOP"
@@ -217,6 +240,8 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
 
         private val _runState = MutableStateFlow(RunState())
         val runState: StateFlow<RunState> = _runState.asStateFlow()
+        private val _announcementSpeaking = MutableStateFlow(false)
+        val announcementSpeaking: StateFlow<Boolean> = _announcementSpeaking.asStateFlow()
 
         /** Short confirmation used when the user enables tactile alerts. */
         fun vibrateToggleConfirmation(context: Context) {
@@ -259,6 +284,59 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
         }
 
         tts = TextToSpeech(this, this)
+        startWeatherCoach()
+    }
+
+    private fun startWeatherCoach() {
+        serviceScope.launch {
+            val sessions = _runState.map { it.sessionStartMillis to
+                (it.isRunning && !it.isPaused && !it.isCompetition && it.coachEnabled && it.voiceEnabled) }.distinctUntilChanged()
+            combine(com.elite.sch.app.weather.UpgradeFeatures.state, sessions) { features, session ->
+                session.takeIf { features.weatherChip && features.weatherAlerts && session.second }
+            }.collectLatest { session ->
+                if (session == null || session.first <= 0) return@collectLatest
+                val user = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: return@collectLatest
+                delay((20 - _runState.value.elapsedSeconds).coerceAtLeast(0) * 1000)
+                while (isActive) {
+                    try {
+                        if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid != user) return@collectLatest
+                        val state = _runState.value
+                        val point = state.currentMapPoint
+                        val hasPermission = checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+                            checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                        if (hasPermission && state.isGpsRequested && point != null && System.currentTimeMillis() - point.timestampMillis in 0..120_000L) {
+                            val weather = com.elite.sch.app.weather.appWeatherRepository.current(user, point.latitude, point.longitude)
+                            val current = _runState.value
+                            val now = System.currentTimeMillis()
+                            if (weather != null && !weather.stale && now - weather.reading.timeMillis in 0..(if (weather.forecast) 3_600_000L else 1_500_000L) &&
+                                current.sessionStartMillis == session.first && current.isRunning && !current.isPaused && !current.isCompetition &&
+                                current.coachEnabled && current.voiceEnabled && now >= current.coachMutedUntilMillis && isTtsInitialized &&
+                                com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid == user) {
+                                val prefs = getSharedPreferences("coach_settings", MODE_PRIVATE)
+                                val sameSession = prefs.getLong("weatherSession", 0) == session.first
+                                val gate = com.elite.sch.app.weather.WeatherAlertGate(
+                                    if (sameSession) prefs.getInt("weatherHighest", -1) else -1,
+                                    sameSession && prefs.getBoolean("weatherThunder", false),
+                                    if (sameSession) prefs.getLong("weatherLastAt", -600).coerceIn(-600L, current.elapsedSeconds) else -600)
+                                val assessment = com.elite.sch.app.weather.WeatherAssessor.assess(weather.reading)
+                                if (gate.shouldAnnounce(assessment, current.elapsedSeconds) && speakAndVibrate(
+                                        (if (!sameSession) "Clima para ${current.workoutTitle.take(80)}. " else "") +
+                                            com.elite.sch.app.weather.weatherRunAdvice(assessment, weather.reading), false, priority = CoachPriority.WEATHER)) {
+                                    prefs.edit().putLong("weatherSession", session.first).putInt("weatherHighest", gate.highest)
+                                        .putBoolean("weatherThunder", gate.thunderAnnounced).putLong("weatherLastAt", gate.lastAt).apply()
+                                } else if (com.elite.sch.app.weather.hydrationReminderDue(assessment, weather.reading, current.elapsedSeconds,
+                                        if (prefs.getLong("hydrationSession", 0) == session.first) prefs.getLong("hydrationLastAt", 0) else 0) &&
+                                    speakAndVibrate("Lembre de se hidratar conforme sua necessidade. Se sentir mal, pare e procure um local fresco.", false, priority = CoachPriority.WEATHER)) {
+                                    prefs.edit().putLong("hydrationSession", session.first).putLong("hydrationLastAt", current.elapsedSeconds).apply()
+                                }
+                            }
+                        }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                    catch (_: Exception) { /* Optional weather must never interrupt tracking or audio. */ }
+                    delay(600_000)
+                }
+            }
+        }
     }
 
     override fun onInit(status: Int) {
@@ -278,6 +356,7 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                 isTtsInitialized = true
                 setupUtteranceProgressListener()
                 _runState.value = _runState.value.copy(ttsAvailable = true, ttsWarning = null)
+                drainCoachSpeech()
             }
         } else {
             isTtsInitialized = false
@@ -352,15 +431,27 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
             ACTION_PAUSE -> pauseRun()
             ACTION_RESUME -> resumeRun()
             ACTION_STOP -> stopRun()
+            ACTION_MUTE_COACH -> {
+                if (!competitionStart && _runState.value.coachEnabled) {
+                    val until = if (_runState.value.coachMutedUntilMillis > System.currentTimeMillis()) 0L else System.currentTimeMillis() + 600_000L
+                    getSharedPreferences("coach_settings", MODE_PRIVATE).edit().putLong("mutedUntil", until).apply()
+                    _runState.value = _runState.value.copy(coachMutedUntilMillis = until)
+                    clearCoachSpeech()
+                }
+            }
             ACTION_TOGGLE_VOICE -> {
                 val current = _runState.value.voiceEnabled
                 _runState.value = _runState.value.copy(voiceEnabled = !current)
+                if (current) clearCoachSpeech()
             }
             ACTION_TOGGLE_COACH -> {
                 if (competitionStart) return START_STICKY
                 val enabled = !_runState.value.coachEnabled
                 getSharedPreferences("coach_settings", MODE_PRIVATE).edit().putBoolean("enabled", enabled).apply()
                 _runState.value = _runState.value.copy(coachEnabled = enabled, voiceEnabled = if (enabled) true else _runState.value.voiceEnabled)
+                clearCoachSpeech()
+                lastCoachCheer = _runState.value.elapsedSeconds
+                lastCoachFuelIndex = _runState.value.elapsedSeconds / 2400L
                 announcements.rebase(totalDistanceMeters, _runState.value.elapsedSeconds)
             }
             ACTION_TOGGLE_VIBRATION -> {
@@ -558,6 +649,7 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
             startRealtime = entity.elapsedRealtimeBase
             totalPausedMillis = entity.pausedElapsedMillis
             totalDistanceMeters = entity.totalDistanceMeters
+            continuousRunTracker = com.elite.sch.app.tracker.ContinuousRunTracker(entity.continuousRunMeters?.takeIf { it <= totalDistanceMeters })
                         competitionTargetMeters = entity.competitionTargetMeters
             // Competition state is persisted separately from Room because the
             // server-bound session must survive a foreground-service restart.
@@ -580,6 +672,9 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
             val elapsedSeconds = elapsedMillis / 1000L
             if (isPaused) pauseStartRealtime = nowRealtime - (System.currentTimeMillis() - entity.lastUpdatedMillis).coerceAtLeast(0L)
             announcements.rebase(totalDistanceMeters, elapsedSeconds)
+            lastCoachCheer = elapsedSeconds
+            lastCoachFuelIndex = elapsedSeconds / 2400L
+            lastCoachHeartAlert = elapsedSeconds
 
             // Determine current step based on elapsed time
             val schedule = StepScheduler.evaluate(steps, elapsedSeconds)
@@ -607,6 +702,7 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                 ttsWarning = _runState.value.ttsWarning,
                 voiceEnabled = _runState.value.voiceEnabled,
                 coachEnabled = !competitionStart && getSharedPreferences("coach_settings", MODE_PRIVATE).getBoolean("enabled", false),
+                coachMutedUntilMillis = getSharedPreferences("coach_settings", MODE_PRIVATE).getLong("mutedUntil", 0L),
                 isCompetition = competitionStart,
                 vibrationEnabled = _runState.value.vibrationEnabled,
                 avisoDistanciaAtivo = _runState.value.avisoDistanciaAtivo,
@@ -692,6 +788,7 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
         totalPausedMillis = 0L
         isPaused = false
         totalDistanceMeters = 0.0
+        continuousRunTracker = com.elite.sch.app.tracker.ContinuousRunTracker()
         routePoints.clear()
         elevationTracker.reset()
         gpsSession = GpsSession(SystemClock.elapsedRealtime())
@@ -704,6 +801,11 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
         coachGpsWarned = false
         coachGpsSeen = false
         lastCoachCheer = 0L
+        lastCoachFuelIndex = 0L
+        lastCoachHeartAlert = 0L
+        coachPaceOutsideSince = null
+        getSharedPreferences("coach_settings", MODE_PRIVATE).edit().remove("mutedUntil").apply()
+        clearCoachSpeech()
         hasAnnouncedTenSecondsForStep = false
 
         _runState.value = RunState(
@@ -774,6 +876,23 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
             _runState.value = _runState.value.copy(startCountdown = null, sessionStartMillis = System.currentTimeMillis())
             saveActiveRunToDb()
             startTicker()
+            if (!competitionStart && _runState.value.coachEnabled && voiceEnabled) {
+                val session = _runState.value.sessionStartMillis
+                val owner = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+                serviceScope.launch {
+                    delay(4_000L)
+                    if (owner != null && com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid == owner &&
+                        com.elite.sch.app.account.AccountLocalData.ready(applicationContext, owner)) {
+                        val name = com.elite.sch.app.data.local.GlobalSessionStore.getInstance(applicationContext).globalSession.first().userName
+                        val logs = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                            DatabaseProvider.getDatabase(modality, applicationContext).workoutLogDao().getRecentLogs(1)
+                        }
+                        if (_runState.value.sessionStartMillis == session && _runState.value.isRunning && !isPaused &&
+                            com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid == owner)
+                            speakAndVibrate(CoachEngine.opening(name, title, logs.firstOrNull()?.distanciaMetros), false, priority = CoachPriority.MOTIVATION)
+                    }
+                }
+            }
             
                         // Inicia monitor de inatividade GPS para competições
                         if (competitionStart) {
@@ -809,7 +928,9 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
     private fun pauseRun() {
         if (competitionStart) return // O tempo oficial da competição não pausa.
         if (!isPaused && _runState.value.isRunning) {
+            clearCoachSpeech()
             isPaused = true
+            continuousRunTracker.setRunning(false, SystemClock.elapsedRealtime())
             pauseStartRealtime = SystemClock.elapsedRealtime()
             _runState.value = _runState.value.copy(isPaused = true)
             updateNotification(getString(R.string.notification_status_paused), _runState.value.elapsedSeconds)
@@ -841,6 +962,7 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun stopRun() {
+        clearCoachSpeech()
         HeartRateSensor.disconnect(applicationContext, forget = false)
         val wasCompetitionRace = competitionStart
         val confirmedCompetitionFinish = wasCompetitionRace &&
@@ -861,6 +983,7 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
             isPaused = false,
             isFinished = true,
             sessionEndMillis = System.currentTimeMillis(),
+            continuousRunMeters = continuousRunTracker.maximumMeters,
             gpsDiagnostics = gpsSession.diagnostics(SystemClock.elapsedRealtime())
         )
         val modality = currentModality
@@ -972,23 +1095,23 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                     val useCoach = _runState.value.coachEnabled
                     val interval = if (useCoach) coachPreferences.getInt("interval", 1000) else avisoDistanciaMetros
                     val announceDistance = if (useCoach) coachPreferences.getBoolean("distance", true) else avisoDistanciaAtivo
-                    if (!competitionStart && useCoach && _runState.value.voiceEnabled) {
+                    if (!competitionStart && useCoach && _runState.value.voiceEnabled && elapsedSeconds >= 20 && System.currentTimeMillis() >= _runState.value.coachMutedUntilMillis) {
                         if (!isFreeRun && coachPreferences.getBoolean("progress", true)) {
                             com.elite.sch.app.tracker.coachProgressCue(_runState.value.elapsedSeconds, elapsedSeconds,
-                                steps.sumOf { it.durationSeconds.toLong() })?.let { speakAndVibrate(it, vibrate = false) }
+                                steps.sumOf { it.durationSeconds.toLong() })?.let { speakAndVibrate(coachPhrase(if (it == CoachPhrases.halfway) CoachEvent.HALFWAY else CoachEvent.FINAL), vibrate = false) }
                         }
                         if (isGpsRequested && coachPreferences.getBoolean("gps", true)) {
                             if (_runState.value.hasGpsSignal) {
                                 coachGpsSeen = true
                                 coachGpsLostAt = null
                                 if (coachGpsWarned && !isTtsSpeaking) {
-                                    speakAndVibrate(CoachPhrases.gpsRecovered, vibrate = false)
+                                    speakAndVibrate(coachPhrase(CoachEvent.GPS_RECOVERED), vibrate = false, priority = CoachPriority.HEALTH)
                                     coachGpsWarned = false
                                 }
                             } else if (coachGpsSeen) {
                                 if (coachGpsLostAt == null) coachGpsLostAt = elapsedSeconds
                                 if (!coachGpsWarned && elapsedSeconds - (coachGpsLostAt ?: elapsedSeconds) >= 10 && !isTtsSpeaking) {
-                                    speakAndVibrate(CoachPhrases.gpsWeak, vibrate = false)
+                                    speakAndVibrate(coachPhrase(CoachEvent.GPS_WEAK), vibrate = false, priority = CoachPriority.HEALTH)
                                     coachGpsWarned = true
                                 }
                             }
@@ -1002,17 +1125,36 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                             if (totalDistanceMeters >= 200 && seconds >= 20 && delta > 1) {
                                 val paceWindow = seconds * 1000.0 / delta
                                 val target = coachPreferences.getInt("targetPace", 340).coerceIn(180, 900)
-                                if (kotlin.math.abs(paceWindow - target) <= 10) coachPaceWarning = false
-                                if (!coachPaceWarning && kotlin.math.abs(paceWindow - target) > 15 && elapsedSeconds - lastCoachPaceWarning >= 45 && !isTtsSpeaking) {
-                                    speakAndVibrate(if (paceWindow < target) CoachPhrases.slower else CoachPhrases.faster, vibrate = false)
+                                if (kotlin.math.abs(paceWindow - target) <= 10) {
+                                    coachPaceWarning = false
+                                    coachPaceOutsideSince = null
+                                }
+                                if (kotlin.math.abs(paceWindow - target) > 15 && coachPaceOutsideSince == null) coachPaceOutsideSince = elapsedSeconds
+                                if (!coachPaceWarning && elapsedSeconds - (coachPaceOutsideSince ?: elapsedSeconds) >= 20 && kotlin.math.abs(paceWindow - target) > 15 && elapsedSeconds - lastCoachPaceWarning >= 45 && !isTtsSpeaking) {
+                                    speakAndVibrate(coachPhrase(if (paceWindow < target) CoachEvent.SLOWER else CoachEvent.FASTER), vibrate = false, priority = CoachPriority.HEALTH)
                                     coachPaceWarning = true
                                     lastCoachPaceWarning = elapsedSeconds
                                 }
                             }
-                        } else coachPaceSamples.clear()
-                        if (coachPreferences.getBoolean("cheer", false) && elapsedSeconds - lastCoachCheer >= 180 && !isTtsSpeaking) {
-                            speakAndVibrate(CoachPhrases.encouragement, vibrate = false)
+                        } else { coachPaceSamples.clear(); coachPaceOutsideSince = null }
+                        if (coachPreferences.getBoolean("cheer", false) && elapsedSeconds - lastCoachCheer >= coachPreferences.getInt("cheerInterval", 240).coerceIn(240, 720) && !isTtsSpeaking) {
+                            speakAndVibrate(coachPhrase(CoachEvent.ENCOURAGEMENT), vibrate = false, priority = CoachPriority.MOTIVATION)
                             lastCoachCheer = elapsedSeconds
+                        }
+                    }
+                    if (!competitionStart && useCoach) {
+                        val fuelIndex = elapsedSeconds / 2400L
+                        if (fuelIndex > lastCoachFuelIndex) {
+                            lastCoachFuelIndex = fuelIndex
+                            if (coachPreferences.getBoolean("fuel", false)) speakAndVibrate(coachPhrase(CoachEvent.FUEL), false, priority = CoachPriority.HEALTH)
+                        }
+                        val heart = HeartRateSensor.state.value
+                        val maximum = getSharedPreferences("health_settings", MODE_PRIVATE).getInt("maxHeartRate", 190).coerceIn(100, 240)
+                        if (coachPreferences.getBoolean("heartRate", false) && heart.bpm != null &&
+                            SystemClock.elapsedRealtime() - heart.measuredAt in 0..15000 && heart.bpm > maximum * .9 &&
+                            elapsedSeconds - lastCoachHeartAlert >= 120) {
+                            lastCoachHeartAlert = elapsedSeconds
+                            speakAndVibrate(coachPhrase(CoachEvent.HEART_HIGH), false, priority = CoachPriority.HEALTH)
                         }
                     }
                     val announcement = announcements.update(totalDistanceMeters, elapsedSeconds,
@@ -1030,7 +1172,7 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
 
                             val distanceText = formatMilestoneDistance(milestoneDistanceMeters)
                             val reading = HeartRateSensor.state.value
-                            val heartText = if (useCoach && reading.bpm != null && SystemClock.elapsedRealtime() - reading.measuredAt < 15000) CoachPhrases.heartRate(reading.bpm) else ""
+                            val heartText = if (useCoach && coachPreferences.getBoolean("heartRate", true) && reading.bpm != null && SystemClock.elapsedRealtime() - reading.measuredAt < 15000) CoachPhrases.heartRate(reading.bpm) else ""
                             val message = if (!useCoach && isFreeRun && milestoneDistanceMeters % 1000 == 0) {
                                 if (milestoneDistanceMeters == 1000) getString(R.string.voice_km_milestone_singular, minutes, seconds, paceMin, paceSec)
                                 else getString(R.string.voice_km_milestone_plural, milestoneDistanceMeters / 1000, minutes, seconds, paceMin, paceSec)
@@ -1043,6 +1185,7 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                     // Transições e avisos sonoros
                     if (!isFreeRun) {
                         if (schedule.currentStepIndex != lastStepIndexAnnounced) {
+                            continuousRunTracker.setRunning(competitionStart || schedule.currentStep?.type == StepType.RUN, SystemClock.elapsedRealtime())
                             lastStepIndexAnnounced = schedule.currentStepIndex
                             hasAnnouncedTenSecondsForStep = false
                             val cueText = when (schedule.currentStep?.type) {
@@ -1050,14 +1193,14 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                                 else -> getString(R.string.voice_step_walk)
                             }
                             val isRun = schedule.currentStep?.type == StepType.RUN
-                            if (!useCoach || coachPreferences.getBoolean("steps", true) || competitionStart) speakAndVibrate(cueText, vibrate = true, isRun = isRun)
+                            if (!useCoach || coachPreferences.getBoolean("steps", true) || competitionStart) speakAndVibrate(cueText, vibrate = true, isRun = isRun, priority = CoachPriority.STEP)
                         } else if (schedule.pendingVoiceCue == VoiceCue.TenSecondsRemaining && !hasAnnouncedTenSecondsForStep) {
                             hasAnnouncedTenSecondsForStep = true
-                            if (!useCoach || coachPreferences.getBoolean("steps", true) || competitionStart) speakAndVibrate(getString(R.string.voice_ten_seconds_remaining), vibrate = false)
+                            if (!useCoach || coachPreferences.getBoolean("steps", true) || competitionStart) speakAndVibrate(getString(R.string.voice_ten_seconds_remaining), vibrate = false, priority = CoachPriority.STEP)
                         }
 
                         if (schedule.isFinished && !_runState.value.isFinished) {
-                            speakAndVibrate(getString(R.string.voice_workout_completed), vibrate = true, isRun = false)
+                            speakAndVibrate(getString(R.string.voice_workout_completed), vibrate = true, isRun = false, priority = CoachPriority.STEP)
                         }
                     }
 
@@ -1121,6 +1264,11 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                 val receivedAt = SystemClock.elapsedRealtime()
                 fixes.forEach { gpsSignal.record(it, receivedAt) }
                 val results = gpsSession.processBatch(fixes)
+                continuousRunTracker.setRunning(_runState.value.isRunning && _runState.value.startCountdown == null && !isPaused &&
+                    (currentModality == "livre" || competitionStart || _runState.value.currentStep?.type == StepType.RUN), receivedAt)
+                fixes.sortedBy { it.elapsedRealtimeMillis }.zip(results).forEach { (fix, processed) ->
+                    if (processed.accepted) continuousRunTracker.acceptedFix(fix.elapsedRealtimeMillis, processed.distanceAddedMeters)
+                }
                 if (isCompetitionRace) {
                     fixes.sortedBy { it.elapsedRealtimeMillis }.zip(results).forEach { (fix, processed) ->
                         competitionInactivity.record(fix.elapsedRealtimeMillis, processed.accepted,
@@ -1152,6 +1300,7 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
                     gpsAccuracy = last?.accuracy ?: _runState.value.gpsAccuracy,
                     totalDistanceMeters = totalDistanceMeters,
                     gpsDiagnostics = gpsSession.diagnostics(),
+                    continuousRunMeters = continuousRunTracker.maximumMeters,
                     currentMapPoint = lastMapPoint ?: _runState.value.currentMapPoint,
                     altitudeMeters = elevationTracker.currentAltitudeMeters,
                     elevationGainMeters = elevationTracker.gainMeters,
@@ -1213,33 +1362,35 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun saveActiveRunToDb() {
+        // Capture one session before switching dispatchers; never mix a new run with an old checkpoint.
+        val modality = currentModality
+        val entity = ActiveRunEntity(
+            workoutId = workoutId,
+            startTimeMillis = System.currentTimeMillis() - _runState.value.elapsedSeconds * 1000L,
+            sessionStartMillis = _runState.value.sessionStartMillis.takeIf { it > 0 },
+            elapsedRealtimeBase = startRealtime,
+            pausedElapsedMillis = totalPausedMillis,
+            isPaused = isPaused,
+            totalDistanceMeters = totalDistanceMeters,
+            continuousRunMeters = continuousRunTracker.maximumMeters,
+            lastUpdatedMillis = System.currentTimeMillis(),
+            modality = modality,
+            competitionTargetMeters = competitionTargetMeters
+        )
         serviceScope.launch(Dispatchers.IO) {
-            val db = DatabaseProvider.getDatabase(currentModality, applicationContext)
-            db.activeRunDao().saveActiveRun(
-                ActiveRunEntity(
-                    workoutId = workoutId,
-                    startTimeMillis = System.currentTimeMillis() - _runState.value.elapsedSeconds * 1000L,
-                    sessionStartMillis = _runState.value.sessionStartMillis.takeIf { it > 0 },
-                    elapsedRealtimeBase = startRealtime,
-                    pausedElapsedMillis = totalPausedMillis,
-                    isPaused = isPaused,
-                    totalDistanceMeters = totalDistanceMeters,
-                    lastUpdatedMillis = System.currentTimeMillis(),
-                        modality = currentModality,
-                        competitionTargetMeters = competitionTargetMeters
-                )
-            )
+            val db = DatabaseProvider.getDatabase(modality, applicationContext)
+            db.activeRunDao().saveActiveRun(entity)
         }
     }
 
     private fun setupUtteranceProgressListener() {
         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(id: String?) { if (id == activeUtteranceId) isTtsSpeaking = true }
-            override fun onDone(id: String?) = finishSpeech(id)
-            override fun onStop(id: String?, interrupted: Boolean) = finishSpeech(id)
+            override fun onStart(id: String?) { serviceScope.launch { if (id == activeUtteranceId) { isTtsSpeaking = true; _runState.value = _runState.value.copy(coachSpeaking = _runState.value.coachEnabled && !competitionStart) } } }
+            override fun onDone(id: String?) = serviceScope.launch { finishSpeech(id) }.let { Unit }
+            override fun onStop(id: String?, interrupted: Boolean) = serviceScope.launch { finishSpeech(id) }.let { Unit }
             @Deprecated("Deprecated in Java")
-            override fun onError(id: String?) = finishSpeech(id)
-            override fun onError(id: String?, errorCode: Int) = finishSpeech(id)
+            override fun onError(id: String?) = serviceScope.launch { finishSpeech(id) }.let { Unit }
+            override fun onError(id: String?, errorCode: Int) = serviceScope.launch { finishSpeech(id) }.let { Unit }
         })
     }
 
@@ -1249,7 +1400,11 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
         if (id != activeUtteranceId) return
         activeUtteranceId = null
         isTtsSpeaking = false
+        _announcementSpeaking.value = false
+        coachSpeechTimeout?.cancel()
+        _runState.value = _runState.value.copy(coachSpeaking = false)
         releaseAudioFocus()
+        drainCoachSpeech()
     }
 
     private fun releaseAudioFocus() {
@@ -1264,21 +1419,49 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun speakAndVibrate(text: String, vibrate: Boolean, isRun: Boolean = false): Boolean {
+    private fun speakAndVibrate(text: String, vibrate: Boolean, isRun: Boolean = false, priority: CoachPriority = CoachPriority.DISTANCE): Boolean {
         var spoken = false
         if (_runState.value.voiceEnabled) {
-            val audioResource = voiceCommandResource(text)
-            if (audioResource != null) {
-                playVoiceCommand(audioResource)
-                spoken = true
-            } else if (isTtsInitialized) {
-                spoken = requestAudioFocusAndSpeak(text)
-            }
+            if (isPaused || System.currentTimeMillis() < _runState.value.coachMutedUntilMillis) return false
+            spoken = coachQueue.offer(CoachSpeech(text, priority))
+            drainCoachSpeech()
         }
         if (vibrate && _runState.value.vibrationEnabled) {
             vibrateDevice(isRun)
         }
         return spoken
+    }
+
+    private fun clearCoachSpeech() {
+        coachQueue.clear()
+        coachSpeechTimeout?.cancel()
+        activeUtteranceId = null
+        isTtsSpeaking = false
+        _announcementSpeaking.value = false
+        tts?.stop()
+        commandPlayer?.release()
+        commandPlayer = null
+        _runState.value = _runState.value.copy(coachSpeaking = false)
+        releaseAudioFocus()
+    }
+
+    private fun drainCoachSpeech() {
+        if (isTtsSpeaking || commandPlayer != null) return
+        if (!_runState.value.voiceEnabled || isPaused || System.currentTimeMillis() < _runState.value.coachMutedUntilMillis) {
+            coachQueue.clear(); return
+        }
+        val next = coachQueue.peek() ?: return
+        val recordedCue = if (!_runState.value.coachEnabled || competitionStart || !isTtsInitialized) voiceCommandResource(next.text) else null
+        if (recordedCue != null) {
+            coachQueue.next()
+            playVoiceCommand(recordedCue, "RUN_AUDIO_${System.nanoTime()}")
+        } else if (isTtsInitialized) {
+            coachQueue.next()
+            if (!requestAudioFocusAndSpeak(next.text)) return
+            val id = activeUtteranceId
+            coachSpeechTimeout?.cancel()
+            coachSpeechTimeout = serviceScope.launch { delay(30_000); if (activeUtteranceId == id) { tts?.stop(); finishSpeech(id) } }
+        }
     }
 
     private fun voiceCommandResource(text: String): Int? = when (text) {
@@ -1488,12 +1671,11 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
             competitionTargetMeters = 0
         }
 
-    private fun playVoiceCommand(audioResource: Int) {
-        commandPlayer?.release()
-        commandPlayer = null
-        activeUtteranceId = null
-        isTtsSpeaking = false
-        tts?.stop()
+    private fun playVoiceCommand(audioResource: Int, utteranceId: String) {
+        activeUtteranceId = utteranceId
+        isTtsSpeaking = true
+        _announcementSpeaking.value = true
+        _runState.value = _runState.value.copy(coachSpeaking = _runState.value.coachEnabled && !competitionStart)
         releaseAudioFocus()
 
         val audioAttributes = AudioAttributes.Builder()
@@ -1508,6 +1690,7 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
 
         val player = MediaPlayer.create(this, audioResource) ?: run {
             releaseAudioFocus()
+            finishSpeech(utteranceId)
             finishPendingStop()
             return
         }
@@ -1516,13 +1699,13 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
         player.setOnCompletionListener { finishedPlayer ->
             if (commandPlayer === finishedPlayer) commandPlayer = null
             finishedPlayer.release()
-            releaseAudioFocus()
+            finishSpeech(utteranceId)
             finishPendingStop()
         }
         player.setOnErrorListener { failedPlayer, _, _ ->
             if (commandPlayer === failedPlayer) commandPlayer = null
             failedPlayer.release()
-            releaseAudioFocus()
+            finishSpeech(utteranceId)
             finishPendingStop()
             true
         }
@@ -1531,7 +1714,7 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
         } catch (_: IllegalStateException) {
             if (commandPlayer === player) commandPlayer = null
             player.release()
-            releaseAudioFocus()
+            finishSpeech(utteranceId)
             finishPendingStop()
         }
     }
@@ -1546,6 +1729,7 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
         // Mark that a new utterance is being queued - this prevents the previous utterance's
         // onStop/onDone from releasing audio focus prematurely.
         isTtsSpeaking = true
+        _announcementSpeaking.value = true
         
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val audioAttributes = AudioAttributes.Builder()
@@ -1687,6 +1871,7 @@ class RunTrackingService : Service(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        clearCoachSpeech()
         HeartRateSensor.disconnect(applicationContext, forget = false)
         armedRoomJob?.cancel()
         tickerJob?.cancel()

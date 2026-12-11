@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
@@ -115,7 +116,7 @@ fun PrivacyDataScreen(
     if (showFinalDeleteDialog) {
         EliteDialog(
             title = "Confirmar exclusão definitiva",
-            text = "Esta ação é irreversível. Todos os dados serão excluídos do seu aparelho agora e o aplicativo voltará ao estado inicial.",
+            text = "Esta ação é irreversível. Todos os dados serão excluídos do aparelho. As cópias dos planos na conta conectada também serão apagadas quando houver internet. Cópias de outras contas não serão apagadas. Isso não exclui sua conta nem os resultados das competições online. O aplicativo voltará ao estado inicial.",
             onDismiss = { showFinalDeleteDialog = false },
             confirmLabel = "Sim, apagar tudo",
             onConfirm = {
@@ -208,6 +209,15 @@ fun PrivacyDataScreen(
             }
         }
 
+        Text(
+            text = "O backup contém dados pessoais e pode incluir informações de saúde e trajetos. Quem receber o arquivo poderá ler essas informações. Compartilhe somente com quem você confia.",
+            style = MaterialTheme.typography.bodySmall,
+            color = TextMuted,
+            modifier = Modifier.padding(vertical = 8.dp)
+        )
+
+        com.elite.sch.app.ui.components.CloudRouteConsent()
+
         PrivacyActionCard(
             icon = Icons.Outlined.HealthAndSafety,
             title = "Aviso de saúde",
@@ -253,7 +263,7 @@ fun PrivacyDataScreen(
                 EliteWordmark(modifier = Modifier.width(160.dp))
                 Spacer(modifier = Modifier.height(EliteSpacing.md))
                 Text(
-                    text = "Sobre o Elite · Versão ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})\n100% nativo e local",
+                    text = "Sobre o Elite · Versão ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})\nNativo, com dados locais e sincronização dos planos na sua conta",
                     fontFamily = EliteBodyFont,
                     fontSize = 12.sp,
                     lineHeight = 16.8.sp,

@@ -87,6 +87,7 @@ fun PreWorkoutCheckinBottomSheet(
     isOpen: Boolean,
     onDismiss: () -> Unit,
     onConfirm: (energia: Int, sono: Int) -> Unit,
+    briefing: String? = null,
     modifier: Modifier = Modifier
 ) {
     if (!isOpen) return
@@ -140,6 +141,7 @@ fun PreWorkoutCheckinBottomSheet(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(EliteSpacing.md)
         ) {
+            if (!briefing.isNullOrBlank()) Text(briefing, style = MaterialTheme.typography.bodyMedium)
             // Handle bar
             Spacer(
                 modifier = Modifier

@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface WorkoutDao {
+    @Query("SELECT * FROM workout WHERE instr('|' || resumoEtapa || '|', '|' || :source || '|') > 0 LIMIT 1")
+    suspend fun getImportedWorkout(source: String): WorkoutEntity?
     @Query("SELECT * FROM workout WHERE planId = :planId ORDER BY data ASC, treinoIndexNaSemana ASC")
     fun getWorkoutsForPlan(planId: Long): Flow<List<WorkoutEntity>>
 

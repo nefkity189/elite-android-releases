@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Leitura anterior: relógio (24x24, traço 2, pontas redondas). Cor vem do tint no Compose. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FF000000" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M21,12 a9,9 0 1 1 -18,0 a9,9 0 1 1 18,0 z M12,7.5 V12 l3,2"/>
+</vector>

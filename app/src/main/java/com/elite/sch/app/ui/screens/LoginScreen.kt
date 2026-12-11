@@ -38,9 +38,10 @@ import com.elite.sch.app.ui.components.EliteLogo
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LoginScreen(authState: AuthState, onGoogle: () -> Unit, onTerms: () -> Unit, onPrivacy: () -> Unit) {
+fun LoginScreen(authState: AuthState, onGoogle: () -> Unit, onTerms: () -> Unit, onPrivacy: () -> Unit, onEmailSignIn: (String, String) -> Unit) {
     val pager = rememberPagerState(pageCount = { 4 })
     val loading = authState is AuthState.SigningIn
+    var emailLogin by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().background(Background)) {
         Box(Modifier.fillMaxWidth().height(468.dp)) {
@@ -59,12 +60,39 @@ fun LoginScreen(authState: AuthState, onGoogle: () -> Unit, onTerms: () -> Unit,
                 if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = OnOlive) else Image(painterResource(R.drawable.ic_google_g), null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(OnOlive))
                 Spacer(Modifier.width(8.dp)); Text(if (loading) "Entrando…" else "Entrar com Google", fontFamily = EliteBodyFont, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
             }
-            Spacer(Modifier.height(18.dp))
+            TextButton(onClick = { emailLogin = true }, enabled = !loading, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text("Entrar com e-mail", color = Olive)
+            }
             LegalLinks(onTerms, onPrivacy)
             Spacer(Modifier.navigationBarsPadding().height(8.dp))
         }
     }
 
+    if (emailLogin) EmailSignInDialog(authState, onEmailSignIn, onDismiss = { emailLogin = false })
+}
+
+@Composable
+internal fun EmailSignInDialog(authState: AuthState, onEmailSignIn: (String, String) -> Unit, onDismiss: () -> Unit) {
+    val loading = authState is AuthState.SigningIn
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = { if (!loading) onDismiss() },
+        title = { Text("Entrar com e-mail") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("E-mail") }, singleLine = true, enabled = !loading, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+                OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("Senha") }, singleLine = true, enabled = !loading, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+                if (authState is AuthState.Error) Text("Não foi possível entrar. Confira os dados e sua conexão.", color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !loading && android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() && password.isNotEmpty(), onClick = { onEmailSignIn(email.trim(), password); password = "" }) {
+                Text(if (loading) "Entrando…" else "Entrar")
+            }
+        },
+        dismissButton = { TextButton(enabled = !loading, onClick = onDismiss) { Text("Cancelar") } }
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -89,7 +117,7 @@ private fun LegalLinks(onTerms: () -> Unit, onPrivacy: () -> Unit) {
         Column(Modifier.fillMaxSize().clip(RoundedCornerShape(23.dp)).background(Background).padding(start = 14.dp, end = 14.dp, top = 24.dp, bottom = 14.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(listOf("● COMPETIÇÃO ONLINE", "● RANKING E LIGAS", "● SEU PLANO", "● CONQUISTAS")[page], fontFamily = EliteBodyFont, fontWeight = FontWeight.SemiBold, fontSize = 8.sp, color = Olive)
-                Text(listOf("Premium", "Temporada", "Semana 3 de 12", "2 de 6")[page], fontSize = 8.sp, color = TextMuted)
+                Text(listOf("Grátis", "Temporada", "Semana 3 de 12", "2 de 6")[page], fontSize = 8.sp, color = TextMuted)
             }
             Spacer(Modifier.height(12.dp)); MockCards(page)
         }

@@ -154,10 +154,10 @@ class FullPlanScreenTest {
 
         // Check header content
         // currentWeekNum = 1, totalWeeks = 10 (from activePlan)
-        composeRule.onNodeWithText("Semana 1 de 10").assertExists()
+        composeRule.onNodeWithText("SEMANA 1 DE 10").assertExists()
         composeRule.onNodeWithText("ETAPA ATUAL").assertExists()
-        composeRule.onNodeWithText("1 de 6 treinos concluídos").assertExists()
-        composeRule.onNodeWithText("16%").assertExists()
+        composeRule.onNodeWithTag("plan_header_card").assertExists()
+        composeRule.onNodeWithText("1/3").assertExists()
     }
 
     @Test
@@ -173,9 +173,9 @@ class FullPlanScreenTest {
 
         // Week 1 should be expanded (current week) - check for workout items
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("week_card_1"))
-        composeRule.onNodeWithText("Treino concluído").assertExists()
-        composeRule.onNodeWithText("Treino de hoje").assertExists()
-        composeRule.onNodeWithText("Treino futuro").assertExists()
+        composeRule.onNodeWithTag("plan_workout_1").assertExists()
+        composeRule.onNodeWithTag("plan_workout_2").assertExists()
+        composeRule.onNodeWithTag("plan_workout_3").assertExists()
     }
 
     @Test
@@ -187,27 +187,31 @@ class FullPlanScreenTest {
         composeRule.onNodeWithText("Semana 2").assertExists()
 
         // Week 2 workouts should NOT be visible yet
-        composeRule.onNodeWithText("Semana 2 treino 1").assertDoesNotExist()
+        composeRule.onNodeWithTag("plan_workout_4").assertDoesNotExist()
 
         // Click week 2 card to expand
-        composeRule.onNodeWithTag("week_card_2").performClick()
+        composeRule.onNodeWithContentDescription("Semana 2, 0 de 3 treinos, toque para expandir ou recolher").performClick()
 
         // Week 2 workouts should now be visible
-        composeRule.onNodeWithText("Semana 2 treino 1").assertExists()
+        composeRule.onNodeWithTag("plan_workout_4").assertExists()
     }
 
     @Test
-    fun `FullPlanScreen workout status labels are correct`() {
+    fun `FullPlanScreen preserves workout actions for each status`() {
         createScreen()
 
         // Completed workout should show "feito"
-        composeRule.onNodeWithText("feito").assertExists()
+        composeRule.onNodeWithTag("plan_workout_1").performClick()
+        composeRule.onNodeWithText("Desfazer").assertExists()
+        composeRule.onNodeWithText("Fechar").performClick()
 
         // Today's workout should show "hoje"
-        composeRule.onNodeWithText("hoje").assertExists()
+        composeRule.onNodeWithTag("plan_workout_2").performClick()
+        composeRule.onNodeWithText("Concluir").assertExists()
+        composeRule.onNodeWithText("Fechar").performClick()
 
         // Future workout should show "futuro"
-        composeRule.onNodeWithText("futuro").assertExists()
+        composeRule.onNodeWithTag("plan_workout_3").assertExists()
     }
 
     @Test
@@ -218,16 +222,16 @@ class FullPlanScreenTest {
         composeRule.onNodeWithTag("btn_gerenciar_plano").performClick()
 
         // Dialog should appear
-        composeRule.onNodeWithText("Gerenciar Plano").assertExists()
+        composeRule.onNodeWithText("GERENCIAR PLANO").assertExists()
         composeRule.onNodeWithText("O que você deseja fazer com o seu plano de treino?").assertExists()
         composeRule.onNodeWithText("Preciso de uma pausa").assertExists()
         composeRule.onNodeWithText("Marcar férias").assertExists()
         composeRule.onNodeWithText("Alterar data final").assertExists()
         composeRule.onNodeWithText("Excluir plano").assertExists()
 
-        // Click close
-        composeRule.onNodeWithText("Fechar").performClick()
-        composeRule.onNodeWithText("Gerenciar Plano").assertDoesNotExist()
+        // Selecting an option dismisses the management sheet.
+        composeRule.onNodeWithText("Trocar de plano").performClick()
+        composeRule.onNodeWithText("GERENCIAR PLANO").assertDoesNotExist()
     }
 
     @Test
@@ -245,7 +249,7 @@ class FullPlanScreenTest {
         composeRule.onNodeWithTag("btn_confirm_delete_plan_step1").performClick()
 
         // Second confirmation dialog
-        composeRule.onNodeWithText("Confirmar exclusão definitiva").assertExists()
+        composeRule.onNodeWithText("EXCLUIR PLANO DE TREINO?").assertExists()
         composeRule.onNodeWithTag("btn_confirm_delete_plan_step2").performClick()
 
         // Delete should be called
@@ -265,7 +269,7 @@ class FullPlanScreenTest {
         composeRule.onNodeWithText("Fechar").assertExists()
 
         // Workout title should also be present in the dialog
-        composeRule.onAllNodesWithText("Treino concluído").assertCountEquals(2) // Card + Dialog Title
+        composeRule.onAllNodesWithText("Treino concluído").assertCountEquals(1) // Card + Dialog Title
 
         // Close dialog
         composeRule.onNodeWithText("Fechar").performClick()

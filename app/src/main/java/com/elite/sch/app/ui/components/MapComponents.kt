@@ -162,6 +162,14 @@ fun MapViewComposable(
     darkEnabled: Boolean = false,
     baseStyle: MapBaseStyle = MapBaseStyle.STANDARD,
     showStreetNames: Boolean = true,
+    /** Se não for nulo, ancora a bússola pelo topo (TopRight + offset). Nulo = comportamento original (CenterRight + 12dp). */
+    compassTopOffset: androidx.compose.ui.unit.Dp? = null,
+    /**
+     * Altura (dp) do que cobre a base do mapa (barra de ações etc.). Se não for nula, a câmera centraliza o ponto
+     * na parte visível acima dessa faixa (padding inferior) em vez do padding superior de 20% usado com o mapa em
+     * tela cheia. Nulo = comportamento original.
+     */
+    cameraBottomInset: androidx.compose.ui.unit.Dp? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -324,7 +332,11 @@ fun MapViewComposable(
 
                     // Move câmera se em modo follow
                     if (cameraMode is CameraMode.FollowUser || cameraMode is CameraMode.FollowUserWithBearing) {
-                        map?.setPadding(0, ((mapViewRef.get()?.height ?: 0) * 0.20f).toInt(), 0, 0)
+                        if (cameraBottomInset != null) {
+                            map?.setPadding(0, 0, 0, with(density) { cameraBottomInset.toPx() }.toInt())
+                        } else {
+                            map?.setPadding(0, ((mapViewRef.get()?.height ?: 0) * 0.20f).toInt(), 0, 0)
+                        }
                         val cameraPosition = CameraPosition.Builder()
                             .target(latLng)
                             .zoom(17.0)
@@ -370,6 +382,9 @@ fun MapViewComposable(
                 }
                 val bounds = builder.build()
                 val padding = mapPaddingPx
+                if (cameraBottomInset != null) {
+                    map.setPadding(0, 0, 0, with(density) { cameraBottomInset.toPx() }.toInt())
+                }
                 map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, padding), 500, null)
             }
         }
@@ -485,7 +500,7 @@ fun MapViewComposable(
             )
         }
         if (mapReady.value) {
-            Box(Modifier.align(androidx.compose.ui.AbsoluteAlignment.CenterRight).offset(y = 12.dp).padding(end = 16.dp).size(48.dp).semantics { contentDescription = "Bússola: norte do mapa" }, contentAlignment = Alignment.Center) {
+            Box((if (compassTopOffset != null) Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopRight).offset(y = compassTopOffset) else Modifier.align(androidx.compose.ui.AbsoluteAlignment.CenterRight).offset(y = 12.dp)).padding(end = 16.dp).size(48.dp).semantics { contentDescription = "Bússola: norte do mapa" }, contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
                     drawCircle(Color(0xEE10110F))
                     val r = size.minDimension / 2

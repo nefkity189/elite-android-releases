@@ -29,7 +29,7 @@ import com.elite.sch.app.data.local.entities.WorkoutLogEntity
         CheckinEntity::class,
         AutoAdjustmentEntity::class
     ],
-    version = 15,
+    version = 16,
     exportSchema = true
 )
 abstract class FreeRunDatabase : BaseAppDatabase() {
