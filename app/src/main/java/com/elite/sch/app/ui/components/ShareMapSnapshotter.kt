@@ -66,7 +66,7 @@ object ShareMapSnapshotter {
     // 1) Estilo sem nomes
     // ---------------------------------------------------------------------------------------
 
-    private suspend fun loadStyleWithoutLabels(): String? {
+    internal suspend fun loadStyleWithoutLabels(): String? {
         cachedStyleJson?.let { return it }
         return withContext(Dispatchers.IO) {
             try {

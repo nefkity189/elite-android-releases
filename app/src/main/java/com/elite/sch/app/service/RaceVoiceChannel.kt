@@ -6,6 +6,9 @@ import android.net.NetworkCapabilities
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -14,6 +17,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import org.webrtc.PeerConnection
+import java.io.IOException
 
 /** Owns presence and peer connections for one explicitly joined voice channel. */
 internal class RaceVoiceChannel(
@@ -21,6 +25,7 @@ internal class RaceVoiceChannel(
     private val missionId: String,
     private val uid: String,
     private val onMicrophoneCount: (Int) -> Unit,
+    private val onReconnecting: (Boolean) -> Unit,
     private val onError: (String) -> Unit,
 ) : AutoCloseable {
     private data class Signal(val from: String, val session: String, val kind: String, val body: String)
@@ -43,10 +48,13 @@ internal class RaceVoiceChannel(
     private val presenceLock = Mutex()
     private var microphoneEnabled = false
     private var relayCache: Pair<Long, List<PeerConnection.IceServer>>? = null
+    private var recovery: Job? = null
 
     suspend fun join() {
         check(!closed && session == null)
-        val result = RaceVoiceApi.call("Enter", uid, JSONObject().put("missionId", missionId))
+        val result = retryVoiceConnection {
+            RaceVoiceApi.call("Enter", uid, JSONObject().put("missionId", missionId))
+        }
         if (closed) return
         session = result.getString("session")
         try {
@@ -55,7 +63,7 @@ internal class RaceVoiceChannel(
             }
             audio = RaceVoiceAudio(context) { samples -> qap?.samples(samples) }
             ducking = RaceVoiceDucking(context)
-            signaling = RaceVoiceSignaling(missionId, uid, session!!, ::members, onMicrophoneCount, ::message) { fail(it.message) }.also { it.start() }
+            startSignaling()
             scope.launch {
                 RunTrackingService.announcementSpeaking.collect { speaking ->
                     peers.forEach { (id, peer) -> peer.connection.setRemoteVolume(if (speaking) 0.2 else if (floor.holder == null || floor.holder == id) 1.0 else 0.35) }
@@ -81,9 +89,9 @@ internal class RaceVoiceChannel(
                 while (!closed) {
                     delay(30000)
                     try {
-                        val renewed = syncPresence()
-                        if (!renewed.getBoolean("active")) { fail("A sessão de voz terminou."); close() }
-                    } catch (e: Exception) { fail(e.message); close() }
+                        keepVoicePresence()
+                    } catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { fail("Falha de conexão com o canal de voz. Verifique a internet e tente novamente."); close() }
                 }
             }
         } catch (e: Exception) { close(); throw e }
@@ -94,13 +102,60 @@ internal class RaceVoiceChannel(
         microphoneEnabled = enabled
         if (enabled) runCatching { qap?.start() }.onFailure { qap?.stop() } else qap?.stop()
         scope.launch {
-            try { if (!syncPresence().getBoolean("active")) { fail("A sessão de voz terminou."); close() } }
-            catch (e: Exception) { fail(e.message); close() }
+            try { keepVoicePresence() }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { fail("Falha de conexão com o canal de voz. Verifique a internet e tente novamente."); close() }
         }
     }
 
-    private suspend fun syncPresence() = presenceLock.withLock {
-        RaceVoiceApi.call("Presence", uid, request().put("leave", false).put("microphoneEnabled", microphoneEnabled))
+    private fun startSignaling() {
+        signaling?.close()
+        signaling = RaceVoiceSignaling(missionId, uid, requireNotNull(session), ::members, onMicrophoneCount, ::message) { exception ->
+            if (!exception.isTransientRaceVoiceFailure()) {
+                fail("Não foi possível manter a conexão com o canal de voz.")
+                close()
+            } else if (recovery?.isActive != true) recovery = scope.launch {
+                try { keepVoicePresence() }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { fail("Falha de conexão com o canal de voz. Verifique a internet e tente novamente."); close() }
+            }
+        }.also { it.start() }
+    }
+
+    private suspend fun keepVoicePresence() = retryVoiceConnection {
+        presenceLock.withLock {
+            val renewed = RaceVoiceApi.call("Presence", uid,
+                request().put("leave", false).put("microphoneEnabled", microphoneEnabled))
+            if (renewed.getBoolean("active")) return@withLock renewed
+
+            val fresh = RaceVoiceApi.call("Enter", uid, JSONObject().put("missionId", missionId))
+            session = fresh.getString("session")
+            peers.values.forEach { it.recovery?.cancel(); it.connection.close() }
+            peers.clear()
+            startSignaling()
+            JSONObject().put("active", true)
+        }
+    }
+
+    private suspend fun <T> retryVoiceConnection(request: suspend () -> T): T {
+        val deadline = android.os.SystemClock.elapsedRealtime() + RECONNECT_WINDOW_MS
+        var delayMs = 1000L
+        while (true) {
+            if (closed || !currentCoroutineContext().isActive) throw CancellationException("Canal de voz encerrado.")
+            try {
+                val result = request()
+                onReconnecting(false)
+                return result
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                if (!e.isTransientRaceVoiceFailure()) throw e
+                val remaining = deadline - android.os.SystemClock.elapsedRealtime()
+                if (remaining <= 0) throw IOException("Falha de conexão com o canal de voz.", e)
+                onReconnecting(true)
+                delay(minOf(delayMs, remaining))
+                delayMs = minOf(delayMs * 2, 30_000L)
+            }
+        }
     }
 
     private fun request() = JSONObject().put("missionId", missionId).put("session", session)
@@ -164,7 +219,9 @@ internal class RaceVoiceChannel(
             try {
                 val relay = relayLock.withLock {
                     relayCache?.takeIf { it.first > System.currentTimeMillis() + 30000 }?.second ?: run {
-                        val response = RaceVoiceApi.call("Fallback", uid, request().put("directFailed", true))
+                        val response = retryVoiceConnection {
+                            RaceVoiceApi.call("Fallback", uid, request().put("directFailed", true))
+                        }
                         val servers = response.getJSONArray("iceServers")
                         val result = (0 until servers.length()).map { index ->
                             val server = servers.getJSONObject(index)
@@ -179,15 +236,21 @@ internal class RaceVoiceChannel(
                 if (peers[id] !== peer || closed) return@launch
                 peer.connection.relay(direct + relay)
                 peer.connection.offer(restart = true)
-            } catch (e: Exception) { peer.relayed = false; fail(e.message) }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                peer.relayed = false
+                fail("Falha de conexão com o canal de voz. Verifique a internet e tente novamente.")
+                close()
+            }
         }
     }
 
-    private fun fail(message: String?) { if (!closed) onError(message ?: "Não foi possível conectar a voz.") }
+    private fun fail(message: String?) { if (!closed) onError(message ?: "Falha de conexão com o canal de voz. Verifique a internet e tente novamente.") }
 
     override fun close() {
         if (closed) return
         closed = true
+        recovery?.cancel()
         val leavingSession = session
         signaling?.close(); signaling = null
         peers.values.forEach { it.recovery?.cancel(); it.connection.close() }; peers.clear()
@@ -200,4 +263,6 @@ internal class RaceVoiceChannel(
             catch (_: Exception) { /* Presence expires automatically if the device is offline. */ }
         }
     }
+
+    private companion object { const val RECONNECT_WINDOW_MS = 120_000L }
 }

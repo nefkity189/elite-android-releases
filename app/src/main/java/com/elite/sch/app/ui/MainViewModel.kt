@@ -231,6 +231,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _globalSession.value = _globalSession.value.copy(userName = name)
     }
 
+    suspend fun saveAccountDisplayName(name: String) {
+        accountRepository.updateDisplayName(name)
+        setUserName(name.trim())
+    }
+
     fun onSignInClick(login: String, password: String) {
         if (accountState.value is AuthState.SigningIn) return
         viewModelScope.launch {

@@ -9,6 +9,9 @@ package com.elite.sch.app.ui.share
 object ShareConfig {
     const val USE_SHARE_STUDIO = true
 
+    /** Liga o botão "Gerar vídeo do treino" no Estúdio. Em caso de problema, false esconde o botão e nada mais muda. */
+    const val USE_SHARE_VIDEO = true
+
     /** Link do site; é o que o botão "Link" copia e o que vai no texto do WhatsApp. */
     const val SHARE_URL = "https://elitesch.web.app"
 

@@ -31,6 +31,7 @@ internal object GarminSync {
         require(steps.size in 1..100) { "O treino precisa ter entre 1 e 100 etapas." }
         LocalDate.parse(date)
         return JSONObject().put("key", key).put("name", name.take(100)).put("date", date)
+            .put("minutes", (steps.sumOf { it.durationSeconds } / 60.0).toInt().coerceAtLeast(1))
             .put("steps", JSONArray().apply {
                 steps.forEach { step ->
                     val value = if (step.isDistanceBased) step.distanceMeters!! else step.durationSeconds
@@ -41,7 +42,8 @@ internal object GarminSync {
                         StepType.WALK -> "RECOVERY"
                         StepType.COOLDOWN -> "COOLDOWN"
                     }).put("durationType", if (step.isDistanceBased) "DISTANCE" else "TIME")
-                        .put("durationValue", value).put("description", step.instruction.take(512)))
+                        .put("durationValue", value).put("durationSeconds", step.durationSeconds)
+                        .put("description", step.instruction.take(512)))
                 }
             })
     }
@@ -54,6 +56,25 @@ internal object GarminSync {
             check(AccountLocalData.ready(context, uid)) { "Aguarde a troca de conta." }
             val today = LocalDate.now().toString()
             val result = DatabaseProvider.paidModalities.filter { eligibleMode(it, longModes, access.filterValues { a -> a.unlocked }.keys) }.flatMap { modality ->
+                val db = DatabaseProvider.getDatabase(modality, context)
+                val plan = db.planDao().getActivePlan(modalidade = modality).first()
+                if (plan == null || plan.acceptedAt <= 0) emptyList() else
+                    db.workoutDao().getWorkoutsForPlanList(plan.id)
+                        .filter { it.status == WorkoutEntity.STATUS_PLANEJADO && it.data >= today }
+                        .map { w -> Planned(uid, modality, "${DatabaseProvider.title(modality)} · ${w.titulo}", w.data,
+                            payload("$modality:${plan.criadoEm}:${w.id}", w.titulo, w.data, WorkoutStepConverter.fromJson(w.passosJson))) }
+            }
+            check(FirebaseAuth.getInstance().currentUser?.uid == uid) { "A conta ELITE foi alterada." }
+            result.sortedBy { it.date }
+        }
+    }
+
+    suspend fun automaticPlanned(context: Context): List<Planned> = withContext(Dispatchers.IO) {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: error("Entre na sua conta ELITE.")
+        CloudPlanSync.mutex.withLock {
+            check(AccountLocalData.ready(context, uid)) { "Aguarde a troca de conta." }
+            val today = LocalDate.now().toString()
+            val result = DatabaseProvider.allModalities.flatMap { modality ->
                 val db = DatabaseProvider.getDatabase(modality, context)
                 val plan = db.planDao().getActivePlan(modalidade = modality).first()
                 if (plan == null || plan.acceptedAt <= 0) emptyList() else

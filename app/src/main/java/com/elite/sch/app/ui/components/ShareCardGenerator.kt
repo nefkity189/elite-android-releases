@@ -41,7 +41,9 @@ data class ShareCardData(
     val elapsedSeconds: Int,
     val routePoints: List<RoutePointEntity> = emptyList(),
     /** Mapa já renderizado (sem nomes de ruas) com a rota por cima. Se null, usa o desenho simples. */
-    val mapSnapshot: Bitmap? = null
+    val mapSnapshot: Bitmap? = null,
+    /** Nome do atleta no vídeo de compartilhamento. null = "Atleta ELITE". */
+    val athleteName: String? = null
 )
 
 data class TitleFitResult(

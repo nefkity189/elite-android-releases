@@ -1,21 +1,17 @@
 package com.elite.sch.app
 
-import android.app.Application
-import androidx.test.core.app.ApplicationProvider
-import com.elite.sch.app.update.GitHubReleaseRepository
-import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertNull
-import org.junit.Assume.assumeTrue
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = Application::class)
 class PlayDistributionTest {
-    @Test fun playBuildNeverReturnsGithubApkUpdate() = runBlocking {
-        assumeTrue(BuildConfig.PLAY_DISTRIBUTION)
-        assertNull(GitHubReleaseRepository.checkForUpdate(ApplicationProvider.getApplicationContext()))
+    @Test fun `atualizacao nao baixa apk do github`() {
+        assertFalse(classExists("com.elite.sch.app.update.GitHubReleaseRepository"))
     }
+
+    @Test fun `canal de atualizacao e o prompt da play store`() {
+        assertTrue(classExists("com.elite.sch.app.update.AppUpdatePromptKt"))
+    }
+
+    private fun classExists(name: String): Boolean = runCatching { Class.forName(name) }.isSuccess
 }

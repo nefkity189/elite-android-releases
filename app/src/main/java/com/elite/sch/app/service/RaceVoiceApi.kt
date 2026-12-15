@@ -1,10 +1,13 @@
 package com.elite.sch.app.service
 
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.elite.sch.app.weather.weatherAwait
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -23,11 +26,31 @@ internal object RaceVoiceApi {
                 connection.setRequestProperty("Content-Type", "application/json")
                 connection.setRequestProperty("Authorization", "Bearer $token")
                 connection.outputStream.use { it.write(JSONObject().put("data", data).toString().toByteArray(Charsets.UTF_8)) }
-                check(connection.responseCode == 200) { "Canal de voz indisponível. Tente novamente." }
+                val responseCode = connection.responseCode
+                if (responseCode != 200) throw RaceVoiceHttpException(responseCode)
                 val result = connection.inputStream.bufferedReader().use { JSONObject(it.readText()).getJSONObject("result") }
                 check(FirebaseAuth.getInstance().currentUser?.uid == uid) { "A conta mudou." }
                 result
             } finally { connection.disconnect() }
         }
     }
+}
+
+internal class RaceVoiceHttpException(val responseCode: Int) : IOException("Canal de voz indisponível.") {
+    val retryable = responseCode == 408 || responseCode == 429 || responseCode >= 500
+}
+
+internal fun Throwable.isTransientRaceVoiceFailure(): Boolean {
+    var cause: Throwable? = this
+    while (cause != null) {
+        if (cause is RaceVoiceHttpException) return cause.retryable
+        if (cause is FirebaseNetworkException || cause is IOException) return true
+        if (cause is FirebaseFirestoreException && cause.code in setOf(
+                FirebaseFirestoreException.Code.UNAVAILABLE,
+                FirebaseFirestoreException.Code.DEADLINE_EXCEEDED,
+                FirebaseFirestoreException.Code.ABORTED
+            )) return true
+        cause = cause.cause
+    }
+    return false
 }

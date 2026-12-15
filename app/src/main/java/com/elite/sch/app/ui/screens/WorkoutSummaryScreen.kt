@@ -142,6 +142,7 @@ fun WorkoutSummaryScreen(
     initialRpe: Int? = null,
     initialAnotacoes: String? = null,
     isDetailOnly: Boolean = false,
+    athleteName: String? = null,
     finalizadoEm: Long? = null,
     sessionStartMillis: Long? = null,
     sessionEndMillis: Long? = null,
@@ -299,12 +300,13 @@ fun WorkoutSummaryScreen(
         }
     }
 
-    val sharePreviewData = remember(workoutTitle, totalDistanceMeters, elapsedSeconds, routePoints) {
+    val sharePreviewData = remember(workoutTitle, totalDistanceMeters, elapsedSeconds, routePoints, athleteName) {
         ShareCardData(
             title = workoutTitle,
             distanceMeters = totalDistanceMeters.toInt(),
             elapsedSeconds = elapsedSeconds.toInt(),
-            routePoints = routePoints
+            routePoints = routePoints,
+            athleteName = athleteName
         )
     }
 

@@ -163,34 +163,6 @@ class MainActivity : ComponentActivity() {
 
     
 
-    private fun downloadAppUpdate(release: com.elite.sch.app.update.AppRelease) {
-        if (BuildConfig.PLAY_DISTRIBUTION) return
-        runCatching {
-            val request = android.app.DownloadManager.Request(Uri.parse(release.apkUrl))
-                .setTitle("Atualização do ELITE ${release.versionName}")
-                .setDescription("O Android avisará quando o download terminar.")
-                .setMimeType("application/vnd.android.package-archive")
-                .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalFilesDir(
-                    this,
-                    android.os.Environment.DIRECTORY_DOWNLOADS,
-                    "elite-${release.versionName}.apk",
-                )
-            (getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager).enqueue(request)
-            android.widget.Toast.makeText(
-                this,
-                "Download iniciado. Toque na notificação ao terminar para instalar.",
-                android.widget.Toast.LENGTH_LONG,
-            ).show()
-        }.onFailure { error ->
-            android.widget.Toast.makeText(
-                this,
-                error.message ?: "Não foi possível baixar a atualização.",
-                android.widget.Toast.LENGTH_LONG,
-            ).show()
-        }
-    }
-
     private fun launchGoogleSignIn(onToken: (String) -> Unit) {
         lifecycleScope.launch {
             try {
@@ -247,7 +219,10 @@ class MainActivity : ComponentActivity() {
                 val showLogin = restoreFinished && accountState !is AuthState.SignedIn
                 LaunchedEffect(restoreFinished, accountState) {
                     if (restoreFinished && accountState is AuthState.SignedIn &&
-                        com.elite.sch.app.service.GarminConnect.isReturnUri(intent?.data)) {
+                        (com.elite.sch.app.service.GarminConnect.isReturnUri(intent?.data) ||
+                         com.elite.sch.app.service.WahooConnect.isReturnUri(intent?.data) ||
+                         com.elite.sch.app.service.HammerheadConnect.isReturnUri(intent?.data) ||
+                         com.elite.sch.app.service.PolarConnect.isReturnUri(intent?.data))) {
                         viewModel.navigateTo(AppScreen.HealthSettings)
                         intent.data = null
                     }
@@ -279,7 +254,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     if (showSplash) EliteSplash(isReady = { restoreFinished }, onFinished = { showSplash = false })
-                    if (!BuildConfig.PLAY_DISTRIBUTION && !showSplash && !showLogin) AppUpdatePrompt(onUpdate = ::downloadAppUpdate)
+                    if (!showSplash && !showLogin) AppUpdatePrompt()
                 }
             }
         }
@@ -288,7 +263,10 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (com.elite.sch.app.service.GarminConnect.isReturnUri(intent.data) &&
+        if ((com.elite.sch.app.service.GarminConnect.isReturnUri(intent.data) ||
+             com.elite.sch.app.service.WahooConnect.isReturnUri(intent.data) ||
+             com.elite.sch.app.service.HammerheadConnect.isReturnUri(intent.data) ||
+             com.elite.sch.app.service.PolarConnect.isReturnUri(intent.data)) &&
             viewModel.restoreFinished.value && viewModel.accountState.value is AuthState.SignedIn) {
             viewModel.navigateTo(AppScreen.HealthSettings)
             intent.data = null
@@ -316,6 +294,7 @@ fun AppNavigation(
     onGoogleSignIn: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val athleteName = viewModel.globalSession.collectAsStateWithLifecycle().value.userName.trim().takeIf { it.isNotEmpty() && it != "Recruta" }
     val accountState by viewModel.accountState.collectAsStateWithLifecycle()
     val accountDialog by viewModel.accountDialog.collectAsStateWithLifecycle()
     val runState by RunTrackingService.runState.collectAsStateWithLifecycle()
@@ -506,6 +485,7 @@ fun AppNavigation(
                 initialRpe = log.esforcoPercebido,
                 initialAnotacoes = log.anotacoes,
                 isDetailOnly = true,
+                athleteName = athleteName,
                 finalizadoEm = log.finalizadoEm,
                 sessionStartMillis = log.sessionStartMillis,
                 sessionEndMillis = log.sessionEndMillis,
@@ -895,7 +875,8 @@ fun AppNavigation(
                                 selectedDetailLog = log to workout
                             },
                             onDeleteHistory = { viewModel.requestHistoryDelete(state.modality, it, historyDeleteError) },
-                            onConfirmDeleteHistory = { historyToDelete = state.modality to it }
+                            onConfirmDeleteHistory = { historyToDelete = state.modality to it },
+                            athleteName = athleteName
                         )
                     }
 
@@ -965,7 +946,7 @@ fun AppNavigation(
                                         "Não foi possível ler essa foto. Escolha outra imagem."
                                     }
                                     profileExtrasStore.setBirthDate(birth)
-                                    if (name != state.userName) viewModel.setUserName(name)
+                                    if (name != state.userName) viewModel.saveAccountDisplayName(name)
                                 },
                                 onPickUf = { viewModel.openAccountDialog(AccountDialog.UfSheet) },
                                 onRequestSignOut = { viewModel.openAccountDialog(AccountDialog.SignOut) },
@@ -1307,6 +1288,7 @@ fun AppNavigation(
                         totalDistanceMeters = summary.totalDistanceMeters,
                         routePoints = summaryRoutePoints,
                         allCompletedLogs = state.workoutLogs,
+                        athleteName = athleteName,
                         diagnostics = summary.gpsDiagnostics,
                         ajustesAutomaticos = state.ajustesAutomaticos,
                         speakSummary = runState.voiceEnabled && runState.coachEnabled && !runState.isCompetition,

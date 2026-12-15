@@ -21,7 +21,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 internal data class RaceVoiceStatus(val missionId: String? = null, val joining: Boolean = false,
-    val joined: Boolean = false, val microphone: Boolean = false, val microphonesOn: Int = 0, val error: String? = null)
+    val joined: Boolean = false, val microphone: Boolean = false, val microphonesOn: Int = 0,
+    val reconnecting: Boolean = false, val error: String? = null)
 
 internal class RaceVoiceService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -49,6 +50,8 @@ internal class RaceVoiceService : Service() {
                 foreground()
                 val voice = RaceVoiceChannel(applicationContext, mission, uid, { count ->
                     mutableStatus.value = mutableStatus.value.copy(microphonesOn = count)
+                }, { reconnecting ->
+                    mutableStatus.value = mutableStatus.value.copy(reconnecting = reconnecting)
                 }) { error ->
                     mutableStatus.value = mutableStatus.value.copy(error = error)
                     stopSelf()
@@ -61,7 +64,7 @@ internal class RaceVoiceService : Service() {
                     } catch (e: Exception) {
                         if (channel === voice) {
                             channel = null; voice.close()
-                            mutableStatus.value = RaceVoiceStatus(error = e.message ?: "Não foi possível entrar no canal de voz.")
+                            mutableStatus.value = RaceVoiceStatus(error = "Falha de conexão com o canal de voz. Verifique a internet e tente novamente.")
                             stopSelf()
                         }
                     }

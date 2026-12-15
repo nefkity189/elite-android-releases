@@ -20,8 +20,8 @@ android {
     applicationId = "com.elite.sch.app"
     minSdk = 26
     targetSdk = 37
-    versionCode = 93
-    versionName = "1.2.6"
+    versionCode = 97
+    versionName = "1.3.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     buildConfigField("boolean", "PLAY_DISTRIBUTION", (distributionChannel == "play").toString())
@@ -124,6 +124,7 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 dependencies {
+  implementation("com.google.android.play:app-update:2.1.0")
   implementation("io.github.webrtc-sdk:android:144.7559.15")
   implementation("androidx.health.connect:connect-client:1.1.0")
   implementation(platform(libs.androidx.compose.bom))

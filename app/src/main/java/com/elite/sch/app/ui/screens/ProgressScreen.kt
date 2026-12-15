@@ -131,9 +131,11 @@ fun ProgressScreen(
     onViewRunDetail: (WorkoutLogEntity, WorkoutEntity?) -> Unit = { _, _ -> },
     onDeleteHistory: (WorkoutLogEntity) -> Unit = {},
     onConfirmDeleteHistory: (WorkoutLogEntity) -> Unit = onDeleteHistory,
+    athleteName: String? = null,
     modifier: Modifier = Modifier
 ) {
     val reducedMotion = rememberReducedMotion()
+    val completedWeeks = com.elite.sch.app.ui.share.week.rememberCompletedWeeks(logs.size)
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -171,6 +173,13 @@ fun ProgressScreen(
                     stats = weekStats,
                     streakWeeks = streak
                 )
+            }
+
+            // 1b. Vídeo da semana: só aparece quando há uma semana encerrada com corrida
+            if (completedWeeks.isNotEmpty()) {
+                item {
+                    com.elite.sch.app.ui.share.week.WeekVideoCard(weeks = completedWeeks, athleteName = athleteName)
+                }
             }
 
             // 2. Gráfico de Evolução (Distância & Ritmo por corrida)

@@ -79,6 +79,8 @@ import androidx.core.content.ContextCompat
 import com.elite.sch.app.R
 import com.elite.sch.app.ui.components.ShareCardData
 import com.elite.sch.app.ui.components.ShareCardGenerator
+import com.elite.sch.app.ui.share.video.ShareVideoExporter
+import com.elite.sch.app.ui.share.video.ShareVideoPanel
 import com.elite.sch.app.ui.theme.Background
 import com.elite.sch.app.ui.theme.CardElevated
 import com.elite.sch.app.ui.theme.EliteBodyFont
@@ -119,6 +121,8 @@ fun ShareStudioScreen(
     var busy by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf<String?>(null) }
     var retrySave by remember { mutableStateOf(false) }
+    var videoData by remember { mutableStateOf<com.elite.sch.app.ui.share.video.ShareVideoData?>(null) }
+    val videoReason = remember(data) { ShareVideoExporter.unavailableReason(data) }
 
     val ink = ShareInk.valueOf(inkName)
     val backdrop = ShareBackdrop.valueOf(backdropName)
@@ -378,6 +382,31 @@ fun ShareStudioScreen(
             )
         }
 
+        // ---- Vídeo do treino (48 dp)
+        if (ShareConfig.USE_SHARE_VIDEO) {
+            val videoEnabled = !busy && videoReason == null
+            Column(modifier = Modifier.padding(horizontal = 16.dp).padding(top = 8.dp).fillMaxWidth()) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                        .alpha(if (videoEnabled) 1f else 0.5f)
+                        .background(CardElevated, RoundedCornerShape(12.dp))
+                        .border(1.dp, Line, RoundedCornerShape(12.dp))
+                        .clickable(enabled = videoEnabled, role = Role.Button) {
+                            toast = null
+                            val built = ShareVideoExporter.buildData(data, hideEnds)
+                            if (built == null) toast = "Este treino não tem percurso suficiente para o vídeo." else videoData = built
+                        }
+                        .testTag("share_action_video"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Gerar vídeo do treino", fontFamily = EliteBodyFont, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = TextColor)
+                }
+                if (videoReason != null) {
+                    Text(videoReason, fontFamily = EliteBodyFont, fontSize = 12.sp, lineHeight = 15.sp, color = TextMuted, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+        }
+
         // ---- Ações (72 dp)
         Row(
             modifier = Modifier.padding(top = 8.dp, bottom = 16.dp).fillMaxWidth().padding(horizontal = 16.dp),
@@ -389,6 +418,13 @@ fun ShareStudioScreen(
             ActionButton(R.drawable.ic_share_copy, "Copiar", enabled = !busy, tag = "share_action_copy") { perform(ShareAction.COPY) }
             ActionButton(R.drawable.ic_share_save, "Salvar", enabled = !busy, tag = "share_action_save") { perform(ShareAction.SAVE) }
             ActionButton(R.drawable.ic_share_more, "Mais", enabled = !busy, tag = "share_action_more") { perform(ShareAction.MORE) }
+        }
+        videoData?.let { vd ->
+            ShareVideoPanel(
+                data = vd,
+                shareText = ShareActions.shareText(data) + " • Mapa © OpenStreetMap",
+                onDismiss = { videoData = null }
+            )
         }
     }
 }

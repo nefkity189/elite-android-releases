@@ -21,6 +21,7 @@ interface AccountRepository {
     suspend fun signInWithGoogle(idToken: String)
     suspend fun signOut(preserveLocalData: Boolean = true)
     suspend fun updateUf(uf: String)
+    suspend fun updateDisplayName(name: String)
     suspend fun requestDeletion(uid: String)
 }
 
@@ -143,6 +144,18 @@ class FirebaseAccountRepository(private val store: AccountStore, private val app
                 .update("state", uf)
                 .awaitResult()
         }
+        store.save(updated)
+        mutableState.value = AuthState.SignedIn(updated)
+    }
+
+    override suspend fun updateDisplayName(name: String) {
+        val normalized = name.trim()
+        require(normalized.isNotEmpty() && normalized.length <= 80) { "Informe um nome de até 80 caracteres." }
+        val current = (mutableState.value as? AuthState.SignedIn)?.account ?: error("Entre na sua conta ELITE.")
+        val user = firebaseAuth.currentUser?.takeIf { it.uid == current.uid } ?: error("A conta ELITE foi alterada.")
+        user.updateProfile(com.google.firebase.auth.UserProfileChangeRequest.Builder().setDisplayName(normalized).build()).awaitResult()
+        firestore.collection("users").document(current.uid).update("name", normalized).awaitResult()
+        val updated = current.copy(displayName = normalized)
         store.save(updated)
         mutableState.value = AuthState.SignedIn(updated)
     }

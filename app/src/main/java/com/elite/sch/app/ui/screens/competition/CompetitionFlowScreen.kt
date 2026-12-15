@@ -1158,7 +1158,9 @@ private fun RaceVoiceControl(missionId: String) {
     CompetitionCard(Modifier.fillMaxWidth()) {
         SectionHeading("Canal de voz", trailing = if (status.missionId == missionId && status.joined) "${status.microphonesOn} mic ligado(s)" else null)
         val inRoom = status.missionId == missionId && status.joined
-        CompetitionText(if (inRoom) {
+        CompetitionText(if (status.reconnecting && status.missionId == missionId) {
+            "Reconectando ao canal de voz…"
+        } else if (inRoom) {
             if (status.microphone) "Você está no canal. Microfone ligado." else "Você está no canal. Microfone desligado."
         } else "Converse com os participantes. O microfone começa desligado.", size = 13, color = TextMuted)
         status.error?.let { CompetitionText(it, size = 12, color = Red) }
@@ -1169,11 +1171,11 @@ private fun RaceVoiceControl(missionId: String) {
                 CompetitionAction("Sair", { action(com.elite.sch.app.service.RaceVoiceService.LEAVE) }, Modifier.weight(1f), secondary = true)
             }
         } else {
-            CompetitionAction(if (status.joining) "Conectando..." else "Entrar no canal de voz", {
+            CompetitionAction(if (status.reconnecting) "Reconectando..." else if (status.joining) "Conectando..." else "Entrar no canal de voz", {
                 if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED)
                     action(com.elite.sch.app.service.RaceVoiceService.JOIN)
                 else permission.launch(android.Manifest.permission.RECORD_AUDIO)
-            }, Modifier.fillMaxWidth(), enabled = !status.joining && status.missionId == null, secondary = true)
+            }, Modifier.fillMaxWidth(), enabled = !status.joining && !status.reconnecting && status.missionId == null, secondary = true)
         }
     }
 }
